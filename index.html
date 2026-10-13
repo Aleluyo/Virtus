@@ -192,6 +192,8 @@ body.logo-docked .wordmark{opacity:1}
 .blocks i.on{background:#CCFF00;border-color:#CCFF00;color:#121212;font-weight:600}
 .hx-foot{display:flex;justify-content:space-between;gap:12px;font-size:14px;color:#A3A3A3}
 .hx-foot b{color:#F5F5F5;font-weight:600;font-variant-numeric:tabular-nums}
+.hx-cta{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 16px;border-radius:999px;background:#CCFF00;color:#121212;font-size:13px;font-weight:600;align-self:flex-start;transition:background-color .2s var(--ease),color .2s var(--ease);text-decoration:none}
+.hx-cta:hover{background:#A8D400;color:#121212}
 
 .transition-layer{display:none}.scene-canvas{display:none}
 .loading{position:absolute;z-index:12;left:50%;bottom:30px;transform:translateX(-50%);opacity:0;font-size:12px;letter-spacing:.14em;text-transform:uppercase;transition:opacity .2s}
@@ -635,6 +637,7 @@ legend{padding:0;font-size:14px;font-weight:600;margin-bottom:10px}
           <div class="hx-top"><p class="hx-time">3:42</p><div class="hx-delta"><b>−0:08</b><span>vs. último simulacro</span></div></div>
           <div class="blocks" aria-label="5 de 8 estaciones completadas"><i class="on">1</i><i class="on">2</i><i class="on">3</i><i class="on">4</i><i class="on">5</i><i>6</i><i>7</i><i>8</i></div>
           <div class="hx-foot"><span>Carrera 5 <b>4:51</b></span><span>Pulso medio <b>168 lpm</b></span></div>
+          <a href="VIRTUS%20HYROX.html" class="hx-cta">Ver dashboard completo →</a>
         </div>
 
       </div>
@@ -961,7 +964,7 @@ function lockScroll(on){root.classList.toggle('is-locked',on)}
 async function travel(target){
   if(busy)return;
   const s=states[current];
-  if(!target){if(s.terminal){location.href='VIRTUS%20App.html#registro';return}target=s.nextKey}
+  if(!target){if(s.terminal){location.href='VIRTUS%20HYROX.html';return}target=s.nextKey}
   if(!target||target===current)return;
   busy=true;targetX=targetY=0;lockScroll(true);
   try{

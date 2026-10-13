@@ -1,0 +1,915 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>VIRTUS — Simulacros HYROX</title>
+<meta name="description" content="Análisis estación por estación, control de Roxzone y métricas de rendimiento HYROX.">
+<meta name="theme-color" content="#121212">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='436 328 642 600'%3E%3Cg fill='%23CCFF00'%3E%3Cpath d='M440 376H655L800 518L690 627Z'/%3E%3Cpath d='M452 636L568 524L594 548V766Z'/%3E%3Cpath d='M1074 332V635L762 924L622 790Z'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg-main:#121212;--bg-card:#1A1A1A;--bg-elevated:#242424;
+  --border-color:#2E2E2E;--text-main:#F5F5F5;--text-muted:#A3A3A3;
+  --accent-lime:#CCFF00;--accent-pressed:#A8D400;--danger:#FF4D4D;
+  --ease:cubic-bezier(.22,1,.36,1);
+  font-family:Inter,Arial,sans-serif;color:var(--text-main);background:var(--bg-main);
+  font-synthesis:none;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:var(--bg-main)}
+body{overflow-x:hidden}
+a{color:var(--text-main);text-decoration:none;transition:color .2s var(--ease)}
+a:hover{color:var(--accent-lime)}
+button,input,select,textarea{font:inherit;color:inherit}
+[hidden]{display:none!important}
+:focus-visible{outline:2px solid var(--accent-lime);outline-offset:3px}
+.tnum{font-variant-numeric:tabular-nums}
+.muted{color:var(--text-muted)}
+.small{font-size:13px;line-height:1.4;margin:0}
+.eyebrow{margin:0 0 10px;font-size:11px;letter-spacing:.14em;font-weight:700;color:var(--accent-lime);text-transform:uppercase}
+.h1{margin:0;font-family:Archivo,Arial,sans-serif;font-variation-settings:"wdth" 125;font-weight:700;font-size:clamp(26px,3.5vw,40px);line-height:1.05;letter-spacing:-.015em}
+.lead{margin:8px 0 0;font-size:16px;color:var(--text-muted);line-height:1.5}
+
+/* BUTTONS */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:44px;padding:0 22px;border-radius:999px;border:1px solid transparent;font-weight:600;font-size:14px;cursor:pointer;white-space:nowrap;transition:background-color .2s var(--ease),color .2s var(--ease),border-color .2s var(--ease),transform .15s var(--ease)}
+.btn:active{transform:scale(.97)}
+.btn-primary{background:var(--accent-lime);color:var(--bg-main)}
+.btn-primary:hover{background:var(--accent-pressed);color:var(--bg-main)}
+.btn-ghost{background:transparent;border-color:var(--border-color);color:var(--text-main)}
+.btn-ghost:hover{border-color:var(--text-muted)}
+.btn-sm{height:36px;padding:0 16px;font-size:13px}
+.btn:disabled{opacity:.4;cursor:default;pointer-events:none}
+
+/* CARDS */
+.card{background:var(--bg-card);border:1px solid var(--border-color);border-radius:16px;padding:22px;transition:transform .2s var(--ease),border-color .2s var(--ease)}
+.card-hover:hover{transform:translateY(-2px);border-color:var(--accent-lime)}
+.card-t{margin:0 0 14px;font-size:11px;letter-spacing:.1em;font-weight:700;text-transform:uppercase;color:var(--text-muted)}
+
+/* TOPBAR */
+.topbar{position:sticky;top:0;z-index:30;display:flex;align-items:center;justify-content:space-between;gap:16px;height:68px;padding:0 clamp(16px,2vw,28px);background:rgba(18,18,18,.85);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border-bottom:1px solid var(--border-color)}
+.brandmark{display:flex;align-items:center;gap:10px;color:var(--text-main)}
+.brandmark svg{width:32px;height:30px}
+.brandmark span{font-family:Archivo,Arial,sans-serif;font-variation-settings:"wdth" 125;font-weight:700;font-size:17px;letter-spacing:.02em}
+.brandmark:hover{color:var(--text-main)}
+
+/* SHELL + SIDENAV */
+.shell{display:grid;grid-template-columns:220px minmax(0,1fr);gap:clamp(20px,3vw,44px);max-width:1340px;margin:0 auto;padding:24px clamp(16px,2vw,28px) 80px}
+.sidenav{position:sticky;top:88px;align-self:start;display:flex;flex-direction:column;gap:2px;padding:5px;border-radius:24px;border:1px solid rgba(245,245,245,.18);background:rgba(26,26,26,.6);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+.sidenav a{display:grid;grid-template-columns:26px 1fr;align-items:center;height:40px;padding:0 18px 0 12px;border-radius:999px;font-size:14px;white-space:nowrap;transition:background-color .2s var(--ease),color .2s var(--ease)}
+.sidenav a .n{font-size:11px;font-weight:700;color:var(--text-muted);font-variant-numeric:tabular-nums}
+.sidenav a:hover{background:rgba(245,245,245,.08);color:var(--text-main)}
+.sidenav a.active{background:var(--accent-lime);color:var(--bg-main);font-weight:600}
+.sidenav a.active .n{color:rgba(18,18,18,.55)}
+.sidenav hr{border:0;border-top:1px solid var(--border-color);margin:5px 10px}
+.view{min-width:0}
+.view-head{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;flex-wrap:wrap;margin-bottom:24px}
+.view-head .actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+
+/* PILLS */
+.pills{display:flex;flex-wrap:wrap;gap:6px;padding:4px;border-radius:999px;background:var(--bg-card);width:max-content;max-width:100%}
+.pill input{position:absolute;opacity:0;width:1px;height:1px}
+.pill span{display:inline-flex;align-items:center;height:36px;padding:0 16px;border-radius:999px;border:1px solid var(--border-color);background:var(--bg-main);font-size:13px;font-weight:600;cursor:pointer;transition:background-color .2s var(--ease),border-color .2s var(--ease),color .2s var(--ease)}
+.pill span:hover{border-color:var(--text-muted)}
+.pill input:checked+span{background:var(--accent-lime);border-color:var(--accent-lime);color:var(--bg-main)}
+.pill input:focus-visible+span{outline:2px solid var(--accent-lime);outline-offset:3px}
+
+/* KPI STATS */
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.stat{padding:18px 20px;border-radius:14px;background:var(--bg-card);border:1px solid var(--border-color);display:flex;flex-direction:column;gap:5px;min-width:0;transition:transform .2s var(--ease),border-color .2s var(--ease)}
+.stat:hover{transform:translateY(-2px);border-color:var(--accent-lime)}
+.stat .s-label{font-size:12px;color:var(--text-muted);font-weight:500}
+.stat .s-val{font-size:clamp(20px,2.1vw,28px);font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1;letter-spacing:-.02em}
+.stat .s-val small{font-size:13px;font-weight:400;color:var(--text-muted);margin-left:3px}
+.stat .s-sub{font-size:12px;color:var(--text-muted)}
+.stat .s-sub.good{color:var(--accent-lime);font-weight:600}
+.stat .s-sub.bad{color:var(--danger);font-weight:600}
+.stat .pr-bar{height:3px;border-radius:3px;background:var(--border-color);margin-top:6px;overflow:hidden}
+.stat .pr-bar-fill{height:100%;border-radius:3px;background:var(--accent-lime);transition:width .7s var(--ease)}
+
+/* MONTH CARDS */
+.month-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:16px}
+.month-card{padding:18px 20px;border-radius:14px;background:var(--bg-card);border:1px solid var(--border-color);display:flex;flex-direction:column;gap:5px;transition:transform .2s var(--ease),border-color .2s var(--ease)}
+.month-card:hover{transform:translateY(-2px);border-color:var(--accent-lime)}
+.month-card .m-label{font-size:12px;color:var(--text-muted)}
+.month-card .m-val{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1}
+.month-card .m-val small{font-size:13px;font-weight:400;color:var(--text-muted);margin-left:3px}
+.month-card .m-sub{font-size:12px;color:var(--text-muted)}
+
+/* MAIN 2-COL GRID */
+.main-grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px;align-items:start;margin-top:20px}
+.stack{display:flex;flex-direction:column;gap:16px}
+
+/* TABLE */
+.sec-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap}
+.sec-head h2{margin:0;font-size:14px;font-weight:700;letter-spacing:.02em}
+.table-wrap{overflow-x:auto;border-radius:14px;border:1px solid var(--border-color)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+thead th{text-align:left;padding:11px 14px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--text-muted);font-weight:700;border-bottom:1px solid var(--border-color);background:var(--bg-elevated);white-space:nowrap}
+tbody td{padding:12px 14px;border-bottom:1px solid var(--border-color);font-variant-numeric:tabular-nums;white-space:nowrap}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:hover td{background:var(--bg-elevated)}
+td.good{color:var(--accent-lime);font-weight:700}
+td.bad{color:var(--danger);font-weight:600}
+.st-name{font-weight:600;font-size:14px}
+.st-sub{font-size:11px;color:var(--text-muted);margin-top:1px}
+tr.hot td:first-child{border-left:2px solid var(--accent-lime)}
+.rox-row td{background:rgba(204,255,0,.025);font-size:12px;color:var(--text-muted);padding:5px 14px 8px}
+.rox-row:hover td{background:rgba(204,255,0,.05)}
+
+/* CHART */
+.chart-svg{width:100%;height:auto;display:block;overflow:visible}
+.chart-dot{transition:r .12s ease}
+
+/* BADGES */
+.badge{display:inline-flex;align-items:center;height:22px;padding:0 9px;border-radius:999px;font-size:11px;font-weight:700}
+.badge.good{background:var(--accent-lime);color:var(--bg-main)}
+.badge.neutral{background:var(--bg-elevated);color:var(--text-muted);border:1px solid var(--border-color)}
+.badge.warn{background:rgba(255,77,77,.12);color:var(--danger);border:1px solid rgba(255,77,77,.25)}
+
+/* VS LIST */
+.vs-list{display:flex;flex-direction:column;gap:8px}
+.vs-item{display:flex;justify-content:space-between;align-items:center;padding:11px 14px;border-radius:11px;background:var(--bg-elevated);border:1px solid var(--border-color);transition:border-color .2s var(--ease)}
+.vs-item:hover{border-color:var(--accent-lime)}
+.vs-item .vk{font-size:11px;color:var(--text-muted);margin-bottom:2px}
+.vs-item .vv{font-weight:600;font-size:14px}
+
+/* SELECT */
+.select-wrap{position:relative}
+.select-wrap select,.select-wrap .sel-input{width:100%;height:42px;padding:0 36px 0 14px;border-radius:10px;border:1px solid var(--border-color);background:var(--bg-card);color:var(--text-main);font-size:14px;cursor:pointer;transition:border-color .2s var(--ease);appearance:none;-webkit-appearance:none}
+.select-wrap select:hover,.select-wrap .sel-input:hover{border-color:var(--text-muted)}
+.select-wrap select:focus,.select-wrap .sel-input:focus{outline:none;border-color:var(--accent-lime)}
+.select-wrap::after{content:'';position:absolute;right:14px;top:50%;width:7px;height:7px;border-right:2px solid var(--text-muted);border-bottom:2px solid var(--text-muted);transform:translateY(-70%) rotate(45deg);pointer-events:none}
+
+/* CALCULATOR */
+.calculator{background:var(--bg-card);border:1px solid var(--border-color);border-radius:16px;padding:22px}
+.calc-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.field{display:flex;flex-direction:column;gap:7px}
+.field>span{font-size:13px;font-weight:600}
+.input{width:100%;height:46px;padding:0 14px;border-radius:10px;border:1px solid var(--border-color);background:var(--bg-main);color:var(--text-main);font-size:15px;transition:border-color .2s var(--ease)}
+.input::placeholder{color:var(--text-muted)}
+.input:focus{outline:none;border-color:var(--accent-lime)}
+.input.is-invalid{border-color:var(--danger)}
+.input-unit{position:relative}
+.input-unit .input{padding-right:44px}
+.input-unit em{position:absolute;right:14px;top:50%;transform:translateY(-50%);font-style:normal;font-size:13px;color:var(--text-muted);pointer-events:none}
+.calc-result{margin-top:18px;padding:18px 20px;border-radius:12px;background:var(--bg-elevated);border:1px solid var(--border-color)}
+.calc-big{font-size:42px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1;color:var(--accent-lime);font-family:Archivo,Arial,sans-serif;letter-spacing:-.02em}
+.calc-note{font-size:12px;color:var(--text-muted);margin-top:4px;margin-bottom:14px}
+.breakdown{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.breakdown div{background:var(--bg-card);padding:10px 12px;border-radius:10px;text-align:center}
+.breakdown span{display:block;font-size:11px;color:var(--text-muted);margin-bottom:3px}
+.breakdown b{font-variant-numeric:tabular-nums;font-size:14px}
+.st-inputs-section{margin-top:16px;padding-top:16px;border-top:1px solid var(--border-color)}
+.st-inputs-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:12px}
+.toggle-row{display:flex;justify-content:space-between;align-items:center;cursor:pointer;user-select:none;padding:2px 0}
+.toggle-row>span{font-size:13px;font-weight:600;color:var(--text-muted)}
+.toggle-icon{width:22px;height:22px;border-radius:50%;background:var(--bg-elevated);border:1px solid var(--border-color);display:flex;align-items:center;justify-content:center;font-size:11px;transition:transform .2s var(--ease),background-color .15s ease}
+.toggle-icon.open{transform:rotate(180deg);background:var(--accent-lime);border-color:var(--accent-lime);color:var(--bg-main)}
+
+/* ANALYTICS */
+.trend-row{display:flex;flex-direction:column;gap:7px}
+.trend-bar-item{display:flex;align-items:center;gap:10px;font-size:13px}
+.trend-bar-item .tbi-label{width:110px;flex-shrink:0;color:var(--text-muted);font-size:12px}
+.trend-bar-wrap{flex:1;height:5px;border-radius:5px;background:var(--border-color);overflow:hidden}
+.trend-bar-fill{height:100%;border-radius:5px;background:var(--accent-lime);transition:width .7s var(--ease)}
+.trend-bar-item .tbi-val{width:44px;text-align:right;font-weight:600;font-variant-numeric:tabular-nums;font-size:12px}
+
+/* MODAL */
+.modal-overlay{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.8);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:16px;animation:ov-in .18s ease}
+@keyframes ov-in{from{opacity:0}to{opacity:1}}
+.modal{background:var(--bg-card);border:1px solid var(--border-color);border-radius:20px;width:100%;max-width:640px;max-height:92vh;display:flex;flex-direction:column;animation:modal-in .22s var(--ease)}
+@keyframes modal-in{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:none}}
+.modal-head{padding:20px 22px 0;display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-shrink:0}
+.modal-head h2{margin:0;font-size:19px;font-weight:700}
+.modal-close{width:32px;height:32px;border-radius:50%;background:var(--bg-elevated);border:1px solid var(--border-color);cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:background-color .15s ease}
+.modal-close:hover{background:rgba(255,77,77,.15);border-color:rgba(255,77,77,.4)}
+.modal-body{padding:18px 22px;overflow-y:auto;flex:1}
+.modal-body::-webkit-scrollbar{width:4px}
+.modal-body::-webkit-scrollbar-thumb{background:var(--border-color);border-radius:4px}
+.modal-foot{padding:14px 22px 20px;border-top:1px solid var(--border-color);display:flex;gap:10px;justify-content:flex-end;flex-shrink:0}
+.modal-sec{margin-bottom:18px}
+.modal-sec-title{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--text-muted);margin-bottom:10px}
+.modal-grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.st-row{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:10px;background:var(--bg-elevated);border:1px solid var(--border-color)}
+.st-row-num{font-size:11px;font-weight:700;color:var(--text-muted);width:18px;flex-shrink:0}
+.st-row-name{flex:1;font-size:13px;font-weight:600}
+.st-row-sub{font-size:11px;color:var(--text-muted)}
+.st-row-input{width:76px;height:36px;padding:0 8px;border-radius:8px;border:1px solid var(--border-color);background:var(--bg-main);color:var(--text-main);font-size:14px;text-align:center;font-variant-numeric:tabular-nums;transition:border-color .2s var(--ease)}
+.st-row-input:focus{outline:none;border-color:var(--accent-lime)}
+.st-row-input.is-invalid{border-color:var(--danger)}
+.splits-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.split-field{display:flex;flex-direction:column;gap:5px;align-items:center}
+.split-field span{font-size:11px;color:var(--text-muted);font-weight:600}
+.split-input{width:100%;height:36px;padding:0 6px;border-radius:8px;border:1px solid var(--border-color);background:var(--bg-main);color:var(--text-main);font-size:13px;text-align:center;font-variant-numeric:tabular-nums;transition:border-color .2s var(--ease)}
+.split-input:focus{outline:none;border-color:var(--accent-lime)}
+
+/* TOAST */
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(14px);z-index:200;background:var(--bg-elevated);border:1px solid var(--border-color);border-radius:999px;padding:11px 18px;font-size:14px;font-weight:500;display:flex;align-items:center;gap:9px;min-width:220px;box-shadow:0 8px 32px rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:opacity .22s ease,transform .22s var(--ease)}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.toast-icon{width:20px;height:20px;border-radius:50%;background:var(--accent-lime);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+
+
+/* RESPONSIVE */
+@media(max-width:1100px){
+  .main-grid{grid-template-columns:1fr}
+  .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .month-grid{grid-template-columns:1fr 1fr}
+  .calc-grid{grid-template-columns:1fr}
+  .breakdown{grid-template-columns:repeat(3,1fr)}
+}
+@media(max-width:900px){
+  .shell{grid-template-columns:1fr;padding-top:12px}
+  .sidenav{position:sticky;top:80px;z-index:20;flex-direction:row;overflow-x:auto;scrollbar-width:none;border-radius:999px;background:rgba(26,26,26,.92);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+  .sidenav::-webkit-scrollbar{display:none}
+  .sidenav a{flex:0 0 auto;grid-template-columns:auto auto;gap:6px;height:36px;padding:0 14px}
+  .sidenav hr{display:none}
+}
+@media(max-width:640px){
+  .stats{grid-template-columns:1fr 1fr}
+  .stat .s-val{font-size:20px}
+  .month-grid{grid-template-columns:1fr}
+  .calc-big{font-size:34px}
+  .breakdown{grid-template-columns:1fr}
+  .modal-grid2{grid-template-columns:1fr}
+  .splits-grid{grid-template-columns:repeat(2,1fr)}
+  .st-inputs-grid{grid-template-columns:1fr}
+  .view-head{flex-direction:column;align-items:flex-start}
+}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{transition-duration:.01ms!important;animation-duration:.01ms!important}}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <a class="brandmark" href="VIRTUS%20Landing.html" aria-label="VIRTUS inicio">
+    <svg viewBox="436 328 642 600" aria-hidden="true"><g fill="#CCFF00"><path d="M440 376H655L800 518L690 627Z"/><path d="M452 636L568 524L594 548V766Z"/><path d="M1074 332V635L762 924L622 790Z"/></g></svg>
+    <span>VIRTUS</span>
+  </a>
+  <a class="btn btn-ghost btn-sm" href="VIRTUS%20App.html">← Volver a la app</a>
+</header>
+
+<div class="shell">
+  <nav class="sidenav" aria-label="Navegación HYROX">
+    <a href="#resumen" class="active"><span class="n">01</span><span>Resumen</span></a>
+    <a href="#simulacro"><span class="n">02</span><span>Simulacro</span></a>
+    <a href="#analytics"><span class="n">03</span><span>Analytics</span></a>
+  </nav>
+
+  <main class="view" id="view">
+
+    <!-- ===== RESUMEN ===== -->
+    <section id="resumen">
+      <div class="view-head">
+        <div>
+          <p class="eyebrow">HYROX · Panel</p>
+          <h1 class="h1">Simulacros &amp; Analytics HYROX</h1>
+          <p class="lead">Análisis estación por estación, control de Roxzone y métricas de rendimiento acumulado.</p>
+        </div>
+        <div class="actions">
+          <div class="pills" role="group" aria-label="Categoría de carrera">
+            <label class="pill"><input type="radio" name="cat" value="Open" checked><span>Open</span></label>
+            <label class="pill"><input type="radio" name="cat" value="Pro"><span>Pro</span></label>
+            <label class="pill"><input type="radio" name="cat" value="Doubles"><span>Doubles</span></label>
+            <label class="pill"><input type="radio" name="cat" value="Relay"><span>Relay</span></label>
+          </div>
+          <button class="btn btn-primary" id="btn-register">
+            <svg width="13" height="13" viewBox="0 0 13 13" fill="none" aria-hidden="true"><path d="M6.5 1v11M1 6.5h11" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            Registrar Bloque / Simulacro
+          </button>
+        </div>
+      </div>
+
+      <div class="stats" id="kpi-grid">
+        <div class="stat">
+          <span class="s-label">Último Simulacro</span>
+          <div class="s-val tnum" id="kpi-last">—</div>
+          <div class="s-sub" id="kpi-last-date">—</div>
+          <div class="pr-bar"><div class="pr-bar-fill" id="kpi-pr-bar" style="width:0%"></div></div>
+        </div>
+        <div class="stat">
+          <span class="s-label">Delta vs. Anterior</span>
+          <div class="s-val tnum" id="kpi-delta">—</div>
+          <div class="s-sub" id="kpi-delta-sub">—</div>
+        </div>
+        <div class="stat">
+          <span class="s-label">Roxzone Total</span>
+          <div class="s-val tnum" id="kpi-roxzone">—</div>
+          <div class="s-sub" id="kpi-roxzone-sub">—</div>
+        </div>
+        <div class="stat">
+          <span class="s-label">Mejor Marca (PR)</span>
+          <div class="s-val tnum" id="kpi-pr">—</div>
+          <div class="s-sub" id="kpi-pr-date">—</div>
+        </div>
+      </div>
+
+      <div class="month-grid">
+        <div class="month-card">
+          <span class="m-label">Distancia de Carrera Acumulada</span>
+          <div class="m-val tnum">42.5<small>km</small></div>
+          <div class="m-sub" id="month-run-sub">Este mes · 5 sesiones</div>
+        </div>
+        <div class="month-card">
+          <span class="m-label">Volumen Sleds</span>
+          <div class="m-val tnum">3,200<small>kg</small></div>
+          <div class="m-sub">Empuje + tracción acumulado</div>
+        </div>
+        <div class="month-card">
+          <span class="m-label">Metros Ergs (Ski + Row)</span>
+          <div class="m-val tnum">12,000<small>m</small></div>
+          <div class="m-sub">Este mes</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== SIMULACRO ===== -->
+    <section id="simulacro" hidden>
+      <div class="view-head">
+        <div>
+          <p class="eyebrow">HYROX · Desglose</p>
+          <h1 class="h1">Estación por Estación</h1>
+          <p class="lead">Compara tu rendimiento actual contra tus marcas anteriores.</p>
+        </div>
+      </div>
+
+      <div class="main-grid">
+        <!-- Tabla 70% -->
+        <div>
+          <div class="sec-head">
+            <h2>Desglose de sesión</h2>
+            <div class="select-wrap" style="min-width:196px">
+              <select id="compare-select" aria-label="Comparar contra">
+                <option value="prev">vs. Simulacro Anterior</option>
+                <option value="pr">vs. Récord Personal (PR)</option>
+                <option value="goal">vs. Objetivo (Sub‑1:15h)</option>
+              </select>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Estación / Carrera</th>
+                  <th>Tiempo Sesión</th>
+                  <th>Δ</th>
+                  <th>Ritmo / Pace</th>
+                </tr>
+              </thead>
+              <tbody id="station-table"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Panel derecho 30% -->
+        <div class="stack">
+          <div class="card" style="padding:18px">
+            <p class="card-t">Pacing de Carrera por km</p>
+            <div style="display:flex;gap:14px;font-size:11px;color:var(--text-muted);margin-bottom:10px">
+              <span><span style="display:inline-block;width:12px;height:3px;background:var(--accent-lime);border-radius:2px;margin-right:5px;vertical-align:middle"></span>Sesión actual</span>
+              <span><span style="display:inline-block;width:12px;height:0;border-top:2px dashed var(--border-color);margin-right:5px;vertical-align:middle"></span>PR</span>
+            </div>
+            <svg class="chart-svg" id="pace-chart" viewBox="0 0 280 170" aria-label="Gráfico de pacing por kilómetro" role="img"></svg>
+          </div>
+
+          <div class="card" style="padding:18px">
+            <p class="card-t">Puntos Fuertes vs. A Mejorar</p>
+            <div class="vs-list" id="vs-list"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== ANALYTICS ===== -->
+    <section id="analytics" hidden>
+      <div class="view-head">
+        <div>
+          <p class="eyebrow">HYROX · Analytics</p>
+          <h1 class="h1">Tendencias &amp; Progreso</h1>
+          <p class="lead">Evolución histórica de tus marcas y estaciones críticas.</p>
+        </div>
+      </div>
+
+      <div class="main-grid">
+        <div class="stack">
+          <div class="card">
+            <p class="card-t">Evolución del tiempo total (últimos simulacros)</p>
+            <svg class="chart-svg" id="history-chart" viewBox="0 0 480 180" aria-label="Historial de tiempos totales" role="img"></svg>
+          </div>
+          <div class="card">
+            <p class="card-t">Desglose por estación — delta vs. PR</p>
+            <div class="trend-row" id="trend-bars"></div>
+          </div>
+        </div>
+
+        <div class="stack">
+          <div class="card" style="padding:18px">
+            <p class="card-t">Distribución del tiempo total</p>
+            <svg id="donut-chart" viewBox="0 0 160 160" style="width:100%" aria-label="Distribución del tiempo" role="img"></svg>
+            <div id="donut-legend" style="margin-top:10px;display:flex;flex-direction:column;gap:6px;font-size:12px"></div>
+          </div>
+          <div class="card" style="padding:18px">
+            <p class="card-t">Roxzone por transición</p>
+            <div class="trend-row" id="roxzone-bars"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== CALCULADORA ===== -->
+
+  </main>
+</div>
+
+<!-- ===== MODAL ===== -->
+<div id="modal-overlay" class="modal-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="modal-title">
+  <div class="modal">
+    <div class="modal-head">
+      <div>
+        <p class="eyebrow" style="margin-bottom:4px">HYROX · Registro</p>
+        <h2 id="modal-title">Registrar Bloque / Simulacro</h2>
+      </div>
+      <button class="modal-close" id="modal-close" aria-label="Cerrar modal">
+        <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M1 1l10 10M11 1L1 11" stroke="#F5F5F5" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <div class="modal-sec">
+        <div class="modal-sec-title">Información general</div>
+        <div class="modal-grid2">
+          <label class="field"><span>Fecha</span><input class="input" id="modal-date" type="date" style="height:46px;padding:0 14px"></label>
+          <label class="field"><span>Categoría</span>
+            <div class="select-wrap">
+              <select class="input sel-input" id="modal-cat" style="height:46px;padding-left:14px">
+                <option>Open</option><option>Pro</option><option>Doubles</option><option>Relay</option>
+              </select>
+            </div>
+          </label>
+        </div>
+      </div>
+      <div class="modal-sec">
+        <div class="modal-sec-title">Tiempos por estación (mm:ss)</div>
+        <div id="modal-st-list" style="display:flex;flex-direction:column;gap:7px"></div>
+      </div>
+      <div class="modal-sec">
+        <div class="modal-sec-title">Splits de carrera (mm:ss por km intercalado)</div>
+        <div class="splits-grid" id="modal-runs-grid"></div>
+      </div>
+      <div class="modal-sec">
+        <div class="modal-sec-title">Roxzone por transición (segundos)</div>
+        <div class="splits-grid" id="modal-rox-grid"></div>
+      </div>
+      <label class="field" style="margin-bottom:4px">
+        <span>Notas</span>
+        <textarea class="input" id="modal-notes" rows="2" style="height:auto;padding:10px 14px;resize:vertical" placeholder="Sensaciones, condiciones, equipo..."></textarea>
+      </label>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" id="modal-cancel">Cancelar</button>
+      <button class="btn btn-primary" id="modal-submit">Guardar Simulacro</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== TOAST ===== -->
+<div id="toast" class="toast" role="alert" aria-live="polite">
+  <div class="toast-icon">
+    <svg viewBox="0 0 12 12" fill="none" width="12" height="12" aria-hidden="true"><path d="M2 6l2.5 2.5L10 3.5" stroke="#121212" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </div>
+  <span id="toast-msg">Simulacro guardado</span>
+</div>
+
+<script>
+(()=>{
+'use strict';
+const $=(s,ctx=document)=>ctx.querySelector(s);
+const $$=(s,ctx=document)=>[...ctx.querySelectorAll(s)];
+const pad=n=>String(Math.abs(Math.round(n))).padStart(2,'0');
+const parseT=str=>{
+  const s=String(str||'').trim();
+  if(!s)return NaN;
+  const p=s.split(':').map(Number);
+  if(p.some(isNaN)||p.length<1||p.length>3)return NaN;
+  return p.reduce((a,b)=>a*60+b,0);
+};
+const fmtT=s=>{
+  s=Math.round(Math.abs(+s));
+  const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;
+  return h?`${h}:${pad(m)}:${pad(x)}`:`${m}:${pad(x)}`;
+};
+const fmtPace=s=>{s=Math.round(Math.abs(s));return`${Math.floor(s/60)}:${pad(s%60)}`};
+const sum=arr=>arr.reduce((a,b)=>a+b,0);
+const todayISO=()=>new Date().toISOString().slice(0,10);
+const fmtDate=iso=>{
+  const d=new Date(iso+'T12:00:00');
+  return d.toLocaleDateString('es-MX',{day:'numeric',month:'short',year:'numeric'});
+};
+
+/* ── DATA ── */
+const ST_DEF=[
+  {n:1,name:'SkiErg 1000m',sub:'Ski ergómetro',unit:'erg',hot:true},
+  {n:2,name:'Sled Push 50m',sub:'160 kg',unit:'sled',hot:true},
+  {n:3,name:'Sled Pull 50m',sub:'160 kg',unit:'sled'},
+  {n:4,name:'Burpee Broad Jumps 80m',sub:'Sin peso',unit:'body',hot:true},
+  {n:5,name:'Remo 1000m',sub:'Remo ergómetro',unit:'erg'},
+  {n:6,name:'Farmers Carry 200m',sub:'24 kg c/u',unit:'carry'},
+  {n:7,name:'Sandbag Lunges 100m',sub:'15 kg',unit:'carry'},
+  {n:8,name:'Wall Balls 100 reps',sub:'6 kg',unit:'body'}
+];
+
+let sims=[
+  {id:1,date:'2026-10-12',cat:'Open',stTimes:[268,135,142,225,275,88,192,290],runs:[248,252,255,260,256,254,258,262],rox:[32,28,35,30,34,29,31,33],notes:''},
+  {id:2,date:'2026-09-28',cat:'Open',stTimes:[280,151,138,213,268,82,185,285],runs:[244,250,248,255,252,250,254,258],rox:[30,27,32,29,31,28,30,31],notes:'PR personal'},
+  {id:3,date:'2026-09-14',cat:'Open',stTimes:[285,148,144,230,272,90,195,295],runs:[252,256,258,264,260,257,262,266],rox:[34,30,36,32,35,30,33,34],notes:''},
+  {id:4,date:'2026-08-30',cat:'Open',stTimes:[292,155,150,238,280,95,200,300],runs:[256,260,262,268,264,261,265,270],rox:[35,31,37,33,36,31,34,35],notes:''},
+  {id:5,date:'2026-08-15',cat:'Open',stTimes:[300,160,155,245,288,98,208,308],runs:[260,264,266,272,268,265,270,274],rox:[38,33,40,35,38,33,36,38],notes:'Primer simulacro'}
+];
+let nextId=6;
+let currentCat='Open';
+
+const totalTime=s=>sum(s.stTimes)+sum(s.runs)+sum(s.rox);
+const filtered=()=>sims.filter(s=>s.cat===currentCat);
+const getLast=()=>filtered()[0]||null;
+const getPrev=()=>filtered()[1]||null;
+const getPR=()=>{
+  const f=filtered();
+  if(!f.length)return null;
+  return f.reduce((best,s)=>totalTime(s)<totalTime(best)?s:best);
+};
+
+/* ── KPIs ── */
+function renderKPIs(){
+  const last=getLast(),prev=getPrev(),pr=getPR();
+  if(!last){
+    ['kpi-last','kpi-delta','kpi-roxzone','kpi-pr'].forEach(id=>$(('#'+id)).textContent='Sin datos');
+    return;
+  }
+  const tLast=totalTime(last),tPR=pr?totalTime(pr):tLast;
+  $('#kpi-last').textContent=fmtT(tLast);
+  $('#kpi-last-date').textContent=fmtDate(last.date);
+  $('#kpi-pr-bar').style.width=Math.min(100,Math.round(tPR/tLast*100))+'%';
+
+  if(prev){
+    const d=tLast-totalTime(prev);
+    const el=$('#kpi-delta');
+    el.textContent=(d<0?'−':'+')+fmtT(Math.abs(d));
+    el.className='s-val tnum '+(d<0?'good':'bad');
+    $('#kpi-delta-sub').textContent=d<0?'Mejora vs. anterior':d>0?'Más lento vs. anterior':'Sin cambio';
+    $('#kpi-delta-sub').className='s-sub '+(d<0?'good':d>0?'bad':'');
+  } else {
+    $('#kpi-delta').textContent='—';
+    $('#kpi-delta-sub').textContent='Solo 1 registro';
+    $('#kpi-delta').className='s-val tnum';
+  }
+  const roxT=sum(last.rox),roxAvg=Math.round(roxT/last.rox.length);
+  $('#kpi-roxzone').innerHTML=fmtT(roxT)+'<small>min</small>';
+  $('#kpi-roxzone-sub').textContent=`Promedio: ${roxAvg}s / estación`;
+  if(pr){
+    $('#kpi-pr').textContent=fmtT(tPR);
+    $('#kpi-pr-date').textContent=fmtDate(pr.date);
+  }
+}
+
+/* ── TABLE ── */
+function paceStr(st,sec){
+  if(st.unit==='erg')return fmtPace(sec/2)+'/500m';
+  if(st.unit==='carry')return fmtPace(sec/(st.name.includes('200')?.2:.1))+'\/100m';
+  if(st.unit==='body'&&st.name.includes('Wall'))return Math.round(100/(sec/60)*10)/10+' rep/min';
+  return '—';
+}
+
+function renderTable(){
+  const mode=$('#compare-select').value;
+  const last=getLast(),prev=getPrev(),pr=getPR();
+  const tbody=$('#station-table');
+  if(!last){tbody.innerHTML='<tr><td colspan="5" style="text-align:center;color:var(--text-muted);padding:32px 16px">Sin datos registrados para esta categoría</td></tr>';return}
+  const ref=mode==='prev'?(prev||pr||last):mode==='pr'?(pr||last):last;
+  const gf=mode==='goal'?0.90:1.0;
+
+  let rows='';
+  // Total run row
+  const runT=sum(last.runs),refRunT=sum(ref.runs)*gf,runD=runT-refRunT;
+  const runCls=runD<0?'good':runD>0?'bad':'';
+  const runSign=runD<0?'−':runD>0?'+':'±';
+  rows+=`<tr>
+    <td class="muted" style="font-size:11px;font-weight:600">RUN</td>
+    <td><div class="st-name">Carrera libre (8 × 1 km)</div><div class="st-sub">Intercalada entre estaciones</div></td>
+    <td class="tnum">${fmtT(runT)}</td>
+    <td class="tnum ${runCls}">${runSign}${fmtT(Math.abs(runD))}</td>
+    <td class="tnum muted">${fmtPace(runT/8)}/km</td>
+  </tr>`;
+
+  ST_DEF.forEach((st,i)=>{
+    const sec=last.stTimes[i],refSec=ref.stTimes[i]*gf;
+    const d=sec-refSec;
+    const cls=d<0?'good':d>0?'bad':'';
+    const sign=d<0?'−':d>0?'+':'±';
+    const rx=last.rox[i];
+    rows+=`<tr class="${st.hot?'hot':''}">
+      <td class="muted">${pad(st.n)}</td>
+      <td><div class="st-name">${st.name}</div><div class="st-sub">${st.sub}</div></td>
+      <td class="tnum">${fmtT(sec)}</td>
+      <td class="tnum ${cls}">${sign}${fmtT(Math.abs(d))}</td>
+      <td class="tnum muted">${paceStr(st,sec)}</td>
+    </tr>
+    <tr class="rox-row">
+      <td></td>
+      <td colspan="4">⟶ Roxzone: <b>${rx}s</b>${rx>35?' ⚠':''}${rx<=28?' ✓':''}</td>
+    </tr>`;
+  });
+  tbody.innerHTML=rows;
+}
+
+/* ── PACE CHART ── */
+function renderPaceChart(){
+  const last=getLast(),pr=getPR();
+  if(!last)return;
+  const W=280,H=150,PL=32,PR2=10,PT=12,PB=22;
+  const runs=last.runs,prRuns=pr?pr.runs:runs,n=runs.length;
+  const all=[...runs,...prRuns];
+  const minP=Math.min(...all)-6,maxP=Math.max(...all)+6;
+  const xPos=i=>PL+i*(W-PL-PR2)/(n-1);
+  const yPos=v=>PT+(v-minP)/(maxP-minP)*(H-PT-PB);
+  const pts=runs.map((v,i)=>`${xPos(i).toFixed(1)},${yPos(v).toFixed(1)}`).join(' ');
+  const ptsPR=prRuns.map((v,i)=>`${xPos(i).toFixed(1)},${yPos(v).toFixed(1)}`).join(' ');
+  const area=`M${xPos(0).toFixed(1)},${H-PB} `+runs.map((v,i)=>`L${xPos(i).toFixed(1)},${yPos(v).toFixed(1)}`).join(' ')+` L${xPos(n-1).toFixed(1)},${H-PB} Z`;
+
+  const gridTimes=[240,260,280,300];
+  const grids=gridTimes.map(t=>{
+    const y=yPos(t);
+    if(y<PT-2||y>H-PB+2)return'';
+    return`<line x1="${PL}" y1="${y.toFixed(1)}" x2="${W-PR2}" y2="${y.toFixed(1)}" stroke="#2E2E2E" stroke-width="1"/>
+    <text x="${(PL-4).toFixed(0)}" y="${(y+4).toFixed(1)}" fill="#A3A3A3" font-size="9" text-anchor="end">${fmtPace(t)}</text>`;
+  }).join('');
+  const xLabels=runs.map((_,i)=>`<text x="${xPos(i).toFixed(1)}" y="${H+2}" fill="#A3A3A3" font-size="9" text-anchor="middle">${i+1}km</text>`).join('');
+  const dots=runs.map((v,i)=>`<circle class="chart-dot" cx="${xPos(i).toFixed(1)}" cy="${yPos(v).toFixed(1)}" r="3.5" fill="#CCFF00" stroke="#121212" stroke-width="1.5" data-km="${i+1}" data-pace="${fmtPace(v)}"/>`).join('');
+
+  const svg=`<defs>
+    <linearGradient id="ag" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#CCFF00" stop-opacity=".2"/>
+      <stop offset="100%" stop-color="#CCFF00" stop-opacity="0"/>
+    </linearGradient></defs>
+    ${grids}${xLabels}
+    <path d="${area}" fill="url(#ag)"/>
+    <polyline points="${ptsPR}" fill="none" stroke="#2E2E2E" stroke-width="1.5" stroke-dasharray="4 3" stroke-linecap="round"/>
+    <polyline points="${pts}" fill="none" stroke="#CCFF00" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    ${dots}
+    <g id="chart-tt" opacity="0" style="pointer-events:none;transition:opacity .12s ease">
+      <rect id="tt-bg" rx="5" fill="#242424" stroke="#2E2E2E" stroke-width="1"/>
+      <text id="tt-km" fill="#A3A3A3" font-size="9"></text>
+      <text id="tt-val" fill="#CCFF00" font-size="11" font-weight="700"></text>
+    </g>`;
+
+  const el=$('#pace-chart');
+  el.setAttribute('viewBox',`0 0 ${W} ${H+10}`);
+  el.innerHTML=svg;
+
+  el.querySelectorAll('.chart-dot').forEach(dot=>{
+    dot.addEventListener('mouseenter',()=>{
+      const cx=+dot.getAttribute('cx'),cy=+dot.getAttribute('cy');
+      const km=dot.dataset.km,pace=dot.dataset.pace;
+      $('#tt-bg').setAttribute('x',cx-22);$('#tt-bg').setAttribute('y',cy-30);
+      $('#tt-bg').setAttribute('width',52);$('#tt-bg').setAttribute('height',24);
+      $('#tt-km').setAttribute('x',cx-16);$('#tt-km').setAttribute('y',cy-19);
+      $('#tt-val').setAttribute('x',cx-16);$('#tt-val').setAttribute('y',cy-8);
+      $('#tt-km').textContent=`km ${km}`;$('#tt-val').textContent=`${pace}/km`;
+      $('#chart-tt').setAttribute('opacity','1');dot.setAttribute('r','5');
+    });
+    dot.addEventListener('mouseleave',()=>{
+      $('#chart-tt').setAttribute('opacity','0');dot.setAttribute('r','3.5');
+    });
+  });
+}
+
+/* ── VS LIST ── */
+function renderVsList(){
+  const last=getLast(),prev=getPrev();
+  if(!last){$('#vs-list').innerHTML='';return}
+  const ref=prev||last;
+  const deltas=ST_DEF.map((st,i)=>({name:st.name.split(' ').slice(0,2).join(' '),d:last.stTimes[i]-ref.stTimes[i]}));
+  deltas.sort((a,b)=>a.d-b.d);
+  const best=deltas[0],worst=deltas[deltas.length-1];
+  const roxAvg=Math.round(sum(last.rox)/last.rox.length);
+  const rows=[
+    {k:'Mejor estación',v:best.name,bc:best.d<=0?'good':'warn',bv:(best.d<=0?'−':'+')+fmtT(Math.abs(best.d))},
+    {k:'Estación a ajustar',v:worst.name,bc:worst.d>0?'warn':'good',bv:(worst.d>0?'+':'−')+fmtT(Math.abs(worst.d))},
+    {k:'Roxzone promedio',v:roxAvg+'s por transición',bc:'neutral',bv:last.rox.length+' Tx'}
+  ];
+  $('#vs-list').innerHTML=rows.map(r=>`<div class="vs-item">
+    <div><div class="vk">${r.k}</div><div class="vv">${r.v}</div></div>
+    <span class="badge ${r.bc}">${r.bv}</span>
+  </div>`).join('');
+}
+
+/* ── HISTORY CHART ── */
+function renderHistoryChart(){
+  const data=filtered().slice().reverse();
+  if(data.length<2){$('#history-chart').innerHTML='<text x="240" y="90" fill="#A3A3A3" font-size="12" text-anchor="middle">Registra más simulacros para ver tendencias</text>';return}
+  const W=480,H=170,PL=42,PR=16,PT=18,PB=28;
+  const tots=data.map(totalTime);
+  const minT=Math.min(...tots)-90,maxT=Math.max(...tots)+90;
+  const xPos=i=>PL+i*(W-PL-PR)/(data.length-1);
+  const yPos=v=>PT+(v-minT)/(maxT-minT)*(H-PT-PB);
+  const pts=tots.map((t,i)=>`${xPos(i).toFixed(1)},${yPos(t).toFixed(1)}`).join(' ');
+  const area=`M${xPos(0).toFixed(1)},${H-PB} `+tots.map((t,i)=>`L${xPos(i).toFixed(1)},${yPos(t).toFixed(1)}`).join(' ')+` L${xPos(data.length-1).toFixed(1)},${H-PB} Z`;
+
+  const step=Math.round((maxT-minT)/3/60)*60;
+  const grids=Array.from({length:4},(_,k)=>minT+k*step).map(t=>{
+    const y=yPos(t);
+    return`<line x1="${PL}" y1="${y.toFixed(1)}" x2="${W-PR}" y2="${y.toFixed(1)}" stroke="#2E2E2E" stroke-width="1"/>
+    <text x="${(PL-4).toFixed(0)}" y="${(y+4).toFixed(1)}" fill="#A3A3A3" font-size="9" text-anchor="end">${fmtT(t)}</text>`;
+  }).join('');
+  const labels=data.map((s,i)=>`<text x="${xPos(i).toFixed(1)}" y="${H+6}" fill="#A3A3A3" font-size="9" text-anchor="middle">${s.date.slice(5)}</text>`).join('');
+  const isLast=i=>i===data.length-1;
+  const circles=tots.map((t,i)=>`<circle cx="${xPos(i).toFixed(1)}" cy="${yPos(t).toFixed(1)}" r="4" fill="${isLast(i)?'#CCFF00':'#A3A3A3'}" stroke="#121212" stroke-width="1.5"/>
+    <text x="${xPos(i).toFixed(1)}" y="${(yPos(t)-8).toFixed(1)}" fill="${isLast(i)?'#CCFF00':'#A3A3A3'}" font-size="9" text-anchor="middle" font-weight="${isLast(i)?700:400}">${fmtT(t)}</text>`).join('');
+
+  $('#history-chart').innerHTML=`<defs><linearGradient id="hg" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#CCFF00" stop-opacity=".1"/><stop offset="100%" stop-color="#CCFF00" stop-opacity="0"/>
+  </linearGradient></defs>
+  ${grids}${labels}
+  <path d="${area}" fill="url(#hg)"/>
+  <polyline points="${pts}" fill="none" stroke="#CCFF00" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  ${circles}`;
+}
+
+/* ── TREND BARS ── */
+function renderTrendBars(){
+  const last=getLast(),pr=getPR();
+  if(!last||!pr){$('#trend-bars').innerHTML='';return}
+  $('#trend-bars').innerHTML=ST_DEF.map((st,i)=>{
+    const sec=last.stTimes[i],prSec=pr.stTimes[i],d=sec-prSec;
+    const pct=Math.min(100,Math.round(prSec/sec*100));
+    const col=d<=0?'var(--accent-lime)':'var(--danger)';
+    const sign=d<=0?'−':'+';
+    return`<div class="trend-bar-item">
+      <span class="tbi-label">${st.name.split(' ').slice(0,2).join(' ')}</span>
+      <div class="trend-bar-wrap"><div class="trend-bar-fill" style="width:${pct}%;background:${col}"></div></div>
+      <span class="tbi-val" style="color:${col}">${sign}${fmtT(Math.abs(d))}</span>
+    </div>`;
+  }).join('');
+}
+
+/* ── DONUT ── */
+function renderDonut(){
+  const last=getLast();
+  if(!last)return;
+  const runT=sum(last.runs),stT=sum(last.stTimes),rxT=sum(last.rox),total=runT+stT+rxT;
+  const segs=[{l:'Carrera',v:runT,c:'#CCFF00'},{l:'Estaciones',v:stT,c:'#4D9FFF'},{l:'Roxzone',v:rxT,c:'#A3A3A3'}];
+  const cx=80,cy=80,r=58,ir=36;
+  let angle=-Math.PI/2,paths='';
+  segs.forEach(seg=>{
+    const sw=2*Math.PI*(seg.v/total);
+    const x1=cx+r*Math.cos(angle),y1=cy+r*Math.sin(angle);
+    const x2=cx+r*Math.cos(angle+sw),y2=cy+r*Math.sin(angle+sw);
+    const x3=cx+ir*Math.cos(angle+sw),y3=cy+ir*Math.sin(angle+sw);
+    const x4=cx+ir*Math.cos(angle),y4=cy+ir*Math.sin(angle);
+    const lg=sw>Math.PI?1:0;
+    paths+=`<path d="M${x1.toFixed(2)},${y1.toFixed(2)} A${r},${r} 0 ${lg},1 ${x2.toFixed(2)},${y2.toFixed(2)} L${x3.toFixed(2)},${y3.toFixed(2)} A${ir},${ir} 0 ${lg},0 ${x4.toFixed(2)},${y4.toFixed(2)} Z" fill="${seg.c}" opacity=".82"/>`;
+    angle+=sw;
+  });
+  $('#donut-chart').innerHTML=paths+`
+    <text x="${cx}" y="${cy-6}" fill="#F5F5F5" font-size="13" font-weight="700" text-anchor="middle">${fmtT(total)}</text>
+    <text x="${cx}" y="${cy+8}" fill="#A3A3A3" font-size="9" text-anchor="middle">Total</text>`;
+  $('#donut-legend').innerHTML=segs.map(s=>`<div style="display:flex;align-items:center;gap:8px">
+    <span style="width:10px;height:10px;border-radius:2px;background:${s.c};flex-shrink:0"></span>
+    <span style="flex:1;color:var(--text-muted)">${s.l}</span>
+    <span style="font-weight:600;font-variant-numeric:tabular-nums">${fmtT(s.v)} <span style="color:var(--text-muted);font-weight:400">(${Math.round(s.v/total*100)}%)</span></span>
+  </div>`).join('');
+}
+
+/* ── ROXZONE BARS ── */
+function renderRoxzoneBars(){
+  const last=getLast();
+  if(!last){$('#roxzone-bars').innerHTML='';return}
+  const max=Math.max(...last.rox);
+  $('#roxzone-bars').innerHTML=last.rox.map((v,i)=>{
+    const col=v>35?'var(--danger)':v<=28?'var(--accent-lime)':'var(--text-muted)';
+    return`<div class="trend-bar-item">
+      <span class="tbi-label" style="width:80px">Tx ${i+1} → St ${i+1}</span>
+      <div class="trend-bar-wrap"><div class="trend-bar-fill" style="width:${Math.round(v/max*100)}%;background:${col}"></div></div>
+      <span class="tbi-val" style="color:${col}">${v}s</span>
+    </div>`;
+  }).join('');
+}
+
+/* ── MODAL ── */
+function buildModal(){
+  const last=getLast();
+  $('#modal-date').value=todayISO();
+  $('#modal-cat').value=currentCat;
+  $('#modal-st-list').innerHTML=ST_DEF.map((st,i)=>`<div class="st-row">
+    <span class="st-row-num">${pad(st.n)}</span>
+    <div style="flex:1"><div class="st-row-name">${st.name}</div><div class="st-row-sub">${st.sub}</div></div>
+    <input class="st-row-input" data-st="${i}" type="text" inputmode="decimal"
+      placeholder="${last?fmtT(last.stTimes[i]):'mm:ss'}" value="${last?fmtT(last.stTimes[i]):''}" aria-label="${st.name}">
+  </div>`).join('');
+  $('#modal-runs-grid').innerHTML=[1,2,3,4,5,6,7,8].map((k,i)=>`<div class="split-field">
+    <span>km ${k}</span>
+    <input class="split-input" data-run="${i}" type="text" inputmode="decimal"
+      placeholder="${last?fmtPace(last.runs[i]):'4:12'}" value="${last?fmtPace(last.runs[i]):''}" aria-label="Split km ${k}">
+  </div>`).join('');
+  $('#modal-rox-grid').innerHTML=[1,2,3,4,5,6,7,8].map((k,i)=>`<div class="split-field">
+    <span>Tx ${k}</span>
+    <input class="split-input" data-rox="${i}" type="number" inputmode="numeric" min="5" max="180"
+      placeholder="${last?last.rox[i]:32}" value="${last?last.rox[i]:''}" aria-label="Roxzone transición ${k}">
+  </div>`).join('');
+  $('#modal-notes').value='';
+}
+
+function openModal(){
+  buildModal();
+  $('#modal-overlay').hidden=false;
+  document.documentElement.style.overflow='hidden';
+  requestAnimationFrame(()=>$('#modal-date').focus());
+}
+function closeModal(){
+  $('#modal-overlay').hidden=true;
+  document.documentElement.style.overflow='';
+}
+
+function submitModal(){
+  const stInputs=$$('.st-row-input');
+  let valid=true;
+  stInputs.forEach(inp=>{
+    const v=parseT(inp.value);
+    inp.classList.toggle('is-invalid',isNaN(v)||v<=0);
+    if(isNaN(v)||v<=0)valid=false;
+  });
+  if(!valid){showToast('Revisa los tiempos de estación (formato mm:ss)','warn');return}
+
+  const stTimes=Array.from(stInputs).map(i=>parseT(i.value));
+  const runs=Array.from($$('.split-input[data-run]')).map(i=>{const v=parseT(i.value);return isNaN(v)||v<=0?252:v});
+  const rox=Array.from($$('.split-input[data-rox]')).map(i=>{const v=parseInt(i.value);return isNaN(v)||v<=0?32:v});
+  const cat=$('#modal-cat').value,date=$('#modal-date').value||todayISO(),notes=$('#modal-notes').value.trim();
+
+  sims.unshift({id:nextId++,date,cat,stTimes,runs,rox,notes});
+  closeModal();
+  currentCat=cat;
+  $$('input[name="cat"]').forEach(r=>r.checked=r.value===cat);
+  renderAll();
+  showToast('Simulacro guardado correctamente');
+}
+
+$('#btn-register').addEventListener('click',openModal);
+$('#modal-close').addEventListener('click',closeModal);
+$('#modal-cancel').addEventListener('click',closeModal);
+$('#modal-submit').addEventListener('click',submitModal);
+$('#modal-overlay').addEventListener('click',e=>{if(e.target===$('#modal-overlay'))closeModal()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#modal-overlay').hidden)closeModal()});
+
+/* ── TOAST ── */
+let toastTimer=null;
+function showToast(msg,type='ok'){
+  const t=$('#toast');
+  $('#toast-msg').textContent=msg;
+  t.style.borderColor=type==='warn'?'rgba(255,77,77,.5)':'var(--border-color)';
+  t.querySelector('.toast-icon').style.background=type==='warn'?'var(--danger)':'var(--accent-lime)';
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>t.classList.remove('show'),3200);
+}
+
+/* ── NAVIGATION ── */
+const SECS=['resumen','simulacro','analytics'];
+const navLinks=$$('.sidenav a');
+
+function navigate(id){
+  SECS.forEach(s=>{
+    $('#'+s).hidden=s!==id;
+    const a=navLinks.find(l=>l.getAttribute('href')==='#'+s);
+    if(a){a.classList.toggle('active',s===id);s===id?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')}
+  });
+  if(id==='simulacro'){renderTable();renderPaceChart();renderVsList()}
+  else if(id==='analytics'){renderHistoryChart();renderTrendBars();renderDonut();renderRoxzoneBars()}
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+navLinks.forEach(a=>a.addEventListener('click',e=>{e.preventDefault();navigate(a.getAttribute('href').slice(1))}));
+
+$$('input[name="cat"]').forEach(r=>r.addEventListener('change',()=>{
+  currentCat=r.value;
+  const active=SECS.find(s=>!$('#'+s).hidden)||'resumen';
+  renderKPIs();
+  if(active!=='resumen')navigate(active);
+}));
+
+$('#compare-select').addEventListener('change',renderTable);
+
+/* ── INIT ── */
+function renderAll(){
+  renderKPIs();
+  const active=SECS.find(s=>!$('#'+s).hidden)||'resumen';
+  if(active==='simulacro'){renderTable();renderPaceChart();renderVsList()}
+  else if(active==='analytics'){renderHistoryChart();renderTrendBars();renderDonut();renderRoxzoneBars()}
+}
+
+renderKPIs();
+
+})();
+</script>
+</body>
+</html>
