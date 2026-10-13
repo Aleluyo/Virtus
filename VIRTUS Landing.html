@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>VIRTUS — Entrena sin fricción</title>
-<meta name="description" content="App para hipertrofia, running y HYROX. Rutinas, coaching de técnica, escáner IA y progreso con menos de 2 minutos de pantalla por sesión.">
+<meta name="description" content="Plataforma web para hipertrofia, running y HYROX. Registra tu sesión completa después de entrenar, recibe la revisión de técnica de un coach y sube una foto para identificar máquinas.">
 <meta name="theme-color" content="#121212">
 <meta property="og:type" content="website">
 <meta property="og:title" content="VIRTUS — Entrena sin fricción">
-<meta property="og:description" content="App para hipertrofia, running y HYROX. Rutinas, coaching de técnica, escáner IA y progreso con menos de 2 minutos de pantalla por sesión.">
+<meta property="og:description" content="Plataforma web para hipertrofia, running y HYROX. Registra tu sesión completa después de entrenar, recibe la revisión de técnica de un coach y sube una foto para identificar máquinas.">
 <meta property="og:image" content="uploads/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='436 328 642 600'%3E%3Cg fill='%23CCFF00'%3E%3Cpath d='M440 376H655L800 518L690 627Z'/%3E%3Cpath d='M452 636L568 524L594 548V766Z'/%3E%3Cpath d='M1074 332V635L762 924L622 790Z'/%3E%3C/g%3E%3C/svg%3E">
@@ -447,6 +447,10 @@ legend{padding:0;font-size:14px;font-weight:600;margin-bottom:10px}
   @keyframes portal-caption{from{opacity:0}to{opacity:1}}
   html{scroll-behavior:auto}
 }
+/* ventana web en lugar de marco de teléfono */
+.phone{border-radius:14px!important}
+.phone .island,.phone .status,.phone .tabbar{display:none!important}
+.phone:before{content:'';position:absolute;z-index:3;left:0;right:0;top:0;height:22px;background:#1A1A1A url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='8'%3E%3Ccircle cx='5' cy='4' r='3' fill='%232E2E2E'/%3E%3Ccircle cx='18' cy='4' r='3' fill='%232E2E2E'/%3E%3Ccircle cx='31' cy='4' r='3' fill='%232E2E2E'/%3E%3C/svg%3E") 10px 7px no-repeat;border-bottom:1px solid #2E2E2E}
 </style>
 </head>
 <body>
@@ -488,7 +492,7 @@ legend{padding:0;font-size:14px;font-weight:600;margin-bottom:10px}
     </div>
     <button class="portal" id="portal" type="button" aria-label="Viajar a Running">
       <video id="portal-video" src="uploads/to-running.mp4" muted playsinline preload="auto"></video>
-      <img id="portal-image" src="uploads/hyrox-app.jpg" alt="App VIRTUS para HYROX" hidden>
+      <img id="portal-image" src="uploads/hyrox-app.jpg" alt="VIRTUS para HYROX" hidden>
     </button>
   </section>
 
@@ -509,20 +513,20 @@ legend{padding:0;font-size:14px;font-weight:600;margin-bottom:10px}
   <section id="problema" aria-labelledby="problema-h">
     <div class="section">
       <div class="split reveal">
-        <div><p class="eyebrow">El problema</p><h2 class="h2" id="problema-h">Tu celular no debería romper tu ritmo.</h2></div>
-        <p class="body">Entre serie y serie tienes 90 segundos. No los gastes buscando la rutina, anotando el peso o adivinando qué hace esa máquina. VIRTUS hace el trabajo de pantalla para que tú hagas el trabajo de verdad.</p>
+        <div><p class="eyebrow">El problema</p><h2 class="h2" id="problema-h">Tu progreso no debería vivir en notas sueltas.</h2></div>
+        <p class="body">Hoy anotas tu entrenamiento en las notas del celular, sin orden, o no lo registras y pierdes tus avances. Entrena sin distracciones y, al llegar a casa, vacía tu sesión completa en VIRTUS desde tu computadora, con los valores de la última vez ya cargados.</p>
       </div>
       <div class="stats reveal">
-        <div class="stat"><span class="stat-num">01</span><p>Un toque para cerrar una serie.</p></div>
+        <div class="stat"><span class="stat-num">01</span><p>Tu sesión completa en un solo formulario.</p></div>
         <div class="stat"><span class="stat-num">02</span><p>Menos de 2 minutos de pantalla por sesión.</p></div>
-        <div class="stat"><span class="stat-num">03</span><p>Cero libretas, cero hojas de cálculo.</p></div>
+        <div class="stat"><span class="stat-num">03</span><p>Cero notas sueltas, cero hojas de cálculo.</p></div>
       </div>
     </div>
   </section>
 
   <section id="sistema" aria-labelledby="sistema-h">
     <div class="section">
-      <div class="sec-head reveal"><p class="eyebrow">El sistema</p><h2 class="h2" id="sistema-h">Cinco módulos. Una sola app.</h2></div>
+      <div class="sec-head reveal"><p class="eyebrow">El sistema</p><h2 class="h2" id="sistema-h">Cinco módulos. Una sola plataforma web.</h2></div>
       <div class="cards">
         <article class="card reveal">
           <div class="card-top"><span class="card-num">01</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10l3 3v15H4V6z"/><path d="M8 10h8M8 14h8M8 18h5"/></svg></div>
@@ -555,12 +559,12 @@ legend{padding:0;font-size:14px;font-weight:600;margin-bottom:10px}
 
   <section id="pantallas" aria-labelledby="pantallas-h">
     <div class="section">
-      <div class="sec-head reveal"><p class="eyebrow">La app</p><h2 class="h2" id="pantallas-h">Hecha para usarse con una mano y el pulso arriba.</h2></div>
+      <div class="sec-head reveal"><p class="eyebrow">La plataforma</p><h2 class="h2" id="pantallas-h">Hecha para registrar tu sesión desde tu computadora.</h2></div>
 
       <div class="phones reveal">
         <!-- 1 Hoy -->
         <figure class="phone-item" style="margin:0">
-          <div class="phone" role="img" aria-label="Pantalla Hoy de la app VIRTUS">
+          <div class="phone" role="img" aria-label="Pantalla Hoy de VIRTUS">
             <div class="screen">
               <span class="island"></span><div class="status"><span>9:41</span><i></i></div>
               <h3 class="ph-title">Hoy</h3>
@@ -570,7 +574,7 @@ legend{padding:0;font-size:14px;font-weight:600;margin-bottom:10px}
               <div class="ph-card">
                 <h4>Upper Body — Hipertrofia</h4>
                 <p>6 ejercicios · 55 min</p>
-                <span class="ph-btn">Empezar</span>
+                <span class="ph-btn">Registrar sesión</span>
               </div>
               <div class="week-label"><span>Esta semana</span><span>2 de 5</span></div>
               <div class="week">
@@ -585,7 +589,7 @@ legend{padding:0;font-size:14px;font-weight:600;margin-bottom:10px}
               </div>
             </div>
           </div>
-          <figcaption class="phone-cap">Tu sesión del día, a un toque.</figcaption>
+          <figcaption class="phone-cap">Tu sesión del día, lista para registrar.</figcaption>
         </figure>
 
         <!-- 2 Entreno activo -->
@@ -612,7 +616,7 @@ legend{padding:0;font-size:14px;font-weight:600;margin-bottom:10px}
               </ul>
             </div>
           </div>
-          <figcaption class="phone-cap">Ajusta, marca, descansa. Repite.</figcaption>
+          <figcaption class="phone-cap">Vacía tu sesión completa, de una vez.</figcaption>
         </figure>
 
         <!-- 3 Escáner -->
@@ -652,7 +656,7 @@ legend{padding:0;font-size:14px;font-weight:600;margin-bottom:10px}
               </div>
             </div>
           </div>
-          <figcaption class="phone-cap">Apunta. Dispara. Entiende la máquina.</figcaption>
+          <figcaption class="phone-cap">Sube la foto. Entiende la máquina.</figcaption>
         </figure>
       </div>
 
@@ -732,11 +736,11 @@ legend{padding:0;font-size:14px;font-weight:600;margin-bottom:10px}
 
   <section id="como-funciona" aria-labelledby="como-h">
     <div class="section">
-      <div class="sec-head reveal"><p class="eyebrow">Cómo funciona</p><h2 class="h2" id="como-h">Del casillero a la primera serie en tres pasos.</h2></div>
+      <div class="sec-head reveal"><p class="eyebrow">Cómo funciona</p><h2 class="h2" id="como-h">De tu entrenamiento a tu historial en tres pasos.</h2></div>
       <ol class="steps reveal">
-        <li class="step"><span class="step-n">01</span><h3>Elige tu plan.</h3><p>Volumen, definición, split, running o HYROX.</p></li>
-        <li class="step"><span class="step-n">02</span><h3>Entrena y toca.</h3><p>Ajusta peso y reps; marca cada serie con un toque.</p></li>
-        <li class="step"><span class="step-n">03</span><h3>Registra y avanza.</h3><p>Pump, molestias y sensaciones en segundos. VIRTUS guarda el resto.</p></li>
+        <li class="step"><span class="step-n">01</span><h3>Elige tu plan.</h3><p>Plantillas de VIRTUS o tus propias rutinas: volumen, definición, running o HYROX.</p></li>
+        <li class="step"><span class="step-n">02</span><h3>Entrena y registra después.</h3><p>Al terminar, vacía tu sesión completa. Los valores de la última vez ya vienen cargados.</p></li>
+        <li class="step"><span class="step-n">03</span><h3>Registra y avanza.</h3><p>Pump, molestias y sensaciones en segundos. VIRTUS guarda un borrador mientras escribes.</p></li>
       </ol>
     </div>
   </section>
@@ -746,8 +750,8 @@ legend{padding:0;font-size:14px;font-weight:600;margin-bottom:10px}
       <div class="coach-grid">
         <div class="coach-copy reveal">
           <p class="eyebrow">Para coaches</p>
-          <h2 class="h2" id="coaches-h">Corrige técnica sin estar en el gym.</h2>
-          <p class="body">Recibe los videos de tus atletas en una sola bandeja. Califica, comenta los errores biomecánicos y devuelve el feedback cuando te acomode.</p>
+          <h2 class="h2" id="coaches-h">Revisa la técnica de tus atletas desde tu computadora.</h2>
+          <p class="body">Recibe en una sola bandeja las solicitudes de tus atletas, con el video y su contexto: ejercicio, peso y repeticiones. Comenta por segundo, califica y consulta su historial antes de responder.</p>
           <button class="btn btn-outline" type="button" id="coach-cta">Quiero ser coach VIRTUS</button>
         </div>
         <div class="tray reveal" aria-label="Bandeja de videos de atletas">
@@ -796,11 +800,12 @@ legend{padding:0;font-size:14px;font-weight:600;margin-bottom:10px}
     <div class="section faq reveal">
       <p class="eyebrow">Preguntas frecuentes</p>
       <h2 class="h2" id="faq-h">Lo que suelen preguntar.</h2>
-      <details><summary>¿Necesito coach para usar VIRTUS?<span class="plus" aria-hidden="true"></span></summary><p>No. Rutinas, registro y escáner funcionan solos; el coaching es opcional.</p></details>
+      <details><summary>¿Necesito coach para usar VIRTUS?<span class="plus" aria-hidden="true"></span></summary><p>No. Rutinas, registro y escáner funcionan solos; la revisión de técnica con un coach es opcional.</p></details>
       <details><summary>¿Necesito reloj inteligente?<span class="plus" aria-hidden="true"></span></summary><p>No. Puedes registrar distancia, tiempo y pulso a mano.</p></details>
-      <details><summary>¿El escáner reconoce cualquier máquina?<span class="plus" aria-hidden="true"></span></summary><p>Reconoce el equipo común de gimnasio comercial. Si no está seguro, te lo dice.</p></details>
+      <details><summary>¿El escáner reconoce cualquier máquina?<span class="plus" aria-hidden="true"></span></summary><p>Sube una foto de la máquina. Reconoce el equipo común de gimnasio comercial; si no la identifica, puedes buscarla por nombre.</p></details>
       <details><summary>¿Quién ve mis fotos de progreso?<span class="plus" aria-hidden="true"></span></summary><p>Solo tú, salvo que decidas compartirlas con tu coach.</p></details>
-      <details><summary>¿En qué dispositivos funciona?<span class="plus" aria-hidden="true"></span></summary><p>Muy pronto en iOS y Android.</p></details>
+      <details><summary>¿En qué dispositivos funciona?<span class="plus" aria-hidden="true"></span></summary><p>Por ahora VIRTUS funciona solo en el navegador de una computadora.</p></details>
+      <details><summary>¿Puedo usarlo sin cuenta?<span class="plus" aria-hidden="true"></span></summary><p>No. Necesitas una cuenta para usar VIRTUS; crearla toma menos de un minuto.</p></details>
     </div>
   </section>
 
@@ -819,7 +824,7 @@ legend{padding:0;font-size:14px;font-weight:600;margin-bottom:10px}
       </a>
       <div class="footer-links">
         <span>© 2026 VIRTUS</span>
-        <a href="#">Privacidad</a><a href="#">Términos</a><a href="mailto:hola@virtus.app">Contacto</a><a href="https://instagram.com" target="_blank" rel="noopener">Instagram</a>
+        <a href="#">Privacidad</a><a href="#">Términos</a>
       </div>
     </div>
   </footer>
@@ -848,7 +853,7 @@ const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const modules=['Fuerza','Técnica','Progreso','Escáner IA','Running','HYROX'];
 const states={
  fuerza:{name:'Fuerza',next:'Running',number:'[02]',portal:TO_RUNNING,background:'fuerza-background',
-  facts:[['Rutinas:','Volumen, definición y splits Upper/Lower o Heavy Duty.'],['En sesión:','Cambia series, reps, peso o ejercicio sin salir de la pantalla.'],['Un toque:','Marca la serie completada y sigue.'],['Registro:','Pump, sensaciones y molestia articular en segundos.']]},
+  facts:[['Rutinas:','Plantillas de VIRTUS (volumen, definición, Upper/Lower) o arma las tuyas.'],['Después de entrenar:','Vacía tu sesión completa en un solo formulario.'],['Precargado:','Cada ejercicio viene con tus valores de la última vez.'],['Registro:','Pump, sensaciones y molestia articular en segundos.']]},
  running:{name:'Running',next:'HYROX',number:'[03]',portal:TO_HYROX,background:'running-background',
   facts:[['Distancia:','Kilómetros y tiempo por salida.'],['Ritmo:','Minutos por kilómetro, vuelta a vuelta.'],['Pulso:','Frecuencia cardíaca registrada en cada sesión.'],['Historial:','Tus carreras junto a tus días de fuerza, en un solo calendario.']]},
  hyrox:{name:'HYROX',next:'Tu primera sesión',number:'',image:HYROX_APP,background:'hyrox-background',terminal:true,

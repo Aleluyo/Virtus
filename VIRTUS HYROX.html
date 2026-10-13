@@ -220,35 +220,29 @@ tr.hot td:first-child{border-left:2px solid var(--accent-lime)}
   .calc-grid{grid-template-columns:1fr}
   .breakdown{grid-template-columns:repeat(3,1fr)}
 }
-@media(max-width:900px){
-  .shell{grid-template-columns:1fr;padding-top:12px}
-  .sidenav{position:sticky;top:80px;z-index:20;flex-direction:row;overflow-x:auto;scrollbar-width:none;border-radius:999px;background:rgba(26,26,26,.92);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
-  .sidenav::-webkit-scrollbar{display:none}
-  .sidenav a{flex:0 0 auto;grid-template-columns:auto auto;gap:6px;height:36px;padding:0 14px}
-  .sidenav hr{display:none}
-}
-@media(max-width:640px){
-  .stats{grid-template-columns:1fr 1fr}
-  .stat .s-val{font-size:20px}
-  .month-grid{grid-template-columns:1fr}
-  .calc-big{font-size:34px}
-  .breakdown{grid-template-columns:1fr}
-  .modal-grid2{grid-template-columns:1fr}
-  .splits-grid{grid-template-columns:repeat(2,1fr)}
-  .st-inputs-grid{grid-template-columns:1fr}
-  .view-head{flex-direction:column;align-items:flex-start}
+/* solo escritorio */
+.desktop-only{display:none}
+@media(max-width:1023px){
+  .topbar,.shell,.modal-overlay,.toast{display:none!important}
+  .desktop-only{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;min-height:100vh;padding:32px;text-align:center}
+  .desktop-only p{margin:0;max-width:420px;color:#A3A3A3;line-height:1.5}
 }
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{transition-duration:.01ms!important;animation-duration:.01ms!important}}
 </style>
+<script>
+/* Cuenta obligatoria: sin sesión de atleta se redirige al acceso */
+(()=>{try{const e=localStorage.getItem('virtus.session'),u=JSON.parse(localStorage.getItem('virtus.users')||'{}')[e];if(!u||u.role==='coach'){location.replace(u?'VIRTUS%20App.html':'VIRTUS%20App.html#login')}}catch(x){location.replace('VIRTUS%20App.html#login')}})();
+</script>
 </head>
 <body>
+<div class="desktop-only" role="alert"><svg viewBox="436 328 642 600" width="48" height="45" aria-hidden="true"><g fill="#CCFF00"><path d="M440 376H655L800 518L690 627Z"/><path d="M452 636L568 524L594 548V766Z"/><path d="M1074 332V635L762 924L622 790Z"/></g></svg><h1 class="h1">VIRTUS es solo para computadora.</h1><p>Por ahora la plataforma está disponible en escritorio. Ábrela desde una pantalla de al menos 1024 px de ancho.</p></div>
 
 <header class="topbar">
-  <a class="brandmark" href="VIRTUS%20Landing.html" aria-label="VIRTUS inicio">
+  <a class="brandmark" href="index.html" aria-label="VIRTUS inicio">
     <svg viewBox="436 328 642 600" aria-hidden="true"><g fill="#CCFF00"><path d="M440 376H655L800 518L690 627Z"/><path d="M452 636L568 524L594 548V766Z"/><path d="M1074 332V635L762 924L622 790Z"/></g></svg>
     <span>VIRTUS</span>
   </a>
-  <a class="btn btn-ghost btn-sm" href="VIRTUS%20App.html">← Volver a la app</a>
+  <a class="btn btn-ghost btn-sm" href="VIRTUS%20App.html">← Volver a mi cuenta</a>
 </header>
 
 <div class="shell">
