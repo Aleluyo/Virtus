@@ -502,7 +502,7 @@ input[type=date].input{color-scheme:dark}
 .back-main{display:flex;align-items:center;height:40px;padding:0 16px;margin-bottom:4px;border-radius:999px;border:1px solid rgba(245,245,245,.25);font-size:14px;font-weight:600;white-space:nowrap}
 .back-main:hover{background:rgba(245,245,245,.08);color:#F5F5F5}
 .nav-cap{margin:6px 14px 4px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;font-weight:600;color:#CCFF00}
-.searchbar{display:flex;align-items:center;gap:0;min-width:320px;border:1px solid rgba(245,245,245,.25);border-radius:999px;background:#1A1A1A;padding:4px 4px 4px 6px}
+.searchbar{display:flex;align-items:center;gap:0;min-width:380px;border:1px solid rgba(245,245,245,.25);border-radius:999px;background:#1A1A1A;padding:4px 4px 4px 6px}
 .searchbar .input{border:0;background:transparent;height:40px;padding:0 14px}
 .search-go{width:40px;height:40px;border-radius:50%;border:0;background:#CCFF00;color:#121212;display:flex;align-items:center;justify-content:center;cursor:pointer;flex:0 0 auto}
 .notifs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
@@ -593,7 +593,9 @@ input[type=date].input{color-scheme:dark}
           <label class="field"><span>Nombre</span><input class="input" name="name" type="text" autocomplete="name" placeholder="Tu nombre" required></label>
           <label class="field"><span>Correo electrónico</span><input class="input" name="email" type="email" autocomplete="email" placeholder="tu@correo.com" required></label>
           <label class="field"><span>Contraseña</span><input class="input" name="password" type="password" autocomplete="new-password" placeholder="Mínimo 8 caracteres" minlength="8" required></label>
-          <label class="check"><input type="checkbox" name="coach" value="si"><span class="check-box"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 7l3.5 3.5L12 4"/></svg></span>Soy coach (tendré acceso al panel de clientes)</label>
+          <fieldset style="border:0;padding:0;margin:0"><legend class="legend" style="margin-bottom:10px">Soy</legend>
+            <div class="pills"><label class="pill"><input type="radio" name="role" value="atleta" checked><span>Atleta</span></label><label class="pill"><input type="radio" name="role" value="coach"><span>Coach</span></label></div>
+          </fieldset>
           <p class="form-msg" role="status" aria-live="polite"></p>
           <button class="btn btn-primary btn-full" type="button" data-next>Continuar</button>
           <p class="switch-note">¿Ya tienes cuenta? <button type="button" data-goto="login">Inicia sesión</button></p>
@@ -619,6 +621,12 @@ input[type=date].input{color-scheme:dark}
               <label class="field"><span>Peso</span><span class="input-unit"><input class="input" name="peso" type="number" inputmode="decimal" min="30" max="250" step="0.1" placeholder="75"><em>kg</em></span></label>
               <label class="field"><span>Estatura</span><span class="input-unit"><input class="input" name="estatura" type="number" inputmode="numeric" min="120" max="230" step="1" placeholder="175"><em>cm</em></span></label>
             </div>
+          </div>
+          <div data-role="coach" class="auth-form" hidden>
+            <fieldset style="border:0;padding:0;margin:0"><legend class="legend" style="margin-bottom:10px">Especialidad</legend>
+              <div class="pills"><label class="pill"><input type="radio" name="especialidad" value="Fuerza" checked><span>Fuerza</span></label><label class="pill"><input type="radio" name="especialidad" value="Running"><span>Running</span></label><label class="pill"><input type="radio" name="especialidad" value="HYROX"><span>HYROX</span></label></div>
+            </fieldset>
+            <p class="muted small">Entrarás directo a tu panel de clientes: notificaciones, fotos de progreso, rutinas y pesos, videos y mensajes.</p>
           </div>
           <p class="form-msg" role="status" aria-live="polite"></p>
           <div class="form-foot"><button class="btn btn-ghost" type="button" data-back>Atrás</button><button class="btn btn-primary" type="submit">Crear cuenta</button></div>
@@ -696,8 +704,8 @@ function ensureExDetails(u){
   });
 }
 function migrate(u){
-  if(u.role==='coach'){u.coach=true;u.disciplina=u.disciplina||'Hipertrofia';u.nivel=u.nivel||'Intermedio';u.objetivo=u.objetivo||'Volumen';u.peso=u.peso||75;u.estatura=u.estatura||175;u.rutina=u.rutina||'plantilla';if(!(u.data&&u.data.history))seed(u)}
-  u.role='atleta';u.coach=!!u.coach;
+  if(u.coach||u.role==='coach'){u.role='coach';delete u.coach;u.data=u.data||{};return}
+  u.role='atleta';
   if(u.data&&u.data.history){const d=u.data;u.rutina=u.rutina||'plantilla';d.last=d.last||{};d.routines=d.routines||[];d.draft=d.draft||null;delete d.active;delete d.override;(d.videos||[]).forEach(v=>{if(v.seen===undefined)v.seen=true});d.photos=d.photos||(u.demo?demoPhotos():[]);d.messages=d.messages||[];ensureExDetails(u)}
 }
 
@@ -766,11 +774,11 @@ function showAuth(tab){
   $('#tab-login').classList.toggle('on',!isReg);$('#tab-registro').classList.toggle('on',isReg);
   $('#tab-login').setAttribute('aria-selected',!isReg);$('#tab-registro').setAttribute('aria-selected',isReg);
   loginForm.hidden=isReg;regForm.hidden=!isReg;
-  if(isReg){setRegStep(1);if(/coach/.test(location.hash))regForm.elements['coach'].checked=true}
+  if(isReg){setRegStep(1);if(/coach/.test(location.hash))$('input[name=role][value=coach]',regForm).checked=true}
   document.title=isReg?'VIRTUS — Crear cuenta':'VIRTUS — Iniciar sesión';
 }
 $('#tab-login').addEventListener('click',()=>{history.replaceState(null,'','#login');showAuth('login')});
-$('#tab-registro').addEventListener('click',()=>{history.replaceState(null,'','#registro');showAuth('registro')});
+$('#tab-registro').addEventListener('click',()=>{history.replaceState(null,'','#crear-cuenta');showAuth('registro')});
 $$('[data-goto]').forEach(b=>b.addEventListener('click',()=>$('#tab-'+b.dataset.goto).click()));
 const setMsg=(form,m)=>{const el=$$('.form-msg',form).find(x=>x.offsetParent!==null)||$('.form-msg',form);el.textContent=m};
 function invalid(input,on){input.classList.toggle('is-invalid',on);on?input.setAttribute('aria-invalid','true'):input.removeAttribute('aria-invalid')}
@@ -788,6 +796,13 @@ loginForm.addEventListener('submit',async e=>{
 function setRegStep(n){
   $$('[data-step]',regForm).forEach(s=>s.hidden=s.dataset.step!==String(n));
   $$('.steps-ind i',regForm).forEach((i,ix)=>i.classList.toggle('on',ix<n));
+  if(n===2)syncRole();
+}
+function syncRole(){
+  const coach=regForm.elements['role'].value==='coach';
+  $$('[data-role]',regForm).forEach(x=>x.hidden=x.dataset.role!==(coach?'coach':'atleta'));
+  $('#reg2-h').textContent=coach?'Cuéntanos cómo coacheas.':'Cuéntanos cómo entrenas.';
+  $('#reg2-lead').textContent=coach?'Paso 2 de 2 · Con esto tus clientes te conocen.':'Paso 2 de 2 · Con esto armamos tu plan.';
 }
 $('[data-next]',regForm).addEventListener('click',()=>{
   const f=regForm,name=f.name.value.trim(),em=f.email.value.trim().toLowerCase(),pw=f.password.value;
@@ -802,13 +817,19 @@ regForm.addEventListener('submit',async e=>{
   e.preventDefault();
   const f=regForm;
   if($('[data-step="1"]',f).hidden===false){$('[data-next]',f).click();return}
-  const em=f.email.value.trim().toLowerCase(),coach=f.elements['coach'].checked;
-  const base={name:f.name.value.trim(),email:em,hash:await hash(em+':'+f.password.value),role:'atleta',coach,photo:null,created:todayKey};
-  const peso=parseFloat(f.peso.value),est=parseInt(f.estatura.value,10);
-  if(!(peso>=30&&peso<=250)){invalid(f.peso,true);setMsg(f,'Revisa tu peso (30 a 250 kg).');return}
-  if(!(est>=120&&est<=230)){invalid(f.estatura,true);setMsg(f,'Revisa tu estatura (120 a 230 cm).');return}
-  const u={...base,disciplina:f.disciplina.value,nivel:f.nivel.value,objetivo:f.objetivo.value,rutina:f.elements['rutina'].value,peso,estatura:est};
-  seed(u);if(coach)ensureDemoAthletes();
+  const em=f.email.value.trim().toLowerCase(),coach=f.elements['role'].value==='coach';
+  const base={name:f.name.value.trim(),email:em,hash:await hash(em+':'+f.password.value),role:coach?'coach':'atleta',photo:null,created:todayKey};
+  let u;
+  if(coach){
+    u={...base,especialidad:f.elements['especialidad'].value,data:{}};
+    ensureDemoAthletes();
+  }else{
+    const peso=parseFloat(f.peso.value),est=parseInt(f.estatura.value,10);
+    if(!(peso>=30&&peso<=250)){invalid(f.peso,true);setMsg(f,'Revisa tu peso (30 a 250 kg).');return}
+    if(!(est>=120&&est<=230)){invalid(f.estatura,true);setMsg(f,'Revisa tu estatura (120 a 230 cm).');return}
+    u={...base,disciplina:f.disciplina.value,nivel:f.nivel.value,objetivo:f.objetivo.value,rutina:f.elements['rutina'].value,peso,estatura:est};
+    seed(u);
+  }
   users[em]=u;me=u;persist();
   startSession(u,true);
 });
@@ -823,19 +844,19 @@ function ensureDemoAthletes(){
   if(add)save();
 }
 function startSession(u,isNew){
-  me=u;migrate(me);if(ensureRun(me))persist();localStorage.setItem(LS_SESSION,u.email);
+  me=u;migrate(me);if(!isCoach()&&ensureRun(me))persist();localStorage.setItem(LS_SESSION,u.email);
   loginForm.reset();regForm.reset();
   if(isCoach())ensureDemoAthletes();
   auth.hidden=true;app.hidden=false;
-  location.hash='hoy';route();
+  location.hash=isCoach()?'cclientes':'hoy';route();
   if(isNew)toast(`Cuenta creada. Bienvenido, ${u.name.split(' ')[0]}.`);
 }
 function logout(){me=null;tmp=null;scan={status:'idle',url:null,m:null,conf:0,err:'',manual:false,correcting:false};localStorage.removeItem(LS_SESSION);history.replaceState(null,'','#login');showAuth('login');window.scrollTo(0,0)}
 
 /* ---------- app shell ---------- */
 const NAV_A=[['hoy','Hoy'],['registro','Registro'],['escaner','Escáner IA'],['plan','Plan'],['historial','Historial'],['records','Récords'],['running','Running'],['hyrox','HYROX'],['coach','Coach'],['perfil','Perfil']];
-const isCoach=()=>!!me&&!!me.coach;
-const navOf=()=>isCoach()?NAV_A.flatMap(n=>n[0]==='perfil'?[['cclientes','Panel coach'],n]:[n]):NAV_A;
+const isCoach=()=>!!me&&me.role==='coach';
+const navOf=()=>isCoach()?COACH_NAV:NAV_A;
 let Q=new URLSearchParams();
 const view=$('#view');
 function avatarHTML(u){return u.photo?`<img src="${u.photo}" alt="">`:esc(initials(u.name))}
@@ -843,7 +864,7 @@ function renderShell(cur){
   let html;
   if(COACH_VIEWS.includes(cur)){
     const act=cur==='crevision'?'cvideos':cur,nn=unreadCount(),pv=pendingCount();
-    html=`<a class="back-main" href="#hoy">← Menú principal</a><p class="nav-cap">Coach</p>`+COACH_NAV.map(([k,l],i)=>`${k==='cperfil'?'<hr>':''}<a href="#${k}"${k===act?' class="active" aria-current="page"':''}><span class="n">${pad(i+1)}</span><span>${l}${k==='cnotif'&&nn?` (${nn})`:''}${k==='cvideos'&&pv?` (${pv})`:''}</span></a>`).join('');
+    html=`<p class="nav-cap">Coach</p>`+COACH_NAV.map(([k,l],i)=>`${k==='cperfil'?'<hr>':''}<a href="#${k}"${k===act?' class="active" aria-current="page"':''}><span class="n">${pad(i+1)}</span><span>${l}${k==='cnotif'&&nn?` (${nn})`:''}${k==='cvideos'&&pv?` (${pv})`:''}</span></a>`).join('');
   }else html=navOf().map(([k,l],i)=>`${k==='perfil'?'<hr>':''}<a href="#${k}"${k===cur?' class="active" aria-current="page"':''}><span class="n">${pad(i+1)}</span><span>${l}</span></a>`).join('');
   $('#sidenav').innerHTML=html;
   $('#user-chip').innerHTML=`<span class="avatar">${avatarHTML(me)}</span><b>${esc(me.name.split(' ')[0])}</b>`;
@@ -852,9 +873,10 @@ const hashParts=()=>location.hash.replace('#','').split('&')[0].split('/');
 function route(){
   const [hp,...qs]=location.hash.replace('#','').split('&'),[h,...sub]=hp.split('/');
   Q=new URLSearchParams(qs.join('&'));
+  if(h==='crear-cuenta'||h==='login'){showAuth(h==='crear-cuenta'?'registro':'login');return}
   if(!me){showAuth(h==='registro'?'registro':'login');return}
   const coachView=COACH_VIEWS.includes(h);
-  if(coachView&&!isCoach()){location.hash='hoy';return}
+  if(coachView!==isCoach()&&(coachView||h)){const to=isCoach()?'cclientes':'hoy';if(h!==to){location.hash=to;return}}
   const nav=navOf(),cur=coachView||nav.some(n=>n[0]===h)?h:nav[0][0];
   tmp=null;
   renderShell(cur);
@@ -1454,7 +1476,7 @@ const COACH_NAV=[['cnotif','Notificaciones'],['cclientes','Buscar Clientes'],['c
 const COACH_VIEWS=['cnotif','cclientes','cvideos','cmensajes','cajustes','cperfil','crevision'];
 const enc=encodeURIComponent;
 const plural=(n,s,p)=>`${n} ${n===1?s:p}`;
-const clients=()=>Object.values(users).filter(u=>u!==me&&u.data&&u.data.history&&u.data.videos).sort((a,b)=>a.name.localeCompare(b.name,'es'));
+const clients=()=>Object.values(users).filter(u=>u!==me&&u.role!=='coach'&&u.data&&u.data.history&&u.data.videos).sort((a,b)=>a.name.localeCompare(b.name,'es'));
 const requests=()=>clients().flatMap(u=>u.data.videos.map(v=>({u,v}))).sort((a,b)=>b.v.date.localeCompare(a.v.date)||b.v.id.localeCompare(a.v.id));
 const pendingCount=()=>requests().filter(r=>r.v.status==='Pendiente').length;
 const cliHref=(u,tab,extra='')=>`#cclientes&u=${enc(u.email)}${tab?`&tab=${tab}`:''}${extra}`;
@@ -1481,18 +1503,18 @@ function compliance(u,days=28){
 const cmpTag=p=>p==null?['Sin datos','']:p>=85?['En objetivo','neon']:p>=60?['Cerca','']:['Atención',''];
 /* notificaciones */
 function coachEvents(){
-  const P=prefs(),ev=[],since=keyOf(addDays(TODAY,-14));
+  const P=prefs(),ev=[],since=keyOf(addDays(TODAY,-14)),since7=keyOf(addDays(TODAY,-7));
   for(const u of clients()){
     const n=u.name.split(' ')[0];
     if(P.videos)u.data.videos.filter(v=>v.status==='Pendiente').forEach(v=>ev.push({id:`v:${u.email}:${v.id}`,t:'video',date:v.date,u,text:`${u.name} envió un video de ${v.ex}`,sub:`${wTxt(v.weight)}${v.reps?` · ${v.reps} reps`:''}`,href:cliHref(u,'video')}));
-    if(P.entrenos)u.data.history.filter(h=>h.date>=since&&h.type==='Fuerza').slice(-2).forEach(h=>ev.push({id:`h:${u.email}:${h.date}:${h.title}`,t:'entreno',date:h.date,u,text:`${n} registró ${h.title}`,sub:`${h.sets} series · ${num(h.volume)} kg`,href:cliHref(u,'rutina')}));
+    if(P.entrenos)u.data.history.filter(h=>h.date>=since7&&h.type==='Fuerza').slice(-1).forEach(h=>ev.push({id:`h:${u.email}:${h.date}:${h.title}`,t:'entreno',date:h.date,u,text:`${n} registró ${h.title}`,sub:`${h.sets} series · ${num(h.volume)} kg`,href:cliHref(u,'rutina')}));
     if(P.alertas){
       const last=fStrength(u).slice(-1)[0];
       if(last&&last.date>=since)last.ex.forEach(x=>{const r=exResult(x);if(!r.hit&&r.used<r.asig)ev.push({id:`a:${u.email}:${last.date}:${x.name}`,t:'alerta',date:last.date,u,text:`${n} marcó peso "No logrado" en ${x.name}`,sub:x.note?`Comentario: ${x.note}`:`${kg(r.used)} de ${kg(r.asig)}`,href:cliHref(u,'rutina')})});
       const lastAny=u.data.history.map(h=>h.date).sort().slice(-1)[0],days=lastAny?Math.round((TODAY-fromKey(lastAny))/864e5):99;
       if(days>=P.inactividad)ev.push({id:`i:${u.email}:${todayKey}`,t:'alerta',date:todayKey,u,text:`${n} lleva ${days} días sin registrar`,sub:'Sin actividad reciente',href:cliHref(u,'rutina')});
     }
-    if(P.fotos)(u.data.photos||[]).filter(p=>p.date>=since).forEach(p=>ev.push({id:`f:${u.email}:${p.id}`,t:'foto',date:p.date,u,text:`${n} subió fotos de progreso`,sub:`${p.angle} · ${fmtDate(p.date)}`,href:cliHref(u,'fotos')}));
+    if(P.fotos)(u.data.photos||[]).filter(p=>p.date>=since7).forEach(p=>ev.push({id:`f:${u.email}:${p.id}`,t:'foto',date:p.date,u,text:`${n} subió fotos de progreso`,sub:`${p.angle} · ${fmtDate(p.date)}`,href:cliHref(u,'fotos')}));
   }
   const seen=new Set();
   return ev.filter(e=>!seen.has(e.id)&&seen.add(e.id)).sort((a,b)=>b.date.localeCompare(a.date)||a.id.localeCompare(b.id));
@@ -1520,7 +1542,7 @@ function fichaRutina(u){
   const trend=name=>sess.map(h=>h.ex.find(x=>x.name===name)).filter(Boolean).slice(-4).map(x=>num(exResult(x).used,exResult(x).used%1?1:0)).join(' → ');
   return `<div class="row between wrap" style="margin-bottom:16px;gap:16px"><p class="card-t" style="margin:0">Rutina actual y pesos</p><div class="row"><span class="tag ${tc}">Cumplimiento 4 semanas: ${p!=null?p+'%':'—'} · ${tl}</span></div></div>
   <div class="chips sm" role="group" aria-label="Sesión" style="margin-bottom:12px">${recent.map(h=>`<a class="chip-a${h===cur?' on':''}" href="${cliHref(u,'rutina','&s='+h.date)}">${fmtDate(h.date)} · ${esc(h.title)}</a>`).join('')}</div>
-  <ul class="rut-list">${cur.ex.map(x=>{const r=exResult(x);return `<li><div class="rl-t"><span><b>${esc(x.name)}:</b> Objetivo ${kg(r.asig)} / Marcó: ${kg(r.used)}</span><span class="tag ${r.hit?'neon':''}">${r.hit?'Logrado':'No logrado'}</span></div>
+  <ul class="rut-list">${cur.ex.map(x=>{const r=exResult(x);return `<li><div class="rl-t"><span><b>${esc(x.name)}:</b> Objetivo ${kg(r.asig)} / Marcó: ${kg(r.used)}</span><span class="tag ${r.hit?'neon':''}">${r.hit?'Logrado':r.used<r.asig?'No logrado':'Parcial'}</span></div>
     <div class="rl-s muted small">${r.ok} de ${r.n} series cumplidas (${esc(x.obj||x.reps)} reps)${x.note?` · <span style="color:#F5F5F5">Comentario: ${esc(x.note)}</span>`:''}${trend(x.name)?` · Últimas sesiones: ${trend(x.name)} kg`:''}</div></li>`}).join('')}</ul>`;
 }
 function videoRow(u,v,showClient){
@@ -1553,7 +1575,7 @@ VIEWS.cclientes=()=>{
 /* ---------- Notificaciones ---------- */
 VIEWS.cnotif=()=>{
   const s=seenSet(),ev=coachEvents().filter(e=>nFilter==='Todas'||e.t===nFilter),T={Todas:'Todas',video:'Videos',entreno:'Entrenos',alerta:'Alertas',foto:'Fotos'};
-  return head('Coach','Notificaciones',`${plural(unreadCount(),'sin leer','sin leer')} · últimos 14 días`,`<button type="button" class="btn btn-ghost btn-sm" data-act="nread-all">Marcar todo como leído</button>`)+
+  return head('Coach','Notificaciones',`${unreadCount()} sin leer · últimos 14 días`,`<button type="button" class="btn btn-ghost btn-sm" data-act="nread-all">Marcar todo como leído</button>`)+
   `<div class="stack"><div class="chips" role="group" aria-label="Filtrar notificaciones">${Object.entries(T).map(([k,l])=>`<button type="button" data-act="nfilter" data-f="${k}" class="${k===nFilter?'on':''}">${l}</button>`).join('')}</div>
   <section class="card"><div class="notifs col">${ev.length?ev.map(e=>notifHTML(e,s)).join(''):'<p class="empty" style="padding:0">No hay notificaciones en esta vista.</p>'}</div></section></div>`;
 };
@@ -1659,11 +1681,33 @@ function saveCoachPrefs(f){
 VIEWS.cperfil=()=>{
   const rq=requests(),mine=rq.filter(r=>r.v.coach===me.name).length;
   return head('Coach','Perfil','')+
-  `<div class="stack" style="max-width:720px"><section class="card"><div class="profile"><div class="avatar-lg">${avatarHTML(me)}</div><div style="flex:1;min-width:200px"><h2>${esc(me.name)}</h2><p class="muted" style="margin:6px 0 0">${esc(me.email)}</p><div class="profile-tags"><span class="tag neon">Coach</span></div></div></div></section>
+  `<div class="stack" style="max-width:760px"><section class="card"><div class="profile"><div class="avatar-lg">${avatarHTML(me)}</div><div style="flex:1;min-width:200px"><h2>${esc(me.name)}</h2><p class="muted" style="margin:6px 0 0">${esc(me.email)}</p><div class="profile-tags"><span class="tag neon">Coach</span><span class="tag">${esc(me.especialidad||'Fuerza')}</span></div></div>
+    <label class="btn btn-ghost btn-sm photo-btn">Cambiar foto<input type="file" accept="image/*" id="photo-input" aria-label="Cambiar foto de perfil"></label></div></section>
   <div class="stats three"><div class="stat"><span>Clientes</span><b>${clients().length}</b></div><div class="stat"><span>Pendientes</span><b>${pendingCount()}</b></div><div class="stat"><span>Revisados por ti</span><b>${mine}</b></div></div>
-  <div class="row wrap"><a class="btn btn-ghost" href="#perfil">Editar mi perfil</a><a class="btn btn-ghost" href="#hoy">← Menú principal</a></div></div>`;
+  <form class="card log-form" id="settings-form" novalidate><p class="card-t" style="margin:0">Ajustes de cuenta</p>
+    <div class="grid2"><label class="field"><span>Nombre</span><input class="input" name="name" type="text" value="${esc(me.name)}" autocomplete="name"></label><label class="field"><span>Correo electrónico</span><input class="input" type="email" value="${esc(me.email)}" disabled aria-describedby="mail-note"><span class="muted small" id="mail-note">El correo identifica tu cuenta y no se puede cambiar.</span></label></div>
+    <div class="grid2"><label class="field"><span>Contraseña actual</span><input class="input" name="old" type="password" autocomplete="current-password" placeholder="Solo si quieres cambiarla"></label><label class="field"><span>Nueva contraseña</span><input class="input" name="new" type="password" autocomplete="new-password" placeholder="Mínimo 8 caracteres"></label></div>
+    <p class="form-msg" role="status" aria-live="polite"></p>
+    <div class="row wrap between"><button class="btn btn-primary" type="submit">Guardar cambios</button><div class="row wrap"><button class="btn btn-ghost" type="button" data-act="logout">Cerrar sesión</button><button class="btn btn-ghost danger" type="button" data-act="delete">Eliminar cuenta</button></div></div></form></div>`;
 };
-
+BIND.cperfil=()=>{
+  $('#photo-input').addEventListener('change',e=>{
+    const file=e.target.files[0];if(!file)return;
+    const img=new Image(),url=URL.createObjectURL(file);
+    img.onload=()=>{const sz=256,c=document.createElement('canvas');c.width=c.height=sz;const x=c.getContext('2d'),m=Math.min(img.width,img.height);
+      x.drawImage(img,(img.width-m)/2,(img.height-m)/2,m,m,0,0,sz,sz);me.photo=c.toDataURL('image/jpeg',.82);URL.revokeObjectURL(url);persist();toast('Foto actualizada');route()};
+    img.onerror=()=>toast('No se pudo leer la imagen');img.src=url;
+  });
+  const sf=$('#settings-form');
+  sf.addEventListener('submit',async e=>{e.preventDefault();const msg=$('.form-msg',sf),name=sf.name.value.trim();
+    if(name.length<2){invalid(sf.name,true);msg.textContent='Escribe tu nombre.';return}
+    if(sf.new.value||sf.old.value){
+      if(me.hash!==await hash(me.email+':'+sf.old.value)){invalid(sf.old,true);msg.textContent='La contraseña actual no coincide.';return}
+      if(sf.new.value.length<8){invalid(sf.new,true);msg.textContent='La nueva contraseña necesita al menos 8 caracteres.';return}
+      me.hash=await hash(me.email+':'+sf.new.value);
+    }
+    me.name=name;persist();toast('Cambios guardados');route()});
+};
 const athletePerfil=()=>{
   const h=me.data.history,month=h.filter(x=>fromKey(x.date)>=addDays(TODAY,-30));
   const vol=month.filter(x=>x.type==='Fuerza').reduce((a,x)=>a+x.volume,0),km=month.filter(x=>x.km).reduce((a,x)=>a+x.km,0);
@@ -1689,7 +1733,6 @@ const athletePerfil=()=>{
     <div class="field"><span class="legend">Nivel</span>${pills('nivel',['Principiante','Intermedio','Avanzado'],me.nivel)}</div>
     <div class="field"><span class="legend">Objetivo</span>${pills('objetivo',['Volumen','Definición','Resistencia'],me.objetivo)}</div>
     <div class="field"><span class="legend">Rutinas</span><div class="pills"><label class="pill"><input type="radio" name="rutina" value="plantilla"${me.rutina!=='propia'?' checked':''}><span>Plantillas de VIRTUS</span></label><label class="pill"><input type="radio" name="rutina" value="propia"${me.rutina==='propia'?' checked':''}><span>Mis propias rutinas</span></label></div></div>
-    <label class="check"><input type="checkbox" name="coach"${me.coach?' checked':''}><span class="check-box"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 7l3.5 3.5L12 4"/></svg></span>Soy coach (activa el panel de clientes en tu menú)</label>
     <div class="grid2"><label class="field"><span>Contraseña actual</span><input class="input" name="old" type="password" autocomplete="current-password" placeholder="Solo si quieres cambiarla"></label><label class="field"><span>Nueva contraseña</span><input class="input" name="new" type="password" autocomplete="new-password" placeholder="Mínimo 8 caracteres"></label></div>
     <p class="form-msg" role="status" aria-live="polite"></p>
     <div class="row wrap between"><button class="btn btn-primary" type="submit">Guardar cambios</button><div class="row wrap"><button class="btn btn-ghost" type="button" data-act="logout">Cerrar sesión</button><button class="btn btn-ghost danger" type="button" data-act="delete">Eliminar cuenta</button></div></div>
@@ -1726,7 +1769,7 @@ const bindAthletePerfil=()=>{
       if(sf.new.value.length<8){invalid(sf.new,true);msg.textContent='La nueva contraseña necesita al menos 8 caracteres.';return}
       me.hash=await hash(me.email+':'+sf.new.value);
     }
-    me.name=name;me.disciplina=sf.disciplina.value;me.nivel=sf.nivel.value;me.objetivo=sf.objetivo.value;me.rutina=sf.rutina.value;me.coach=sf.coach.checked;
+    me.name=name;me.disciplina=sf.disciplina.value;me.nivel=sf.nivel.value;me.objetivo=sf.objetivo.value;me.rutina=sf.rutina.value;
     persist();toast('Cambios guardados');route()});
 };
 
@@ -1964,8 +2007,8 @@ view.addEventListener('click',e=>{
 /* ---------- boot ---------- */
 Object.values(users).forEach(u=>{if(u.data)migrate(u)});
 const sess=localStorage.getItem(LS_SESSION);
-if(sess&&users[sess]&&users[sess].data){me=users[sess];migrate(me);if(ensureRun(me))persist();if(isCoach())ensureDemoAthletes();app.hidden=false;auth.hidden=true;route()}
-else{const h=location.hash.replace('#','').split('&')[0];showAuth(h==='registro'?'registro':'login')}
+if(sess&&users[sess]&&users[sess].data){me=users[sess];migrate(me);if(!isCoach()&&ensureRun(me))persist();if(isCoach())ensureDemoAthletes();app.hidden=false;auth.hidden=true;route()}
+else{const h=location.hash.replace('#','').split('&')[0];showAuth(h==='crear-cuenta'||h==='registro'?'registro':'login')}
 })();
 </script>
 </body>
