@@ -1,0 +1,32 @@
+# Integración continua de VIRTUS
+# Cada push o Pull Request levanta una máquina virtual en GitHub, descarga el código
+# y revisa que todo el JavaScript compile y que no haya enlaces rotos ni conflictos de merge.
+name: CI
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+# Si llega un push nuevo a la misma rama, cancela la revisión anterior que siga corriendo
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compilar:
+    name: Compilar y revisar
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v4
+
+      - name: Instalar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Revisar sintaxis, conflictos y enlaces
+        run: node scripts/ci-check.mjs
