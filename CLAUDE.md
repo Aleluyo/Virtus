@@ -132,3 +132,4 @@ ESLint hace cumplir lo anterior. Usa `@stylistic/eslint-plugin` con `brace-style
 - `src/lib/`: cálculos puros con pruebas Vitest junto al archivo (`calculos_running.test.ts`).
 - `src/datos/`: listas fijas (módulos de la landing, estaciones HYROX, logros, plantillas de rutina).
 - Inventario y mapeo legacy → Next: `docs/inventario-migracion.md`.
+- Next.js 16.4 trae cambios que no coinciden con versiones anteriores: antes de usar una API de Next, consulta `node_modules/next/dist/docs/`. `next.config.ts` tiene `agentRules: false` para que `next dev` no genere `AGENTS.md`.

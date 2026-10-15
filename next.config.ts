@@ -1,0 +1,24 @@
+// IMPORTACIONES
+import type { NextConfig } from 'next'; // Tipo de la configuración de Next.js
+
+// VARIABLES
+const configuracion_next: NextConfig = {
+    cacheComponents: true, // Valor por defecto de create-next-app 16.4
+    partialPrefetching: true, // Valor por defecto de create-next-app 16.4
+    agentRules: false, // Evita que next dev genere AGENTS.md; las reglas viven en CLAUDE.md
+    images: {
+        formats: ['image/avif', 'image/webp'], // Formatos modernos para next/image
+    },
+    turbopack: {
+        rules: {
+            // Tailwind v4 procesado por Turbopack
+            '*.css': {
+                loaders: ['@tailwindcss/turbopack'],
+                as: '*.css',
+            },
+        },
+    },
+};
+
+// COMPONENTE PRINCIPAL
+export default configuracion_next;

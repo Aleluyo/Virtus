@@ -14,7 +14,7 @@ import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
 
 const ROOT = process.cwd();
-const SKIP_DIRS = new Set(['.git', 'node_modules', 'uploads', 'screenshots']);
+const SKIP_DIRS = new Set(['.git', 'node_modules', '.next', 'graphify-out', 'uploads', 'screenshots']);
 const isCI = !!process.env.GITHUB_ACTIONS;
 const errors = [];
 

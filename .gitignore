@@ -5,3 +5,28 @@ graphify-out/
 docs/
 .claude/
 tasks/
+
+# Dependencias
+node_modules
+
+# Pruebas
+/coverage
+
+# Next.js
+/.next/
+/out/
+/build
+next-env.d.ts
+*.tsbuildinfo
+
+# Variables de entorno (solo se versiona la plantilla)
+.env*
+!.env.example
+
+# Vercel
+.vercel
+
+# Varios
+.DS_Store
+*.pem
+npm-debug.log*
