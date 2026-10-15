@@ -1,0 +1,7 @@
+# Grafo de Graphify (se regenera localmente)
+graphify-out/
+
+# Reportes generados por Claude Code
+docs/
+.claude/
+tasks/
