@@ -1,10 +1,10 @@
-# VIRTUS · Guía para Claude Code
+# VIRTUS · Guía de desarrollo
 
-Proyecto: migración del frontend de VIRTUS (HTML + JS vanilla en `legacy/`) a **Next.js (App Router) + TypeScript + Tailwind CSS + Zustand**, con paridad visual y funcional. `legacy/` es solo referencia: no se edita, no se lintea y no se importa.
+Documento de consulta del proyecto: arquitectura, convenciones y guía de estilo de código. Proyecto: migración del frontend de VIRTUS (HTML + JS vanilla en `legacy/`) a **Next.js (App Router) + TypeScript + Tailwind CSS + Zustand**, con paridad visual y funcional. `legacy/` es solo referencia: no se edita, no se lintea y no se importa.
 
 ## Orden de prioridad cuando haya conflicto
 
-1. Este archivo y el prompt de migración.
+1. Esta guía y el prompt de migración.
 2. La paridad con `legacy/`.
 3. Las sugerencias de los plugins (Graphify, Agent Skills, Ponytail).
 
@@ -132,4 +132,8 @@ ESLint hace cumplir lo anterior. Usa `@stylistic/eslint-plugin` con `brace-style
 - `src/lib/`: cálculos puros con pruebas Vitest junto al archivo (`calculos_running.test.ts`).
 - `src/datos/`: listas fijas (módulos de la landing, estaciones HYROX, logros, plantillas de rutina).
 - Inventario y mapeo legacy → Next: `docs/inventario-migracion.md`.
+- `'use client';` se escribe con punto y coma, porque el lint lo exige (regla de punto y coma de la sección 3).
+- Tailwind v4 se procesa con Turbopack (`@tailwindcss/turbopack`), decisión del usuario. Los tokens viven en `src/app/globals.css` (`@theme`), sin `tailwind.config.js`.
+- **Excepción de formato en CSS:** el estilo Allman aplica a TS/TSX. En los `.css` la llave va en la misma línea, porque Tailwind v4 ignora `@theme` y `@utility` si la llave está en la línea siguiente (comprobado en la Fase 2).
+- `@theme static`: Tailwind escribe siempre todas las variables de color, aunque ninguna clase las use (las gráficas y estilos en línea usan `var(--color-…)`).
 - Next.js 16.4 trae cambios que no coinciden con versiones anteriores: antes de usar una API de Next, consulta `node_modules/next/dist/docs/`. `next.config.ts` tiene `agentRules: false` para que `next dev` no genere `AGENTS.md`.

@@ -5,7 +5,7 @@ import nextTs from 'eslint-config-next/typescript'; // Reglas de TypeScript para
 import stylistic from '@stylistic/eslint-plugin'; // Reglas de formato de la guía de estilo
 
 // VARIABLES
-// Formato obligatorio de CLAUDE.md: Allman, 4 espacios, punto y coma y comillas
+// Formato obligatorio de GUIA-DESARROLLO.md: Allman, 4 espacios, punto y coma y comillas
 const reglas_estilo = {
     '@stylistic/brace-style': ['error', 'allman', { allowSingleLine: true }],
     '@stylistic/indent': ['error', 4],

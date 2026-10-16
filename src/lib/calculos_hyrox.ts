@@ -1,0 +1,179 @@
+// IMPORTACIONES
+import { estaciones_hyrox } from '@/datos/estaciones_hyrox'; // Estaciones en orden
+import { formatear_ritmo, formatear_tiempo } from './formato_tiempo'; // Tiempos
+import type { EstacionHyrox } from '@/datos/estaciones_hyrox'; // Tipo de estación
+import type { CategoriaHyrox, Simulacro } from '@/tipos/dominio'; // Tipos de dominio
+
+// TIPOS
+export type ModoComparacion = 'anterior' | 'pr' | 'objetivo';
+
+export interface FilaComparacion
+{
+    clave: string;
+    nombre: string;
+    detalle: string;
+    tiempo_seg: number;
+    diferencia_seg: number;
+    ritmo: string;
+    critica?: boolean;
+    roxzone_seg?: number;
+}
+
+// VARIABLES
+const factor_objetivo = 0.9; // El objetivo Sub-1:15h se modela como 10 % más rápido que la referencia
+
+// FUNCIONES
+// Suma de un arreglo de números
+function sumar(lista_val: number[])
+{
+    return lista_val.reduce((suma_val, valor_val) => suma_val + valor_val, 0);
+}
+
+// Tiempo total: estaciones + carrera + Roxzone
+export function tiempo_total(simulacro_val: Simulacro)
+{
+    return sumar(simulacro_val.tiempos_estaciones) + sumar(simulacro_val.splits_carrera) + sumar(simulacro_val.tiempos_roxzone);
+}
+
+// Simulacros de una categoría, del más reciente al más antiguo
+export function simulacros_categoria(simulacros_val: Simulacro[], categoria_val: CategoriaHyrox)
+{
+    return simulacros_val.filter((simulacro_val) => simulacro_val.categoria === categoria_val).sort((a_val, b_val) => b_val.fecha.localeCompare(a_val.fecha));
+}
+
+// Simulacro con el menor tiempo total; null si no hay
+export function mejor_simulacro(simulacros_val: Simulacro[])
+{
+    if (!simulacros_val.length)
+    {
+        return null;
+    }
+
+    return simulacros_val.reduce((mejor_val, simulacro_val) => (tiempo_total(simulacro_val) < tiempo_total(mejor_val) ? simulacro_val : mejor_val));
+}
+
+// Ritmo de una estación según su tipo (paceStr de legacy)
+export function ritmo_estacion(estacion_val: EstacionHyrox, segundos_val: number)
+{
+    if (estacion_val.unidad === 'erg')
+    {
+        return formatear_ritmo(segundos_val / 2) + '/500m';
+    }
+
+    if (estacion_val.unidad === 'carry')
+    {
+        return formatear_ritmo(segundos_val / (estacion_val.nombre.includes('200') ? 0.2 : 0.1)) + '/100m';
+    }
+
+    if (estacion_val.unidad === 'body' && estacion_val.nombre.includes('Wall'))
+    {
+        return Math.round(100 / (segundos_val / 60) * 10) / 10 + ' rep/min';
+    }
+
+    return '—';
+}
+
+// Referencia de comparación según el modo elegido
+export function simulacro_referencia(modo_val: ModoComparacion, ultimo_val: Simulacro, anterior_val: Simulacro | null, record_val: Simulacro | null)
+{
+    if (modo_val === 'anterior')
+    {
+        return anterior_val ?? record_val ?? ultimo_val;
+    }
+
+    return modo_val === 'pr' ? record_val ?? ultimo_val : ultimo_val;
+}
+
+// Filas de la tabla estación por estación (renderTable de legacy)
+export function filas_comparacion(ultimo_val: Simulacro, referencia_val: Simulacro, modo_val: ModoComparacion): FilaComparacion[]
+{
+    const factor_val = modo_val === 'objetivo' ? factor_objetivo : 1; // Ajuste del objetivo
+    const carrera_seg = sumar(ultimo_val.splits_carrera); // Carrera total
+    const filas_val: FilaComparacion[] = [{
+        clave: 'RUN',
+        nombre: 'Carrera libre (8 × 1 km)',
+        detalle: 'Intercalada entre estaciones',
+        tiempo_seg: carrera_seg,
+        diferencia_seg: carrera_seg - sumar(referencia_val.splits_carrera) * factor_val,
+        ritmo: `${formatear_ritmo(carrera_seg / 8)}/km`,
+    }]; // Primera fila: la carrera
+
+    // Una fila por estación, con su Roxzone
+    estaciones_hyrox.forEach((estacion_val, indice_val) =>
+    {
+        const segundos_val = ultimo_val.tiempos_estaciones[indice_val]; // Tiempo de la estación
+
+        filas_val.push({
+            clave: String(estacion_val.numero).padStart(2, '0'),
+            nombre: estacion_val.nombre,
+            detalle: estacion_val.detalle,
+            tiempo_seg: segundos_val,
+            diferencia_seg: segundos_val - referencia_val.tiempos_estaciones[indice_val] * factor_val,
+            ritmo: ritmo_estacion(estacion_val, segundos_val),
+            critica: estacion_val.critica,
+            roxzone_seg: ultimo_val.tiempos_roxzone[indice_val],
+        });
+    });
+
+    return filas_val;
+}
+
+// "−0:12", "+0:30" o "±0:00"
+export function texto_diferencia(diferencia_seg: number)
+{
+    const signo_val = diferencia_seg < 0 ? '−' : diferencia_seg > 0 ? '+' : '±'; // Signo
+
+    return signo_val + formatear_tiempo(Math.abs(diferencia_seg));
+}
+
+// Mejor estación, estación a ajustar y Roxzone promedio (renderVsList de legacy)
+export function puntos_fuertes(ultimo_val: Simulacro, anterior_val: Simulacro | null)
+{
+    const referencia_val = anterior_val ?? ultimo_val; // Contra qué se compara
+    const diferencias_val = estaciones_hyrox
+        .map((estacion_val, indice_val) => ({ nombre: estacion_val.nombre.split(' ').slice(0, 2).join(' '), diferencia: ultimo_val.tiempos_estaciones[indice_val] - referencia_val.tiempos_estaciones[indice_val] }))
+        .sort((a_val, b_val) => a_val.diferencia - b_val.diferencia); // De mejor a peor
+    const mejor_val = diferencias_val[0]; // Mayor mejora
+    const peor_val = diferencias_val[diferencias_val.length - 1]; // Mayor retroceso
+
+    return [
+        { etiqueta: 'Mejor estación', valor: mejor_val.nombre, estilo: mejor_val.diferencia <= 0 ? 'good' : 'warn', insignia: (mejor_val.diferencia <= 0 ? '−' : '+') + formatear_tiempo(Math.abs(mejor_val.diferencia)) },
+        { etiqueta: 'Estación a ajustar', valor: peor_val.nombre, estilo: peor_val.diferencia > 0 ? 'warn' : 'good', insignia: (peor_val.diferencia > 0 ? '+' : '−') + formatear_tiempo(Math.abs(peor_val.diferencia)) },
+        { etiqueta: 'Roxzone promedio', valor: promedio_roxzone(ultimo_val) + 's por transición', estilo: 'neutral', insignia: ultimo_val.tiempos_roxzone.length + ' Tx' },
+    ];
+}
+
+// Segundos de Roxzone promedio por transición
+export function promedio_roxzone(simulacro_val: Simulacro)
+{
+    return Math.round(sumar(simulacro_val.tiempos_roxzone) / simulacro_val.tiempos_roxzone.length);
+}
+
+// Totales de carrera, estaciones y Roxzone para el donut
+export function distribucion_tiempo(simulacro_val: Simulacro)
+{
+    return {
+        carrera: sumar(simulacro_val.splits_carrera),
+        estaciones: sumar(simulacro_val.tiempos_estaciones),
+        roxzone: sumar(simulacro_val.tiempos_roxzone),
+    };
+}
+
+// Color de una transición Roxzone: lenta (> 35 s), rápida (≤ 28 s) o normal
+export function estado_roxzone(segundos_val: number)
+{
+    if (segundos_val > 35)
+    {
+        return 'lenta';
+    }
+
+    return segundos_val <= 28 ? 'rapida' : 'normal';
+}
+
+// Simulacros de la categoría con el último, el anterior y el récord (filtered, getLast, getPrev y getPR de legacy)
+export function datos_categoria(simulacros_val: Simulacro[], categoria_val: CategoriaHyrox)
+{
+    const lista_val = simulacros_categoria(simulacros_val, categoria_val); // Del más reciente al más antiguo
+
+    return { lista: lista_val, ultimo: lista_val[0] ?? null, anterior: lista_val[1] ?? null, record: mejor_simulacro(lista_val) };
+}

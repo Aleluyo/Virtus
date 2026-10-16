@@ -1,0 +1,530 @@
+/* Estilos portados de legacy/VIRTUS App.html, acotados a .zona-app.
+   Generado con un script de migración: los colores usan los tokens de globals.css
+   y los keyframes viven en globals.css. */
+@layer components {
+.zona-app { --ease:cubic-bezier(.22,1,.36,1);font-family:var(--font-texto);color:var(--color-texto);background:var(--color-fondo);font-synthesis:none;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale }
+.zona-app * { box-sizing:border-box }
+.zona-app { margin:0;min-height:100vh;background:var(--color-fondo) }
+.zona-app { overflow-x:hidden }
+.zona-app a { color:var(--color-texto);text-decoration:none;transition:color .2s var(--ease) }
+.zona-app a:hover { color:var(--color-acento) }
+.zona-app button, .zona-app input, .zona-app select, .zona-app textarea { font:inherit;color:inherit }
+.zona-app [hidden] { display:none!important }
+.zona-app :focus-visible { outline:2px solid var(--color-acento);outline-offset:3px }
+.zona-app .tnum { font-variant-numeric:tabular-nums }
+.zona-app .muted { color:var(--color-texto-tenue) }
+.zona-app .small { font-size:13px;line-height:1.4;margin:0 }
+.zona-app .eyebrow { margin:0 0 12px;font-size:12px;letter-spacing:.14em;font-weight:600;color:var(--color-acento);text-transform:uppercase }
+.zona-app .h1 { margin:0;font-family:var(--font-titulo);font-variation-settings:"wdth" 125;font-weight:700;font-size:clamp(30px,4vw,48px);line-height:1.04;letter-spacing:-.015em;text-wrap:balance }
+.zona-app .lead { margin:10px 0 0;font-size:17px;color:var(--color-texto-tenue);line-height:1.5 }
+.zona-app .brandmark { display:flex;align-items:center;gap:10px;color:var(--color-texto) }
+.zona-app .brandmark svg { width:34px;height:32px }
+.zona-app .brandmark span { font-family:var(--font-titulo);font-variation-settings:"wdth" 125;font-weight:700;font-size:18px;letter-spacing:.02em }
+.zona-app .brandmark:hover { color:var(--color-texto) }
+.zona-app .btn { display:inline-flex;align-items:center;justify-content:center;gap:8px;height:48px;padding:0 24px;border-radius:999px;border:1px solid transparent;font-weight:600;font-size:15px;cursor:pointer;white-space:nowrap;transition:background-color .2s var(--ease),color .2s var(--ease),border-color .2s var(--ease) }
+.zona-app .btn-primary { background:var(--color-acento);color:var(--color-fondo) }
+.zona-app .btn-primary:hover { color:var(--color-fondo) }
+.zona-app .btn-primary:active { background:var(--color-acento-presionado) }
+.zona-app .btn-ghost { background:transparent;border-color:var(--color-borde);color:var(--color-texto) }
+.zona-app .btn-ghost:hover { border-color:var(--color-texto-tenue);color:var(--color-texto) }
+.zona-app .btn-outline { background:transparent;border-color:var(--color-acento);color:var(--color-acento) }
+.zona-app .btn-outline:hover { background:var(--color-acento);color:var(--color-fondo) }
+.zona-app .btn-full { width:100% }
+.zona-app .btn-sm { height:38px;padding:0 16px;font-size:14px }
+.zona-app .btn:disabled { opacity:.5;cursor:default }
+.zona-app .card { background:var(--color-tarjeta);border:1px solid var(--color-borde);border-radius:16px;padding:24px }
+.zona-app .card-t { margin:0 0 16px;font-size:13px;letter-spacing:.14em;font-weight:600;text-transform:uppercase;color:var(--color-texto-tenue) }
+.zona-app .row { display:flex;align-items:center;gap:12px }
+.zona-app .between { justify-content:space-between }
+.zona-app .wrap { flex-wrap:wrap }
+.zona-app .field { display:flex;flex-direction:column;gap:8px }
+.zona-app .field>span, .zona-app .legend { font-size:14px;font-weight:600 }
+.zona-app .input { width:100%;height:50px;padding:0 16px;border-radius:10px;border:1px solid var(--color-borde);background:var(--color-fondo);color:var(--color-texto);font-size:16px;transition:border-color .2s var(--ease) }
+.zona-app .input::placeholder { color:var(--color-texto-tenue) }
+.zona-app .input:focus { outline:none;border-color:var(--color-acento) }
+.zona-app .input.is-invalid { border-color:var(--color-texto) }
+.zona-app .input-unit { position:relative }
+.zona-app .input-unit .input { padding-right:48px }
+.zona-app .input-unit em { position:absolute;right:16px;top:50%;transform:translateY(-50%);font-style:normal;font-size:14px;color:var(--color-texto-tenue);pointer-events:none }
+.zona-app select.input { appearance:none;-webkit-appearance:none;background-image:none;padding-right:40px }
+.zona-app .select-wrap { position:relative }
+.zona-app .select-wrap:after { content:'';position:absolute;right:18px;top:50%;width:8px;height:8px;border-right:2px solid var(--color-texto-tenue);border-bottom:2px solid var(--color-texto-tenue);transform:translateY(-70%) rotate(45deg);pointer-events:none }
+.zona-app .grid2 { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px }
+.zona-app .pills { display:flex;flex-wrap:wrap;gap:8px }
+.zona-app .pill input { position:absolute;opacity:0;width:1px;height:1px }
+.zona-app .pill span { display:inline-flex;align-items:center;height:40px;padding:0 18px;border-radius:999px;border:1px solid var(--color-borde);background:var(--color-fondo);font-size:14px;font-weight:600;cursor:pointer;transition:background-color .2s var(--ease),border-color .2s var(--ease),color .2s var(--ease) }
+.zona-app .pill span:hover { border-color:var(--color-texto-tenue) }
+.zona-app .pill input:checked+span { background:var(--color-acento);border-color:var(--color-acento);color:var(--color-fondo) }
+.zona-app .pill input:focus-visible+span { outline:2px solid var(--color-acento);outline-offset:3px }
+.zona-app .check { display:flex;align-items:center;gap:12px;font-size:15px;cursor:pointer;width:max-content }
+.zona-app .check input { position:absolute;opacity:0;width:1px;height:1px }
+.zona-app .check-box { width:22px;height:22px;border-radius:6px;border:1px solid var(--color-texto-tenue);display:flex;align-items:center;justify-content:center;transition:background-color .2s var(--ease),border-color .2s var(--ease) }
+.zona-app .check-box svg { width:14px;height:14px;fill:none;stroke:var(--color-fondo);stroke-width:3;opacity:0 }
+.zona-app .check input:checked+.check-box { background:var(--color-acento);border-color:var(--color-acento) }
+.zona-app .check input:checked+.check-box svg { opacity:1 }
+.zona-app .check input:focus-visible+.check-box { outline:2px solid var(--color-acento);outline-offset:3px }
+.zona-app .form-msg { margin:0;min-height:20px;font-size:14px;color:var(--color-texto) }
+.zona-app .range { -webkit-appearance:none;appearance:none;display:block;width:100%;height:6px;margin:0;border-radius:3px;background:linear-gradient(to right,var(--color-acento) 0 var(--v,50%),var(--color-borde) var(--v,50%) 100%) }
+.zona-app .range::-webkit-slider-thumb { -webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:var(--color-texto);border:0 }
+.zona-app .range::-moz-range-thumb { width:22px;height:22px;border-radius:50%;background:var(--color-texto);border:0 }
+.zona-app .auth { display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);min-height:100vh;min-height:100svh }
+.zona-app .auth-visual { position:relative;overflow:hidden;background:var(--color-fondo) }
+.zona-app .auth-visual img { position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:55% 50% }
+.zona-app .auth-visual:after { content:'';position:absolute;inset:0;background:linear-gradient(to bottom,rgba(18,18,18,.2) 0%,rgba(18,18,18,0) 40%,rgba(18,18,18,.92) 100%) }
+.zona-app .auth-visual .brandmark { position:absolute;z-index:1;left:32px;top:28px }
+.zona-app .auth-claim { position:absolute;z-index:1;left:32px;right:32px;bottom:36px;margin:0;font-family:var(--font-titulo);font-variation-settings:"wdth" 62;font-weight:800;font-size:clamp(64px,8vw,132px);line-height:.84 }
+.zona-app .auth-claim span { display:block;color:var(--color-acento) }
+.zona-app .auth-side { display:flex;flex-direction:column;padding:28px clamp(24px,5vw,72px) 40px;min-width:0 }
+.zona-app .auth-top { display:flex;justify-content:flex-end }
+.zona-app .auth-top a { font-size:14px;color:var(--color-texto-tenue) }
+.zona-app .auth-top a:hover { color:var(--color-acento) }
+.zona-app .auth-box { width:100%;max-width:480px;margin:auto;padding:32px 0 }
+.zona-app .tabs { display:grid;grid-template-columns:1fr 1fr;gap:2px;padding:4px;border-radius:999px;border:1px solid rgba(245,245,245,.25);background:var(--color-tarjeta);margin-bottom:32px }
+.zona-app .tabs button { height:40px;border-radius:999px;border:0;background:transparent;font-weight:600;font-size:15px;color:var(--color-texto);cursor:pointer;transition:background-color .2s var(--ease),color .2s var(--ease) }
+.zona-app .tabs button:hover { background:rgba(245,245,245,.08) }
+.zona-app .tabs button.on { background:var(--color-acento);color:var(--color-fondo) }
+.zona-app .auth-form { display:flex;flex-direction:column;gap:18px }
+.zona-app .auth-form .h1 { font-size:clamp(28px,3vw,40px) }
+.zona-app .auth-form .lead { margin:-8px 0 4px;font-size:16px }
+.zona-app .steps-ind { display:flex;gap:6px }
+.zona-app .steps-ind i { flex:1;height:4px;border-radius:2px;background:var(--color-borde);transition:background-color .2s var(--ease) }
+.zona-app .steps-ind i.on { background:var(--color-acento) }
+.zona-app .form-foot { display:flex;gap:10px }
+.zona-app .form-foot .btn { flex:1 }
+.zona-app .switch-note { margin:0;font-size:14px;color:var(--color-texto-tenue);text-align:center }
+.zona-app .switch-note button { border:0;background:none;padding:0;color:var(--color-texto);font-weight:600;cursor:pointer;text-decoration:underline;text-underline-offset:3px }
+.zona-app .switch-note button:hover { color:var(--color-acento) }
+.zona-app .topbar { position:sticky;top:0;z-index:30;display:flex;align-items:center;justify-content:space-between;gap:16px;height:72px;padding:0 clamp(18px,2vw,28px);background:rgba(18,18,18,.72);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-bottom:1px solid var(--color-borde) }
+.zona-app .user-chip { display:flex;align-items:center;gap:10px;height:44px;padding:0 16px 0 4px;border-radius:999px;border:1px solid rgba(245,245,245,.25);background:rgba(26,26,26,.5);cursor:pointer;transition:border-color .2s var(--ease) }
+.zona-app .user-chip:hover { border-color:var(--color-texto-tenue);color:var(--color-texto) }
+.zona-app .user-chip b { font-size:14px;font-weight:600 }
+.zona-app .avatar { flex:0 0 auto;width:36px;height:36px;border-radius:50%;background:var(--color-elevado);border:1px solid var(--color-borde);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;overflow:hidden;color:var(--color-texto) }
+.zona-app .avatar img { width:100%;height:100%;object-fit:cover }
+.zona-app .shell { display:grid;grid-template-columns:232px minmax(0,1fr);gap:clamp(24px,3vw,48px);max-width:1360px;margin:0 auto;padding:28px clamp(18px,2vw,28px) 80px }
+.zona-app .sidenav { position:sticky;top:100px;align-self:start;display:flex;flex-direction:column;gap:2px;padding:5px;border-radius:26px;border:1px solid rgba(245,245,245,.25);background:rgba(26,26,26,.5) }
+.zona-app .sidenav a { display:grid;grid-template-columns:28px 1fr;align-items:center;height:42px;padding:0 20px 0 14px;border-radius:999px;font-size:15px;white-space:nowrap;transition:background-color .2s var(--ease),color .2s var(--ease) }
+.zona-app .sidenav a .n { font-size:12px;font-weight:600;color:var(--color-texto-tenue);font-variant-numeric:tabular-nums }
+.zona-app .sidenav a:hover { background:rgba(245,245,245,.08);color:var(--color-texto) }
+.zona-app .sidenav a.active { background:var(--color-acento);color:var(--color-fondo);font-weight:600 }
+.zona-app .sidenav a.active .n { color:var(--color-fondo) }
+.zona-app .sidenav hr { border:0;border-top:1px solid var(--color-borde);margin:6px 12px }
+.zona-app .view { min-width:0;animation:view-in .25s var(--ease) both }
+.zona-app .view-head { display:flex;justify-content:space-between;align-items:flex-end;gap:20px;flex-wrap:wrap;margin-bottom:28px }
+.zona-app .stack { display:flex;flex-direction:column;gap:20px }
+.zona-app .hoy-grid { display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:20px;align-items:start }
+.zona-app .ex-name { margin:10px 0 24px;font-family:var(--font-titulo);font-variation-settings:"wdth" 125;font-weight:700;font-size:clamp(24px,2.6vw,32px);line-height:1.1 }
+.zona-app .steppers { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px }
+.zona-app .stepper { background:var(--color-fondo);border:1px solid var(--color-borde);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:12px }
+.zona-app .stepper-label { font-size:13px;color:var(--color-texto-tenue);white-space:nowrap }
+.zona-app .stepper-ctl { display:grid;grid-template-columns:40px minmax(0,1fr) 40px;align-items:center;gap:6px }
+.zona-app .stepper-ctl button { width:40px;height:40px;border-radius:50%;border:1px solid var(--color-borde);background:var(--color-elevado);font-size:22px;line-height:1;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:border-color .2s var(--ease) }
+.zona-app .stepper-ctl button:hover { border-color:var(--color-acento) }
+.zona-app .stepper-val { font-size:36px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1;text-align:center }
+.zona-app .set-zone { display:flex;align-items:center;gap:24px;margin-top:28px;padding-top:24px;border-top:1px solid var(--color-borde) }
+.zona-app .set-area { position:relative;width:96px;height:96px;flex:0 0 auto;display:flex;align-items:center;justify-content:center }
+.zona-app .set-ring { position:absolute;inset:0;width:96px;height:96px;transform:rotate(-90deg);opacity:0;transition:opacity .2s var(--ease) }
+.zona-app .set-area.is-resting .set-ring { opacity:1 }
+.zona-app .set-check { width:72px;height:72px;border-radius:50%;border:0;background:var(--color-acento);display:flex;align-items:center;justify-content:center;cursor:pointer;transition:background-color .2s var(--ease) }
+.zona-app .set-check:active { background:var(--color-acento-presionado) }
+.zona-app .set-check:disabled { background:var(--color-elevado);cursor:default }
+.zona-app .set-check:disabled svg { stroke:var(--color-texto-tenue) }
+.zona-app .set-check svg { width:32px;height:32px;fill:none;stroke:var(--color-fondo);stroke-width:4;stroke-linecap:square }
+.zona-app .set-check path { stroke-dasharray:40;stroke-dashoffset:0;transition:stroke-dashoffset .25s var(--ease) }
+.zona-app .set-check.is-drawing path { stroke-dashoffset:40;transition:none }
+.zona-app .set-info { display:flex;flex-direction:column;gap:6px;min-width:0 }
+.zona-app .set-info b { font-size:20px;font-weight:600;font-variant-numeric:tabular-nums }
+.zona-app .dots { display:flex;gap:6px;margin-top:4px }
+.zona-app .dots i { width:22px;height:6px;border-radius:3px;background:var(--color-borde) }
+.zona-app .dots i.on { background:var(--color-acento) }
+.zona-app .ex-list { margin:0 0 20px;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px }
+.zona-app .ex-list button { width:100%;display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:10px;align-items:center;padding:12px;border-radius:12px;border:1px solid transparent;background:transparent;text-align:left;cursor:pointer;transition:background-color .2s var(--ease),border-color .2s var(--ease) }
+.zona-app .ex-list button:hover { background:var(--color-elevado) }
+.zona-app .ex-list button.on { background:var(--color-elevado);border-color:var(--color-borde) }
+.zona-app .ex-list .ix { width:24px;height:24px;border-radius:50%;border:1px solid var(--color-borde);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;color:var(--color-texto-tenue);font-variant-numeric:tabular-nums }
+.zona-app .ex-list button.done .ix { background:var(--color-acento);border-color:var(--color-acento);color:var(--color-fondo) }
+.zona-app .ex-list .nm { font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis }
+.zona-app .ex-list .mt { font-size:13px;color:var(--color-texto-tenue);font-variant-numeric:tabular-nums }
+.zona-app .preview-list { margin:0 0 24px;padding:0;list-style:none;border-top:1px solid var(--color-borde) }
+.zona-app .preview-list li { display:flex;justify-content:space-between;gap:12px;padding:14px 0;border-bottom:1px solid var(--color-borde);font-size:15px }
+.zona-app .preview-list li span:last-child { color:var(--color-texto-tenue);font-variant-numeric:tabular-nums;white-space:nowrap }
+.zona-app .week { display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px }
+.zona-app .day { display:flex;flex-direction:column;gap:10px;min-height:200px;padding:16px;border-radius:14px;background:var(--color-tarjeta);border:1px solid var(--color-borde) }
+.zona-app .day.today { border-color:var(--color-acento) }
+.zona-app .day-top { display:flex;justify-content:space-between;align-items:baseline }
+.zona-app .day-top b { font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--color-texto-tenue);font-weight:600 }
+.zona-app .day-top span { font-size:22px;font-weight:600;font-variant-numeric:tabular-nums }
+.zona-app .day.today .day-top b { color:var(--color-acento) }
+.zona-app .tag { display:inline-flex;align-items:center;height:24px;padding:0 10px;border-radius:999px;border:1px solid var(--color-borde);font-size:12px;font-weight:600;color:var(--color-texto-tenue);width:max-content }
+.zona-app .tag.neon { background:var(--color-acento);border-color:var(--color-acento);color:var(--color-fondo) }
+.zona-app .day h3 { margin:auto 0 0;font-size:16px;font-weight:600;line-height:1.25 }
+.zona-app .day p { margin:0;font-size:13px;color:var(--color-texto-tenue);line-height:1.4 }
+.zona-app .day .done-mark { display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--color-acento) }
+.zona-app .day .done-mark svg { width:14px;height:14px;fill:none;stroke:var(--color-acento);stroke-width:2.5 }
+.zona-app .chips { display:flex;flex-wrap:wrap;gap:4px;padding:4px;border-radius:999px;border:1px solid rgba(245,245,245,.25);background:var(--color-tarjeta);width:max-content;max-width:100% }
+.zona-app .chips button { height:34px;padding:0 16px;border-radius:999px;border:0;background:transparent;font-size:14px;font-weight:600;cursor:pointer;transition:background-color .2s var(--ease),color .2s var(--ease) }
+.zona-app .chips button:hover { background:rgba(245,245,245,.08) }
+.zona-app .chips button.on { background:var(--color-acento);color:var(--color-fondo) }
+.zona-app .list { margin:0;padding:0;list-style:none;border-top:1px solid var(--color-borde) }
+.zona-app .list li { display:grid;grid-template-columns:110px minmax(0,1fr) auto;gap:16px;align-items:center;padding:16px 4px;border-bottom:1px solid var(--color-borde) }
+.zona-app .list .d { font-size:14px;color:var(--color-texto-tenue);font-variant-numeric:tabular-nums;text-transform:capitalize }
+.zona-app .list .t { display:flex;flex-direction:column;gap:4px;min-width:0 }
+.zona-app .list .t b { font-size:16px;font-weight:600 }
+.zona-app .list .t span { font-size:14px;color:var(--color-texto-tenue);font-variant-numeric:tabular-nums }
+.zona-app .list .v { text-align:right;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap }
+.zona-app .list .v small { display:block;font-weight:400;font-size:13px;color:var(--color-texto-tenue) }
+.zona-app .empty { padding:28px 4px;color:var(--color-texto-tenue);margin:0 }
+.zona-app .stats { display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px }
+.zona-app .stats.three { grid-template-columns:repeat(3,minmax(0,1fr)) }
+.zona-app .stat { padding:18px;border-radius:14px;background:var(--color-tarjeta);border:1px solid var(--color-borde);display:flex;flex-direction:column;gap:8px;min-width:0;overflow-wrap:anywhere }
+.zona-app .stat span { font-size:13px;color:var(--color-texto-tenue) }
+.zona-app .stat b { font-size:clamp(22px,2.4vw,32px);font-weight:600;font-variant-numeric:tabular-nums;line-height:1 }
+.zona-app .stat b small { font-size:14px;font-weight:400;color:var(--color-texto-tenue);margin-left:4px }
+.zona-app .stat em { font-style:normal;font-size:13px;color:var(--color-texto-tenue) }
+.zona-app .stat em.up { color:var(--color-acento);font-weight:600 }
+.zona-app .prs { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px }
+.zona-app .pr { padding:22px;border-radius:14px;background:var(--color-tarjeta);border:1px solid var(--color-borde);display:flex;flex-direction:column;gap:10px;min-height:170px }
+.zona-app .pr .k { font-size:14px;color:var(--color-texto-tenue) }
+.zona-app .pr .val { margin-top:auto;font-size:40px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1 }
+.zona-app .pr .val small { font-size:15px;font-weight:400;color:var(--color-texto-tenue);margin-left:4px }
+.zona-app .pr .meta { display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--color-texto-tenue);font-variant-numeric:tabular-nums }
+.zona-app .pr .meta b { color:var(--color-acento);font-weight:600 }
+.zona-app .bars { display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:10px;align-items:end;height:160px;padding-top:8px }
+.zona-app .bars div { display:flex;flex-direction:column;align-items:center;gap:8px;height:100%;justify-content:flex-end }
+.zona-app .bars i { display:block;width:100%;max-width:44px;border-radius:6px 6px 2px 2px;background:var(--color-borde);min-height:4px }
+.zona-app .bars div.cur i { background:var(--color-acento) }
+.zona-app .bars span { font-size:12px;color:var(--color-texto-tenue);font-variant-numeric:tabular-nums }
+.zona-app .two-col { display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:20px;align-items:start }
+.zona-app .log-form { display:flex;flex-direction:column;gap:14px }
+.zona-app .stations { margin:0;padding:0;list-style:none }
+.zona-app .stations li { display:grid;grid-template-columns:28px minmax(0,1fr) 70px 60px;gap:12px;align-items:center;padding:12px 4px;border-bottom:1px solid var(--color-borde);font-size:15px;font-variant-numeric:tabular-nums }
+.zona-app .stations li.run { color:var(--color-texto-tenue);font-size:14px }
+.zona-app .stations li .i { font-size:12px;color:var(--color-texto-tenue);font-weight:600 }
+.zona-app .stations li b { text-align:right;font-weight:600 }
+.zona-app .stations li .dl { text-align:right;font-size:13px;font-weight:600 }
+.zona-app .dl.good { color:var(--color-acento) }
+.zona-app .dl.bad { color:var(--color-texto-tenue) }
+.zona-app .videos { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px }
+.zona-app .video { display:grid;grid-template-columns:150px minmax(0,1fr);gap:16px;padding:14px;border-radius:14px;background:var(--color-tarjeta);border:1px solid var(--color-borde) }
+.zona-app .thumb { position:relative;aspect-ratio:4/5;border-radius:10px;overflow:hidden;background:var(--color-fondo) }
+.zona-app .thumb img, .zona-app .thumb video { position:absolute;inset:0;width:100%;height:100%;object-fit:cover }
+.zona-app .thumb .ph { position:absolute;inset:0;display:flex;align-items:center;justify-content:center }
+.zona-app .thumb .ph:after { content:'';border-left:14px solid var(--color-texto);border-top:9px solid transparent;border-bottom:9px solid transparent;margin-left:4px }
+.zona-app .video-b { display:flex;flex-direction:column;gap:8px;min-width:0 }
+.zona-app .video-b b { font-size:16px;font-weight:600 }
+.zona-app .segs { display:grid;grid-template-columns:repeat(5,1fr);gap:4px;max-width:160px }
+.zona-app .segs i { height:8px;border-radius:2px;background:var(--color-borde) }
+.zona-app .segs i.on { background:var(--color-acento) }
+.zona-app .notes { margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px;font-size:14px;line-height:1.35 }
+.zona-app .notes li { display:grid;grid-template-columns:38px 1fr;gap:6px }
+.zona-app .notes span { color:var(--color-acento);font-weight:600;font-variant-numeric:tabular-nums }
+.zona-app .drop { display:flex;align-items:center;gap:14px;padding:16px;border-radius:12px;border:1px dashed var(--color-borde);cursor:pointer;transition:border-color .2s var(--ease) }
+.zona-app .drop:hover { border-color:var(--color-acento) }
+.zona-app .drop svg { width:28px;height:28px;fill:none;stroke:var(--color-texto);stroke-width:2;flex:0 0 auto }
+.zona-app .drop input { position:absolute;opacity:0;width:1px;height:1px }
+.zona-app .profile { display:flex;align-items:center;gap:24px;flex-wrap:wrap }
+.zona-app .avatar-lg { position:relative;width:104px;height:104px;border-radius:50%;background:var(--color-elevado);border:1px solid var(--color-borde);display:flex;align-items:center;justify-content:center;font-size:34px;font-weight:700;overflow:hidden;flex:0 0 auto }
+.zona-app .avatar-lg img { width:100%;height:100%;object-fit:cover }
+.zona-app .photo-btn { position:relative;overflow:hidden }
+.zona-app .photo-btn input { position:absolute;inset:0;opacity:0;cursor:pointer }
+.zona-app .profile h2 { margin:0;font-family:var(--font-titulo);font-variation-settings:"wdth" 125;font-weight:700;font-size:clamp(26px,3vw,36px);line-height:1.1 }
+.zona-app .profile-tags { display:flex;flex-wrap:wrap;gap:6px;margin-top:10px }
+.zona-app .body-grid { display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px }
+.zona-app .weights { margin:0;padding:0;list-style:none }
+.zona-app .weights li { display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--color-borde);font-size:14px;font-variant-numeric:tabular-nums }
+.zona-app .weights li span:first-child { color:var(--color-texto-tenue);text-transform:capitalize }
+.zona-app .danger { color:var(--color-texto-tenue);border-color:var(--color-borde) }
+.zona-app .danger:hover { color:var(--color-texto);border-color:var(--color-texto) }
+.zona-app .modal { position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(18,18,18,.82);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);animation:fade .2s var(--ease) both }
+.zona-app .modal-card { width:100%;max-width:480px;background:var(--color-tarjeta);border:1px solid var(--color-borde);border-radius:16px;padding:32px;display:flex;flex-direction:column;gap:20px;animation:view-in .22s var(--ease) both }
+.zona-app .modal-card h2 { margin:0;font-family:var(--font-titulo);font-variation-settings:"wdth" 125;font-weight:700;font-size:28px;line-height:1.1 }
+.zona-app .slider-row .row { margin-bottom:12px;font-size:15px }
+.zona-app .slider-row b { font-variant-numeric:tabular-nums }
+.zona-app .toast { position:fixed;z-index:90;left:50%;bottom:28px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:12px 20px;border-radius:999px;background:var(--color-elevado);border:1px solid var(--color-borde);font-size:14px;font-weight:600;animation:view-in .2s var(--ease) both }
+.zona-app .toast svg { width:16px;height:16px;fill:none;stroke:var(--color-acento);stroke-width:2.5 }
+.zona-app .neon { color:var(--color-acento) }
+.zona-app .w { color:var(--color-texto);font-weight:600 }
+.zona-app .chips.sm button { height:28px;padding:0 12px;font-size:13px }
+.zona-app .btn svg { width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.5;flex:0 0 auto }
+.zona-app .armed { background:var(--color-texto)!important;border-color:var(--color-texto)!important;color:var(--color-fondo)!important }
+.zona-app .ibtn { display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:34px;padding:0 8px;border-radius:999px;border:1px solid var(--color-borde);background:var(--color-fondo);color:var(--color-texto);font-size:13px;font-weight:600;cursor:pointer;vertical-align:middle;transition:border-color .2s var(--ease),background-color .2s var(--ease),color .2s var(--ease) }
+.zona-app .ibtn:hover { border-color:var(--color-acento);color:var(--color-texto) }
+.zona-app .ibtn:disabled { opacity:.35;cursor:default;border-color:var(--color-borde) }
+.zona-app .ibtn svg { width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2 }
+.zona-app .ibtn.armed { padding:0 12px }
+.zona-app .two-col>*, .zona-app .run-grid>*, .zona-app .stack>* { min-width:0 }
+.zona-app .run-grid { display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:20px;margin-bottom:20px }
+.zona-app .goal-num { display:flex;align-items:baseline;gap:12px;margin:10px 0 20px }
+.zona-app .goal-num b { font-family:var(--font-titulo);font-variation-settings:"wdth" 62;font-weight:800;font-size:clamp(64px,7vw,104px);line-height:.85;color:var(--color-acento);font-variant-numeric:tabular-nums }
+.zona-app .goal-num span { font-size:20px;color:var(--color-texto-tenue);font-variant-numeric:tabular-nums }
+.zona-app .meter { height:10px;border-radius:5px;background:var(--color-borde);overflow:hidden }
+.zona-app .meter i { display:block;height:100%;background:var(--color-acento);border-radius:5px;transition:width .6s var(--ease) }
+.zona-app .next-card { display:flex;flex-direction:column;gap:10px }
+.zona-app .next-t { margin:6px 0 0;font-family:var(--font-titulo);font-variation-settings:"wdth" 125;font-weight:700;font-size:26px;line-height:1.1 }
+.zona-app .cal { display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px }
+.zona-app .cal-h { font-size:12px;color:var(--color-texto-tenue);text-align:center;font-weight:600;padding-bottom:2px }
+.zona-app .cal-d { height:52px;min-width:0;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border-radius:10px;border:1px solid transparent;background:var(--color-fondo);color:var(--color-texto-tenue);font-size:14px;font-variant-numeric:tabular-nums }
+.zona-app .cal-d.out { background:transparent }
+.zona-app button.cal-d { cursor:pointer;transition:border-color .2s var(--ease),background-color .2s var(--ease) }
+.zona-app button.cal-d:not(.run):hover { border-color:var(--color-texto-tenue);color:var(--color-texto) }
+.zona-app .cal-d.sched { border:1px solid var(--color-acento);background:rgba(204,255,0,.1);color:var(--color-acento);font-weight:600 }
+.zona-app .cal-d.sched.today { box-shadow:inset 0 0 0 1px var(--color-texto) }
+.zona-app .lg-link { color:var(--color-texto-tenue) }
+.zona-app .lg-link:hover { color:var(--color-acento) }
+.zona-app .plan-note { margin:0;padding:12px 14px;border-radius:10px;background:var(--color-fondo);border:1px dashed var(--color-acento);font-size:14px;line-height:1.45;color:var(--color-texto-tenue) }
+.zona-app .plan-note a { color:var(--color-acento) }
+.zona-app .plan-note b { color:var(--color-texto);font-weight:600 }
+.zona-app .km-goals { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;margin-top:18px }
+.zona-app .km-goal { display:flex;flex-direction:column;min-width:0 }
+.zona-app .km-goal+.km-goal { padding-left:24px;border-left:1px solid var(--color-borde) }
+.zona-app .kg-l { font-size:14px;font-weight:600;color:var(--color-texto) }
+.zona-app .km-goal .goal-num { margin:8px 0 16px }
+.zona-app .km-goal .goal-num b { font-size:clamp(52px,5vw,80px) }
+.zona-app .km-goal .goal-num span { font-size:17px }
+.zona-app .kg-foot { display:flex;flex-direction:column;gap:2px;margin-top:10px }
+.zona-app .empty-goal { gap:12px;justify-content:center;align-items:flex-start }
+.zona-app .sched-mark { display:flex;flex-direction:column;gap:2px;padding:8px 10px;border-radius:10px;border:1px solid var(--color-acento);background:rgba(204,255,0,.1);font-size:13px;line-height:1.3;color:var(--color-texto) }
+.zona-app .sched-mark b { font-size:10px;letter-spacing:.04em;text-transform:uppercase;color:var(--color-acento) }
+.zona-app .sched-mark:hover { color:var(--color-texto);background:rgba(204,255,0,.16) }
+.zona-app .lg.sched { border:1px solid var(--color-acento);background:rgba(204,255,0,.1) }
+.zona-app .next-list { margin:4px 0 0;padding:0;list-style:none;border-top:1px solid var(--color-borde) }
+.zona-app .next-list button { width:100%;display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr) auto;gap:12px;align-items:baseline;padding:10px 0;border:0;border-bottom:1px solid var(--color-borde);background:none;text-align:left;cursor:pointer;font-size:14px;transition:color .2s var(--ease) }
+.zona-app .next-list button span { color:var(--color-texto-tenue);white-space:nowrap }
+.zona-app .next-list button b { font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap }
+.zona-app .next-list button i { font-style:normal;font-size:12px;font-weight:600;color:var(--color-acento) }
+.zona-app .next-list button:hover b { color:var(--color-acento) }
+.zona-app .cal-d.today { border-color:var(--color-texto);color:var(--color-texto);font-weight:600 }
+.zona-app .cal-d.plan { border:1px dashed var(--color-acento) }
+.zona-app .cal-d.run { background:var(--color-acento);border-color:var(--color-acento);color:var(--color-fondo);font-weight:600;cursor:pointer;transition:background-color .2s var(--ease) }
+.zona-app .cal-d.run.today { box-shadow:0 0 0 2px var(--color-fondo) inset }
+.zona-app .cal-d.run:hover { background:var(--color-acento-presionado) }
+.zona-app .cal-d small { font-size:10px;font-weight:600;opacity:.75 }
+.zona-app .cal-legend { display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;margin-top:14px }
+.zona-app .cal-legend span:last-child { margin-left:auto }
+.zona-app .lg { display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:6px;vertical-align:-1px }
+.zona-app .lg.run { background:var(--color-acento) }
+.zona-app .lg.plan { border:1px dashed var(--color-acento) }
+.zona-app .sum-grid { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px }
+.zona-app .sum-grid .stat { background:var(--color-fondo);overflow-wrap:normal }
+.zona-app .sum-grid .stat b { font-size:clamp(20px,1.9vw,28px) }
+.zona-app .last-run { width:100%;display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:16px;padding:14px 16px;border-radius:12px;border:1px solid var(--color-borde);background:var(--color-fondo);text-align:left;cursor:pointer;transition:border-color .2s var(--ease) }
+.zona-app .last-run:hover { border-color:var(--color-acento) }
+.zona-app .last-run>span:first-child { display:flex;flex-direction:column;gap:2px;min-width:0 }
+.zona-app .last-run b { font-size:16px;font-weight:600 }
+.zona-app .last-run small { font-size:13px;color:var(--color-texto-tenue);font-variant-numeric:tabular-nums }
+.zona-app .last-run .tnum { font-weight:600;white-space:nowrap }
+.zona-app input[type=date].input { color-scheme:dark }
+.zona-app .session-top { display:grid;grid-template-columns:170px minmax(0,1fr) 150px;gap:14px }
+.zona-app .ex-head, .zona-app .ex-row { display:grid;grid-template-columns:minmax(0,1fr) 76px 76px 96px 34px;gap:10px;align-items:center }
+.zona-app .ex-head { padding:0 12px;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--color-texto-tenue) }
+.zona-app .ex-rows { display:flex;flex-direction:column;gap:8px }
+.zona-app .ex-row { padding:10px 12px;border-radius:12px;background:var(--color-fondo);border:1px solid var(--color-borde) }
+.zona-app .ex-row b { display:block;font-size:15px;font-weight:600 }
+.zona-app .ex-row small { display:block;margin-top:2px;font-size:12px;color:var(--color-texto-tenue) }
+.zona-app .ex-row .input { height:40px;padding:0 8px;text-align:center;font-variant-numeric:tabular-nums }
+.zona-app .icon-btn { width:32px;height:32px;border-radius:50%;border:1px solid var(--color-borde);background:transparent;color:var(--color-texto-tenue);font-size:18px;line-height:1;cursor:pointer;transition:border-color .2s var(--ease),color .2s var(--ease) }
+.zona-app .icon-btn:hover { border-color:var(--color-texto);color:var(--color-texto) }
+.zona-app .add-ex { display:flex;gap:10px;align-items:center }
+.zona-app .add-ex .input { flex:1 }
+.zona-app .sliders { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;padding-top:6px }
+.zona-app .aviso { border-color:var(--color-acento) }
+.zona-app .avisos { margin:0 0 16px;padding:0;list-style:none;display:flex;flex-direction:column;gap:12px }
+.zona-app .avisos li { display:flex;flex-direction:column;gap:2px;font-size:14px;line-height:1.4 }
+.zona-app .avisos li span { color:var(--color-texto-tenue) }
+.zona-app .rt-rows { display:flex;flex-direction:column;gap:8px }
+.zona-app .rt-row { display:grid;grid-template-columns:minmax(0,1fr) 72px 72px;gap:8px }
+.zona-app .rt-row .input { height:44px;padding:0 10px }
+.zona-app .rt-row .input[type=number] { text-align:center }
+.zona-app .scan-prev img { display:block;width:100%;max-height:260px;object-fit:cover;border-radius:12px;border:1px solid var(--color-borde) }
+.zona-app .tags { display:flex;flex-wrap:wrap;gap:6px }
+.zona-app .cues { margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:12px;font-size:15px;line-height:1.4 }
+.zona-app .cues li { display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;align-items:start }
+.zona-app .cues b { display:flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;background:var(--color-acento);color:var(--color-fondo);font-size:12px }
+.zona-app .m-list { margin:12px 0 0;padding:0;list-style:none;border-top:1px solid var(--color-borde);max-height:280px;overflow-y:auto }
+.zona-app .m-list li button { width:100%;display:flex;justify-content:space-between;gap:12px;padding:12px 4px;border:0;border-bottom:1px solid var(--color-borde);background:transparent;text-align:left;cursor:pointer;font-size:15px }
+.zona-app .m-list li button:hover { color:var(--color-acento) }
+.zona-app .m-list li button span { color:var(--color-texto-tenue);font-size:13px }
+.zona-app .rv-video { aspect-ratio:16/10;border-radius:12px;overflow:hidden;background:var(--color-fondo);display:flex;align-items:center;justify-content:center }
+.zona-app .rv-video video, .zona-app .rv-video img { width:100%;height:100%;object-fit:contain }
+.zona-app .rv-empty { color:var(--color-texto-tenue);font-size:14px }
+.zona-app .notes.edit li { grid-template-columns:44px minmax(0,1fr) auto;align-items:center }
+.zona-app .notes .x { width:26px;height:26px;border-radius:50%;border:1px solid var(--color-borde);background:transparent;color:var(--color-texto-tenue);cursor:pointer;font-size:15px;line-height:1 }
+.zona-app .notes .x:hover { border-color:var(--color-texto);color:var(--color-texto) }
+.zona-app .desktop-only { display:none }
+@media(max-width:1023px) {
+.zona-app #auth, .zona-app #app { display:none!important }
+.zona-app .desktop-only { display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;min-height:100vh;padding:32px;text-align:center }
+.zona-app .desktop-only p { margin:0;max-width:420px;color:var(--color-texto-tenue);line-height:1.5 }
+}
+@media(max-width:1100px) {
+.zona-app .hoy-grid { grid-template-columns:1fr }
+.zona-app .week { grid-template-columns:repeat(4,minmax(0,1fr)) }
+.zona-app .prs { grid-template-columns:repeat(2,minmax(0,1fr)) }
+.zona-app .videos { grid-template-columns:1fr }
+}
+@media(max-width:1100px) {
+.zona-app .run-grid { grid-template-columns:1fr }
+}
+@media(max-width:640px) {
+.zona-app .km-goals { grid-template-columns:1fr;gap:20px }
+.zona-app .km-goal+.km-goal { padding:20px 0 0;border-left:0;border-top:1px solid var(--color-borde) }
+.zona-app .cal-d { height:44px;font-size:13px }
+.zona-app .cal-legend span:last-child { margin-left:0;width:100% }
+}
+@media(prefers-reduced-motion:reduce) {
+.zona-app *, .zona-app *:before, .zona-app *:after { transition-duration:.01ms!important;animation-duration:.01ms!important }
+}
+.zona-app .scan-layout { display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:24px;align-items:start }
+.zona-app .scan-side { position:sticky;top:100px }
+.zona-app .scan-vid { aspect-ratio:4/3;border-radius:12px;overflow:hidden;background:var(--color-fondo);border:1px solid var(--color-borde) }
+.zona-app .scan-vid video { display:block;width:100%;height:100%;object-fit:cover }
+.zona-app .scan-top { display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:24px;align-items:start }
+.zona-app .scan-photo { aspect-ratio:4/3;border-radius:12px;border:1px solid var(--color-borde);background:var(--color-fondo);overflow:hidden;display:flex;align-items:center;justify-content:center }
+.zona-app .scan-photo img { width:100%;height:100%;object-fit:cover }
+.zona-app .scan-empty { display:flex;flex-direction:column;align-items:center;gap:10px;color:var(--color-texto-tenue);font-size:13px;font-weight:600 }
+.zona-app .upload-btn { position:relative;overflow:hidden;width:max-content }
+.zona-app .upload-btn input { position:absolute;inset:0;opacity:0;cursor:pointer;font-size:0 }
+.zona-app .scan-info { display:flex;flex-direction:column;gap:16px;min-width:0 }
+.zona-app .scan-name { margin:0;font-family:var(--font-titulo);font-variation-settings:"wdth" 125;font-weight:700;font-size:clamp(24px,2.4vw,32px);line-height:1.1 }
+.zona-app .conf { display:flex;align-items:center;gap:12px }
+.zona-app .conf-bar { flex:1;height:6px;border-radius:3px;background:var(--color-borde);overflow:hidden }
+.zona-app .conf-bar i { display:block;height:100%;border-radius:3px;background:var(--color-acento) }
+.zona-app .link-btn { border:0;background:none;padding:0;color:var(--color-texto);font:inherit;font-weight:600;text-decoration:underline;cursor:pointer }
+.zona-app .link-btn:hover { color:var(--color-acento) }
+.zona-app .ex-cards { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px }
+.zona-app .ex-card { display:flex;flex-direction:column;gap:12px;padding:14px;border-radius:14px;border:1px solid var(--color-borde);background:var(--color-tarjeta);transition:border-color .2s var(--ease) }
+.zona-app .ex-card:hover, .zona-app .ex-card:focus-within { border-color:var(--color-acento) }
+.zona-app .ex-card h3 { margin:0;font-size:16px;font-weight:600;line-height:1.25 }
+.zona-app .ex-card .btn { margin-top:auto }
+.zona-app .ex-img { aspect-ratio:16/10;border-radius:10px;background:var(--color-fondo);border:1px solid var(--color-borde);display:flex;align-items:center;justify-content:center }
+.zona-app .how-h { margin:0 0 20px;font-family:var(--font-titulo);font-variation-settings:"wdth" 125;font-weight:700;font-size:24px;line-height:1.15 }
+.zona-app .how-steps { gap:14px }
+.zona-app .how-boxes { display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:24px }
+.zona-app .how-box { padding:18px;border-radius:12px;background:var(--color-fondo);border:1px solid var(--color-borde) }
+.zona-app .how-box ul { margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px;font-size:14px;line-height:1.4;color:var(--color-texto) }
+@media(max-width:1250px) {
+.zona-app .scan-layout { grid-template-columns:1fr }
+.zona-app .scan-side { position:static;max-width:420px }
+}
+.zona-app .upload-wrap { position:relative;width:max-content }
+.zona-app .sr-file { position:absolute;left:0;top:0;width:1px;height:1px;opacity:0;overflow:hidden }
+.zona-app .sr-file:focus-visible+.btn { outline:2px solid var(--color-acento);outline-offset:3px }
+.zona-app .tips-pop { position:absolute;z-index:30;left:0;bottom:100%;padding-bottom:10px;width:min(430px,80vw);opacity:0;visibility:hidden;transform:translateY(6px);transition:opacity .2s var(--ease),transform .2s var(--ease),visibility 0s linear .2s }
+.zona-app .upload-wrap:hover .tips-pop, .zona-app .upload-wrap:focus-within .tips-pop { opacity:1;visibility:visible;transform:none;transition-delay:0s }
+.zona-app .tips-card { padding:20px 22px;border-radius:14px;border:1px solid rgba(245,245,245,.25);background:var(--color-tarjeta);box-shadow:0 18px 48px rgba(0,0,0,.55) }
+.zona-app .tips-card h3 { margin:0 0 14px;text-align:center;font-family:var(--font-titulo);font-variation-settings:"wdth" 125;font-weight:700;font-size:14px;letter-spacing:0;text-transform:uppercase }
+.zona-app .tips-card ul { margin:0;padding-left:18px;display:flex;flex-direction:column;gap:8px;font-size:14px;line-height:1.4 }
+.zona-app .tips-foot { display:flex;justify-content:flex-end;margin-top:16px }
+@media(prefers-reduced-motion:reduce) {
+.zona-app .tips-pop { transition:none }
+}
+.zona-app .reg-layout { display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:24px;align-items:start }
+.zona-app .reg-side { position:sticky;top:100px }
+.zona-app .split-h { margin:0;font-family:var(--font-titulo);font-variation-settings:"wdth" 125;font-weight:700;font-size:clamp(18px,2vw,24px);line-height:1.15 }
+.zona-app .reg-controls { display:grid;grid-template-columns:170px minmax(0,1fr);gap:14px;margin:18px 0 }
+.zona-app .reg-stats { display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px }
+.zona-app .reg-stat { display:flex;flex-direction:column;gap:8px;padding:14px 16px;border-radius:12px;background:var(--color-fondo);border:1px solid var(--color-borde);min-width:0 }
+.zona-app .reg-stat span { font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--color-texto-tenue);font-weight:600 }
+.zona-app .reg-stat b, .zona-app .stat-input { font-size:26px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1 }
+.zona-app .stat-input { width:100%;padding:0;border:0;border-bottom:1px dashed var(--color-borde);background:transparent;color:var(--color-texto);font-family:inherit }
+.zona-app .stat-input:focus { outline:none;border-bottom-color:var(--color-acento) }
+.zona-app .acc { border:1px solid var(--color-borde);border-radius:14px;background:var(--color-tarjeta);overflow:hidden }
+.zona-app .acc.open { border-color:#3a3a3a }
+.zona-app .acc-h { width:100%;display:grid;grid-template-columns:48px minmax(0,1fr) auto 14px;gap:14px;align-items:center;padding:14px 16px;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer }
+.zona-app .acc-h:hover { background:rgba(245,245,245,.03) }
+.zona-app .acc-thumb { width:48px;height:48px;border-radius:10px;border:1px solid var(--color-borde);background:var(--color-fondo);display:flex;align-items:center;justify-content:center }
+.zona-app .acc-t { min-width:0 }
+.zona-app .acc-t b { display:block;font-size:16px;font-weight:600 }
+.zona-app .acc-t small { display:block;margin-top:2px;font-size:13px;color:var(--color-texto-tenue) }
+.zona-app .chip-s { display:inline-flex;align-items:center;height:26px;padding:0 12px;border-radius:999px;border:1px solid var(--color-borde);font-size:12px;font-weight:600;color:var(--color-texto-tenue);font-variant-numeric:tabular-nums;white-space:nowrap }
+.zona-app .chip-s.part { color:var(--color-texto);border-color:var(--color-texto-tenue) }
+.zona-app .chip-s.full { background:var(--color-acento);border-color:var(--color-acento);color:var(--color-fondo) }
+.zona-app .acc-chev { width:9px;height:9px;border-right:2px solid var(--color-texto-tenue);border-bottom:2px solid var(--color-texto-tenue);transform:rotate(45deg);transition:transform .2s var(--ease) }
+.zona-app .acc.open .acc-chev { transform:rotate(-135deg) }
+.zona-app .acc-b { display:none;padding:0 16px 16px }
+.zona-app .acc.open .acc-b { display:block }
+.zona-app .shead, .zona-app .srow { display:grid;grid-template-columns:48px repeat(4,minmax(0,1fr)) 64px 30px;gap:10px;align-items:center }
+.zona-app .shead { padding:8px 10px;border-radius:8px;background:var(--color-elevado);font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--color-texto-tenue) }
+.zona-app .srow { padding:8px 10px;border-bottom:1px solid var(--color-borde);font-size:14px;font-variant-numeric:tabular-nums }
+.zona-app .srow>span { color:var(--color-texto-tenue) }
+.zona-app .srow b { font-weight:600 }
+.zona-app .srow .input { height:40px;padding:0 10px;text-align:center }
+.zona-app .srow .check { margin:0 auto }
+.zona-app .icon-btn:disabled { opacity:.3;cursor:default }
+.zona-app .add-set { width:100%;height:40px;margin-top:12px;border:1px dashed var(--color-borde);border-radius:10px;background:none;color:var(--color-texto-tenue);font:inherit;font-size:13px;cursor:pointer;transition:border-color .2s var(--ease),color .2s var(--ease) }
+.zona-app .add-set:hover { border-color:var(--color-acento);color:var(--color-acento) }
+.zona-app .reg-notes { height:auto;padding:12px 16px;resize:vertical;line-height:1.5 }
+.zona-app .rpe { display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:16px 0 12px;font-size:14px;font-weight:600 }
+.zona-app .rpe-pills { display:flex;gap:6px;flex-wrap:wrap }
+.zona-app .rpe-pills button { width:34px;height:34px;border-radius:8px;border:1px solid var(--color-borde);background:var(--color-fondo);color:var(--color-texto);font:inherit;font-weight:600;font-size:13px;cursor:pointer;transition:border-color .2s var(--ease) }
+.zona-app .rpe-pills button:hover { border-color:var(--color-texto-tenue) }
+.zona-app .rpe-pills button.on { background:var(--color-acento);border-color:var(--color-acento);color:var(--color-fondo) }
+.zona-app .mini-bars { display:flex;align-items:flex-end;gap:8px;height:96px;margin-bottom:4px }
+.zona-app .mini-bars div { flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:6px;height:100%;min-width:0 }
+.zona-app .mini-bars i { display:block;width:100%;max-width:34px;border-radius:5px 5px 2px 2px;background:var(--color-borde) }
+.zona-app .mini-bars div:last-child i { background:var(--color-acento) }
+.zona-app .mini-bars span { font-size:11px;color:var(--color-texto-tenue);font-variant-numeric:tabular-nums }
+@media(max-width:1250px) {
+.zona-app .reg-layout { grid-template-columns:1fr }
+.zona-app .reg-side { position:static }
+}
+.zona-app .link-btn.small { font-size:13px;font-weight:400;color:var(--color-texto-tenue) }
+.zona-app .link-btn.small:hover { color:var(--color-texto) }
+.zona-app .back-main { display:flex;align-items:center;height:40px;padding:0 16px;margin-bottom:4px;border-radius:999px;border:1px solid rgba(245,245,245,.25);font-size:14px;font-weight:600;white-space:nowrap }
+.zona-app .back-main:hover { background:rgba(245,245,245,.08);color:var(--color-texto) }
+.zona-app .nav-cap { margin:6px 14px 4px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;font-weight:600;color:var(--color-acento) }
+.zona-app .searchbar { display:flex;align-items:center;gap:0;min-width:380px;border:1px solid rgba(245,245,245,.25);border-radius:999px;background:var(--color-tarjeta);padding:4px 4px 4px 6px }
+.zona-app .searchbar .input { border:0;background:transparent;height:40px;padding:0 14px }
+.zona-app .search-go { width:40px;height:40px;border-radius:50%;border:0;background:var(--color-acento);color:var(--color-fondo);display:flex;align-items:center;justify-content:center;cursor:pointer;flex:0 0 auto }
+.zona-app .notifs { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px }
+.zona-app .notifs.col { grid-template-columns:1fr }
+.zona-app .notif { position:relative;display:flex;align-items:center;gap:12px;padding:14px 16px;border-radius:12px;border:1px solid var(--color-borde);background:var(--color-fondo);color:var(--color-texto);transition:border-color .2s var(--ease) }
+.zona-app .notif:hover { border-color:var(--color-texto-tenue);color:var(--color-texto) }
+.zona-app .notif.unread { border-color:var(--color-acento) }
+.zona-app .notif.unread:after { content:'';position:absolute;top:10px;right:10px;width:8px;height:8px;border-radius:50%;background:var(--color-acento) }
+.zona-app .bell { flex:0 0 auto;display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;border:1px solid var(--color-borde);color:var(--color-texto-tenue) }
+.zona-app .nt { display:flex;flex-direction:column;gap:2px;min-width:0 }
+.zona-app .nt b { font-size:14px;font-weight:600;line-height:1.3 }
+.zona-app .nt small { font-size:12px;color:var(--color-texto-tenue) }
+.zona-app .clients { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px }
+.zona-app .client-card { display:flex;gap:14px;align-items:flex-start;padding:16px;border-radius:14px;border:1px solid var(--color-borde);background:var(--color-fondo);color:var(--color-texto);transition:border-color .2s var(--ease) }
+.zona-app .client-card:hover { border-color:var(--color-acento);color:var(--color-texto) }
+.zona-app .cc-b { display:flex;flex-direction:column;gap:6px;min-width:0 }
+.zona-app .cc-b b { font-size:17px }
+.zona-app .cc-b small { font-size:13px;color:var(--color-texto-tenue) }
+.zona-app .ficha-h { margin:0;font-family:var(--font-titulo);font-variation-settings:"wdth" 125;font-weight:700;font-size:clamp(20px,2.2vw,28px);line-height:1.15 }
+.zona-app .ficha-h small { font-family:var(--font-texto);font-variation-settings:normal;font-weight:400;font-size:.55em;color:var(--color-texto-tenue) }
+.zona-app .ftabs { display:flex;gap:10px;margin:20px 0 }
+.zona-app .ftab { flex:1;display:flex;align-items:center;justify-content:center;height:44px;border-radius:999px;border:1px solid var(--color-borde);background:var(--color-elevado);font-size:14px;font-weight:600;color:var(--color-texto);transition:background-color .2s var(--ease) }
+.zona-app .ftab:hover { background:var(--color-borde);color:var(--color-texto) }
+.zona-app .ftab.on { background:var(--color-acento);border-color:var(--color-acento);color:var(--color-fondo) }
+.zona-app .photos { display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px }
+.zona-app .photos figure { margin:0;display:flex;flex-direction:column;gap:8px }
+.zona-app .photos img { width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:12px;border:1px solid var(--color-borde);background:var(--color-fondo) }
+.zona-app .photos figcaption { font-size:13px;color:var(--color-texto-tenue);text-align:center }
+.zona-app .photos .del { margin:0 auto }
+.zona-app .chip-a { display:inline-flex;align-items:center;height:34px;padding:0 14px;border-radius:999px;font-size:13px;font-weight:600;color:var(--color-texto) }
+.zona-app .chip-a.on { background:var(--color-acento);color:var(--color-fondo) }
+.zona-app .rut-list { margin:0;padding:0;list-style:none;display:flex;flex-direction:column }
+.zona-app .rut-list li { padding:14px 0;border-bottom:1px solid var(--color-borde) }
+.zona-app .rl-t { display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:15px }
+.zona-app .rl-s { margin-top:6px;line-height:1.5 }
+.zona-app .vrow { display:grid;grid-template-columns:180px minmax(0,1fr);gap:18px;align-items:start }
+.zona-app .vthumb .thumb { aspect-ratio:4/3 }
+.zona-app .vbody { display:flex;flex-direction:column;gap:8px;min-width:0 }
+.zona-app .fbform { display:flex;flex-direction:column;gap:10px;margin-top:6px }
+.zona-app .fb-text { margin:0;padding:10px 12px;border-radius:10px;background:var(--color-fondo);border:1px solid var(--color-borde);font-size:14px;line-height:1.45 }
+.zona-app .msg-layout { display:grid;grid-template-columns:280px minmax(0,1fr);gap:20px;align-items:start }
+.zona-app .msg-list { padding:8px }
+.zona-app .msg-list ul { margin:0;padding:0;list-style:none }
+.zona-app .msg-list a { display:flex;gap:12px;align-items:center;padding:10px;border-radius:10px;color:var(--color-texto) }
+.zona-app .msg-list a:hover, .zona-app .msg-list a.on { background:var(--color-elevado);color:var(--color-texto) }
+.zona-app .msg-list b { display:block;font-size:14px }
+.zona-app .msg-list small { display:block;font-size:12px;color:var(--color-texto-tenue) }
+.zona-app .thread { margin:0 0 16px;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px }
+.zona-app .thread li { display:flex;flex-direction:column;gap:2px;padding:10px 14px;border-radius:12px;background:var(--color-fondo);border:1px solid var(--color-borde);max-width:80%;align-self:flex-end;font-size:14px;line-height:1.4 }
+.zona-app .thread small { font-size:11px;color:var(--color-texto-tenue) }
+@media(max-width:1250px) {
+.zona-app .notifs { grid-template-columns:1fr }
+.zona-app .clients { grid-template-columns:1fr }
+}
+}

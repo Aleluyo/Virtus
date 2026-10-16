@@ -1,0 +1,162 @@
+'use client';
+
+// IMPORTACIONES
+import { useEffect, useRef, useState } from 'react'; // Estado del formulario
+import clsx from 'clsx'; // Composición de clases condicionales
+import Boton from '@/componentes/ui/Boton'; // Botones de la marca
+import CampoFormulario, { ConUnidad, Selector } from '@/componentes/ui/CampoFormulario'; // Campos
+import EncabezadoVista from '@/componentes/ui/EncabezadoVista'; // Encabezado de la vista
+import MiniaturaVideo from '@/componentes/coaching/MiniaturaVideo'; // Miniatura
+import { useAtletaActivo } from '@/servicios/cuenta'; // Atleta con sesión
+import { enviar_video, marcar_revisiones_vistas, validar_archivo_video } from '@/servicios/revisiones'; // Videos de técnica
+import { catalogo_ejercicios, texto_peso } from '@/lib/calculos_entrenamiento'; // Catálogo y peso
+import { formatear_fecha } from '@/lib/fechas'; // Fecha corta
+
+// VARIABLES
+const texto_archivo_base = 'MP4, MOV o WEBM · máximo 200 MB. De lado y de cuerpo completo.'; // Ayuda del selector de archivo
+
+// COMPONENTE PRINCIPAL
+// Envío de videos al coach y sus revisiones (VIEWS.coach de legacy)
+export default function VistaCoachAtleta()
+{
+    const atleta_val = useAtletaActivo(); // Atleta con sesión
+    const ref_archivo = useRef<HTMLInputElement>(null); // Input de archivo
+    const [archivo_val, set_archivo_val] = useState<File | null>(null); // Video elegido
+    const [campos_val, set_campos_val] = useState({ ejercicio: '', peso: '', reps: '', nota: '' }); // Contexto del video
+    const [error_val, set_error_val] = useState({ campo: '', mensaje: '' }); // Error visible
+
+    // Al abrir la vista, las revisiones nuevas quedan vistas (BIND.coach de legacy)
+    useEffect(() =>
+    {
+        if (atleta_val?.datos.videos.some((video_val) => video_val.visto === false))
+        {
+            marcar_revisiones_vistas();
+        }
+    }, [atleta_val]);
+
+    if (!atleta_val)
+    {
+        return null;
+    }
+
+    const catalogo_val = catalogo_ejercicios(atleta_val); // Ejercicios disponibles
+    const ejercicio_val = campos_val.ejercicio || catalogo_val[0]; // Ejercicio elegido
+    const videos_val = atleta_val.datos.videos.slice().sort((a_val, b_val) => b_val.fecha.localeCompare(a_val.fecha)); // Recientes primero
+
+    // Valida el archivo al elegirlo
+    function elegir_archivo(evento_val: React.ChangeEvent<HTMLInputElement>)
+    {
+        const archivo_nuevo = evento_val.target.files?.[0] ?? null; // Archivo elegido
+        const mensaje_val = archivo_nuevo ? validar_archivo_video(archivo_nuevo) : ''; // Error de formato o tamaño
+
+        set_error_val({ campo: '', mensaje: mensaje_val });
+
+        if (mensaje_val)
+        {
+            evento_val.target.value = '';
+            set_archivo_val(null);
+
+            return;
+        }
+
+        set_archivo_val(archivo_nuevo);
+    }
+
+    // Valida y envía el video
+    function manejar_envio(evento_val: React.FormEvent)
+    {
+        evento_val.preventDefault();
+
+        if (!archivo_val)
+        {
+            set_error_val({ campo: '', mensaje: 'Elige un video primero.' });
+
+            return;
+        }
+
+        const mensaje_val = validar_archivo_video(archivo_val); // Revisión final
+        const reps_val = parseInt(campos_val.reps, 10); // Repeticiones
+
+        if (mensaje_val)
+        {
+            set_error_val({ campo: '', mensaje: mensaje_val });
+
+            return;
+        }
+
+        if (!(reps_val >= 1))
+        {
+            set_error_val({ campo: 'reps', mensaje: 'Indica cuántas repeticiones hiciste.' });
+
+            return;
+        }
+
+        enviar_video(archivo_val, { ejercicio: ejercicio_val, peso: parseFloat(campos_val.peso) || 0, reps: reps_val, nota: campos_val.nota.trim() });
+        set_archivo_val(null);
+        set_campos_val({ ejercicio: '', peso: '', reps: '', nota: '' });
+
+        if (ref_archivo.current)
+        {
+            ref_archivo.current.value = '';
+        }
+    }
+
+    return (
+        <>
+            <EncabezadoVista antetitulo="Coach" titulo="Videos enviados." entradilla="Envías tu serie con su contexto y un coach la revisa. VIRTUS te conecta con él; la opinión es suya, no de una IA." />
+            <div className="stack">
+                <form className="card log-form" id="video-form" noValidate onSubmit={manejar_envio}>
+                    <p className="card-t" style={{ margin: 0 }}>Enviar un video</p>
+                    <label className="drop" id="drop">
+                        <input ref={ref_archivo} type="file" name="file" accept="video/mp4,video/quicktime,video/webm" onChange={elegir_archivo} />
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 15v5h16v-5" /></svg>
+                        <span><b style={{ display: 'block', fontSize: 15 }}>Elige el video de tu serie</b><span className="muted small" id="file-name">{archivo_val ? archivo_val.name : texto_archivo_base}</span></span>
+                    </label>
+                    <div className="grid2" style={{ gridTemplateColumns: 'repeat(3,minmax(0,1fr))' }}>
+                        <CampoFormulario etiqueta="Ejercicio">
+                            <Selector name="ex" value={ejercicio_val} onChange={(evento_val) => set_campos_val({ ...campos_val, ejercicio: evento_val.target.value })}>
+                                {catalogo_val.map((nombre_val) => <option key={nombre_val}>{nombre_val}</option>)}
+                            </Selector>
+                        </CampoFormulario>
+                        <CampoFormulario etiqueta="Peso">
+                            <ConUnidad unidad="kg"><input className="input" name="weight" type="number" step="0.5" min="0" max="500" inputMode="decimal" placeholder="100" value={campos_val.peso} onChange={(evento_val) => set_campos_val({ ...campos_val, peso: evento_val.target.value })} /></ConUnidad>
+                        </CampoFormulario>
+                        <CampoFormulario etiqueta="Repeticiones">
+                            <input className={clsx('input', error_val.campo === 'reps' && 'is-invalid')} aria-invalid={error_val.campo === 'reps' || undefined} name="reps" type="number" min="1" max="100" inputMode="numeric" placeholder="5" value={campos_val.reps} onChange={(evento_val) => { set_error_val({ campo: '', mensaje: '' }); set_campos_val({ ...campos_val, reps: evento_val.target.value }); }} />
+                        </CampoFormulario>
+                    </div>
+                    <CampoFormulario etiqueta="Nota para tu coach (opcional)">
+                        <input className="input" name="note" type="text" maxLength={200} placeholder="Me molesta la rodilla derecha al subir." value={campos_val.nota} onChange={(evento_val) => set_campos_val({ ...campos_val, nota: evento_val.target.value })} />
+                    </CampoFormulario>
+                    <p className="form-msg" role="status" aria-live="polite">{error_val.mensaje}</p>
+                    <Boton type="submit" style={{ width: 'max-content' }}>Enviar al coach</Boton>
+                </form>
+                <div className="videos">
+                    {videos_val.map((video_val) => (
+                        <article key={video_val.id} className="video">
+                            <MiniaturaVideo video={video_val} />
+                            <div className="video-b">
+                                <div className="row between"><span className={clsx('tag', video_val.estado !== 'Pendiente' && 'neon')}>{video_val.estado}</span><span className="muted small">{formatear_fecha(video_val.fecha)}</span></div>
+                                <b>{video_val.ejercicio}</b>
+                                <span className="muted small">{texto_peso(video_val.peso)}{video_val.reps ? ` · ${video_val.reps} reps` : ''}</span>
+                                {video_val.nota ? <span className="muted small">«{video_val.nota}»</span> : null}
+                                {video_val.estado === 'Calificado' ? (
+                                    <>
+                                        {video_val.calificacion ? (
+                                            <div className="segs" aria-label={`Calificación ${video_val.calificacion} de 5`}>
+                                                {[1, 2, 3, 4, 5].map((punto_val) => <i key={punto_val} className={clsx(punto_val <= video_val.calificacion && 'on')} />)}
+                                            </div>
+                                        ) : null}
+                                        {video_val.retroalimentacion ? <p className="fb-text">{video_val.retroalimentacion}</p> : null}
+                                        <ul className="notes">{video_val.comentarios.map(([segundo_val, texto_val], indice_val) => <li key={indice_val}><span>{segundo_val}</span>{texto_val}</li>)}</ul>
+                                        {video_val.coach ? <span className="muted small">Revisó {video_val.coach}</span> : null}
+                                    </>
+                                ) : <p className="muted small">Tu coach lo revisará en las próximas 48 h. Te avisaremos en tu dashboard y por correo.</p>}
+                            </div>
+                        </article>
+                    ))}
+                </div>
+            </div>
+        </>
+    );
+}

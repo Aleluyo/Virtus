@@ -5,7 +5,7 @@ import type { NextConfig } from 'next'; // Tipo de la configuración de Next.js
 const configuracion_next: NextConfig = {
     cacheComponents: true, // Valor por defecto de create-next-app 16.4
     partialPrefetching: true, // Valor por defecto de create-next-app 16.4
-    agentRules: false, // Evita que next dev genere AGENTS.md; las reglas viven en CLAUDE.md
+    agentRules: false, // Evita que next dev genere AGENTS.md; las reglas viven en GUIA-DESARROLLO.md
     images: {
         formats: ['image/avif', 'image/webp'], // Formatos modernos para next/image
     },

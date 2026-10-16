@@ -1,0 +1,102 @@
+'use client';
+
+// IMPORTACIONES
+import { useState } from 'react'; // Modal abierto
+import clsx from 'clsx'; // Composición de clases condicionales
+import EncabezadoVista from '@/componentes/ui/EncabezadoVista'; // Encabezado de la vista
+import GrupoPildoras from '@/componentes/ui/GrupoPildoras'; // Categoría
+import ModalSimulacro from '@/componentes/hyrox/ModalSimulacro'; // Registro de simulacro
+import { IconoMas } from '@/componentes/running/Iconos'; // Ícono de agregar
+import { useInterfazHyrox } from '@/estado/useInterfazHyrox'; // Categoría elegida
+import { useAtletaActivo } from '@/servicios/cuenta'; // Atleta con sesión
+import { useHoy } from '@/servicios/fecha_actual'; // Fecha de referencia
+import { datos_categoria, promedio_roxzone, tiempo_total } from '@/lib/calculos_hyrox'; // Lógica de HYROX
+import { formatear_fecha_anio } from '@/lib/fechas'; // Fechas
+import { formatear_tiempo } from '@/lib/formato_tiempo'; // Tiempos
+import { categorias_hyrox } from '@/datos/estaciones_hyrox'; // Categorías
+import type { CategoriaHyrox } from '@/tipos/dominio'; // Categoría
+
+// COMPONENTE PRINCIPAL
+// Resumen: categoría, último simulacro, delta, Roxzone, PR y volumen del mes (#resumen de legacy)
+export default function VistaResumen()
+{
+    const atleta_val = useAtletaActivo(); // Atleta con sesión
+    const hoy_val = useHoy(); // Fecha de referencia
+    const categoria_val = useInterfazHyrox((estado) => estado.categoria); // Categoría elegida
+    const [modal_abierto, set_modal_abierto] = useState(false); // Modal de registro
+
+    if (!atleta_val)
+    {
+        return null;
+    }
+
+    const { ultimo, anterior, record } = datos_categoria(atleta_val.datos.simulacros, categoria_val); // Simulacros de la categoría
+    const total_ultimo = ultimo ? tiempo_total(ultimo) : 0; // Tiempo del último
+    const total_record = record ? tiempo_total(record) : total_ultimo; // Tiempo del PR
+    const delta_val = ultimo && anterior ? total_ultimo - tiempo_total(anterior) : null; // Diferencia con el anterior
+    const roxzone_total = ultimo ? ultimo.tiempos_roxzone.reduce((suma_val, valor_val) => suma_val + valor_val, 0) : 0; // Roxzone del último
+    let texto_delta = 'Solo 1 registro'; // Nota del delta
+
+    if (delta_val != null)
+    {
+        texto_delta = delta_val < 0 ? 'Mejora vs. anterior' : delta_val > 0 ? 'Más lento vs. anterior' : 'Sin cambio';
+    }
+
+    return (
+        <section id="resumen">
+            <EncabezadoVista
+                antetitulo="HYROX · Panel"
+                titulo="Simulacros & Analytics HYROX"
+                entradilla="Análisis estación por estación, control de Roxzone y métricas de rendimiento acumulado."
+                derecha={(
+                    <div className="actions">
+                        <div role="group" aria-label="Categoría de carrera"><GrupoPildoras nombre="cat" opciones={categorias_hyrox} valor={categoria_val} al_cambiar={(valor_nuevo) => useInterfazHyrox.setState({ categoria: valor_nuevo as CategoriaHyrox })} /></div>
+                        <button type="button" className="btn btn-primary" onClick={() => set_modal_abierto(true)}><IconoMas />Registrar Bloque / Simulacro</button>
+                    </div>
+                )}
+            />
+            <div className="stats">
+                <div className="stat">
+                    <span className="s-label">Último Simulacro</span>
+                    <div className="s-val tnum">{ultimo ? formatear_tiempo(total_ultimo) : 'Sin datos'}</div>
+                    <div className="s-sub">{ultimo ? formatear_fecha_anio(ultimo.fecha) : '—'}</div>
+                    <div className="pr-bar"><div className="pr-bar-fill" style={{ width: ultimo ? `${Math.min(100, Math.round(total_record / total_ultimo * 100))}%` : '0%' }} /></div>
+                </div>
+                <div className="stat">
+                    <span className="s-label">Delta vs. Anterior</span>
+                    <div className={clsx('s-val tnum', delta_val != null && (delta_val < 0 ? 'good' : 'bad'))}>{ultimo ? (delta_val == null ? '—' : (delta_val < 0 ? '−' : '+') + formatear_tiempo(Math.abs(delta_val))) : 'Sin datos'}</div>
+                    <div className={clsx('s-sub', delta_val != null && delta_val < 0 && 'good', delta_val != null && delta_val > 0 && 'bad')}>{ultimo ? texto_delta : '—'}</div>
+                </div>
+                <div className="stat">
+                    <span className="s-label">Roxzone Total</span>
+                    <div className="s-val tnum">{ultimo ? <>{formatear_tiempo(roxzone_total)}<small>min</small></> : 'Sin datos'}</div>
+                    <div className="s-sub">{ultimo ? `Promedio: ${promedio_roxzone(ultimo)}s / estación` : '—'}</div>
+                </div>
+                <div className="stat">
+                    <span className="s-label">Mejor Marca (PR)</span>
+                    <div className="s-val tnum">{record ? formatear_tiempo(total_record) : 'Sin datos'}</div>
+                    <div className="s-sub">{record ? formatear_fecha_anio(record.fecha) : '—'}</div>
+                </div>
+            </div>
+            {/* shortcut: volumen del mes fijo como en legacy (no hay registro de sleds ni ergs); calcularlo cuando el registro de HYROX los capture */}
+            <div className="month-grid">
+                <div className="month-card">
+                    <span className="m-label">Distancia de Carrera Acumulada</span>
+                    <div className="m-val tnum">42.5<small>km</small></div>
+                    <div className="m-sub">Este mes · 5 sesiones</div>
+                </div>
+                <div className="month-card">
+                    <span className="m-label">Volumen Sleds</span>
+                    <div className="m-val tnum">3,200<small>kg</small></div>
+                    <div className="m-sub">Empuje + tracción acumulado</div>
+                </div>
+                <div className="month-card">
+                    <span className="m-label">Metros Ergs (Ski + Row)</span>
+                    <div className="m-val tnum">12,000<small>m</small></div>
+                    <div className="m-sub">Este mes</div>
+                </div>
+            </div>
+            {modal_abierto ? <ModalSimulacro categoria={categoria_val} ultimo={ultimo} hoy={hoy_val} al_cerrar={() => set_modal_abierto(false)} /> : null}
+        </section>
+    );
+}

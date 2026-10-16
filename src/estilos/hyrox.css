@@ -1,0 +1,183 @@
+/* Estilos portados de legacy/VIRTUS HYROX.html, acotados a .zona-hyrox.
+   Generado con un script de migración: los colores usan los tokens de globals.css
+   y los keyframes viven en globals.css. */
+@layer components {
+.zona-hyrox { --bg-main:var(--color-fondo);--bg-card:var(--color-tarjeta);--bg-elevated:var(--color-elevado);
+  --border-color:var(--color-borde);--text-main:var(--color-texto);--text-muted:var(--color-texto-tenue);
+  --accent-lime:var(--color-acento);--accent-pressed:var(--color-acento-presionado);--danger:var(--color-peligro);
+  --ease:cubic-bezier(.22,1,.36,1);
+  font-family:var(--font-texto);color:var(--text-main);background:var(--bg-main);
+  font-synthesis:none;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale }
+.zona-hyrox * { box-sizing:border-box }
+.zona-hyrox { margin:0;min-height:100vh;background:var(--bg-main) }
+.zona-hyrox { overflow-x:hidden }
+.zona-hyrox a { color:var(--text-main);text-decoration:none;transition:color .2s var(--ease) }
+.zona-hyrox a:hover { color:var(--accent-lime) }
+.zona-hyrox button, .zona-hyrox input, .zona-hyrox select, .zona-hyrox textarea { font:inherit;color:inherit }
+.zona-hyrox [hidden] { display:none!important }
+.zona-hyrox :focus-visible { outline:2px solid var(--accent-lime);outline-offset:3px }
+.zona-hyrox .tnum { font-variant-numeric:tabular-nums }
+.zona-hyrox .muted { color:var(--text-muted) }
+.zona-hyrox .small { font-size:13px;line-height:1.4;margin:0 }
+.zona-hyrox .eyebrow { margin:0 0 10px;font-size:11px;letter-spacing:.14em;font-weight:700;color:var(--accent-lime);text-transform:uppercase }
+.zona-hyrox .h1 { margin:0;font-family:var(--font-titulo);font-variation-settings:"wdth" 125;font-weight:700;font-size:clamp(26px,3.5vw,40px);line-height:1.05;letter-spacing:-.015em }
+.zona-hyrox .lead { margin:8px 0 0;font-size:16px;color:var(--text-muted);line-height:1.5 }
+.zona-hyrox .btn { display:inline-flex;align-items:center;justify-content:center;gap:7px;height:44px;padding:0 22px;border-radius:999px;border:1px solid transparent;font-weight:600;font-size:14px;cursor:pointer;white-space:nowrap;transition:background-color .2s var(--ease),color .2s var(--ease),border-color .2s var(--ease),transform .15s var(--ease) }
+.zona-hyrox .btn:active { transform:scale(.97) }
+.zona-hyrox .btn-primary { background:var(--accent-lime);color:var(--bg-main) }
+.zona-hyrox .btn-primary:hover { background:var(--accent-pressed);color:var(--bg-main) }
+.zona-hyrox .btn-ghost { background:transparent;border-color:var(--border-color);color:var(--text-main) }
+.zona-hyrox .btn-ghost:hover { border-color:var(--text-muted) }
+.zona-hyrox .btn-sm { height:36px;padding:0 16px;font-size:13px }
+.zona-hyrox .btn:disabled { opacity:.4;cursor:default;pointer-events:none }
+.zona-hyrox .card { background:var(--bg-card);border:1px solid var(--border-color);border-radius:16px;padding:22px;transition:transform .2s var(--ease),border-color .2s var(--ease) }
+.zona-hyrox .card-hover:hover { transform:translateY(-2px);border-color:var(--accent-lime) }
+.zona-hyrox .card-t { margin:0 0 14px;font-size:11px;letter-spacing:.1em;font-weight:700;text-transform:uppercase;color:var(--text-muted) }
+.zona-hyrox .topbar { position:sticky;top:0;z-index:30;display:flex;align-items:center;justify-content:space-between;gap:16px;height:68px;padding:0 clamp(16px,2vw,28px);background:rgba(18,18,18,.85);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border-bottom:1px solid var(--border-color) }
+.zona-hyrox .brandmark { display:flex;align-items:center;gap:10px;color:var(--text-main) }
+.zona-hyrox .brandmark svg { width:32px;height:30px }
+.zona-hyrox .brandmark span { font-family:var(--font-titulo);font-variation-settings:"wdth" 125;font-weight:700;font-size:17px;letter-spacing:.02em }
+.zona-hyrox .brandmark:hover { color:var(--text-main) }
+.zona-hyrox .shell { display:grid;grid-template-columns:220px minmax(0,1fr);gap:clamp(20px,3vw,44px);max-width:1340px;margin:0 auto;padding:24px clamp(16px,2vw,28px) 80px }
+.zona-hyrox .sidenav { position:sticky;top:88px;align-self:start;display:flex;flex-direction:column;gap:2px;padding:5px;border-radius:24px;border:1px solid rgba(245,245,245,.18);background:rgba(26,26,26,.6);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px) }
+.zona-hyrox .sidenav a { display:grid;grid-template-columns:26px 1fr;align-items:center;height:40px;padding:0 18px 0 12px;border-radius:999px;font-size:14px;white-space:nowrap;transition:background-color .2s var(--ease),color .2s var(--ease) }
+.zona-hyrox .sidenav a .n { font-size:11px;font-weight:700;color:var(--text-muted);font-variant-numeric:tabular-nums }
+.zona-hyrox .sidenav a:hover { background:rgba(245,245,245,.08);color:var(--text-main) }
+.zona-hyrox .sidenav a.active { background:var(--accent-lime);color:var(--bg-main);font-weight:600 }
+.zona-hyrox .sidenav a.active .n { color:rgba(18,18,18,.55) }
+.zona-hyrox .sidenav hr { border:0;border-top:1px solid var(--border-color);margin:5px 10px }
+.zona-hyrox .view { min-width:0 }
+.zona-hyrox .view-head { display:flex;justify-content:space-between;align-items:flex-end;gap:20px;flex-wrap:wrap;margin-bottom:24px }
+.zona-hyrox .view-head .actions { display:flex;gap:10px;flex-wrap:wrap;align-items:center }
+.zona-hyrox .pills { display:flex;flex-wrap:wrap;gap:6px;padding:4px;border-radius:999px;background:var(--bg-card);width:max-content;max-width:100% }
+.zona-hyrox .pill input { position:absolute;opacity:0;width:1px;height:1px }
+.zona-hyrox .pill span { display:inline-flex;align-items:center;height:36px;padding:0 16px;border-radius:999px;border:1px solid var(--border-color);background:var(--bg-main);font-size:13px;font-weight:600;cursor:pointer;transition:background-color .2s var(--ease),border-color .2s var(--ease),color .2s var(--ease) }
+.zona-hyrox .pill span:hover { border-color:var(--text-muted) }
+.zona-hyrox .pill input:checked+span { background:var(--accent-lime);border-color:var(--accent-lime);color:var(--bg-main) }
+.zona-hyrox .pill input:focus-visible+span { outline:2px solid var(--accent-lime);outline-offset:3px }
+.zona-hyrox .stats { display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px }
+.zona-hyrox .stat { padding:18px 20px;border-radius:14px;background:var(--bg-card);border:1px solid var(--border-color);display:flex;flex-direction:column;gap:5px;min-width:0;transition:transform .2s var(--ease),border-color .2s var(--ease) }
+.zona-hyrox .stat:hover { transform:translateY(-2px);border-color:var(--accent-lime) }
+.zona-hyrox .stat .s-label { font-size:12px;color:var(--text-muted);font-weight:500 }
+.zona-hyrox .stat .s-val { font-size:clamp(20px,2.1vw,28px);font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1;letter-spacing:-.02em }
+.zona-hyrox .stat .s-val small { font-size:13px;font-weight:400;color:var(--text-muted);margin-left:3px }
+.zona-hyrox .stat .s-sub { font-size:12px;color:var(--text-muted) }
+.zona-hyrox .stat .s-sub.good { color:var(--accent-lime);font-weight:600 }
+.zona-hyrox .stat .s-sub.bad { color:var(--danger);font-weight:600 }
+.zona-hyrox .stat .pr-bar { height:3px;border-radius:3px;background:var(--border-color);margin-top:6px;overflow:hidden }
+.zona-hyrox .stat .pr-bar-fill { height:100%;border-radius:3px;background:var(--accent-lime);transition:width .7s var(--ease) }
+.zona-hyrox .month-grid { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:16px }
+.zona-hyrox .month-card { padding:18px 20px;border-radius:14px;background:var(--bg-card);border:1px solid var(--border-color);display:flex;flex-direction:column;gap:5px;transition:transform .2s var(--ease),border-color .2s var(--ease) }
+.zona-hyrox .month-card:hover { transform:translateY(-2px);border-color:var(--accent-lime) }
+.zona-hyrox .month-card .m-label { font-size:12px;color:var(--text-muted) }
+.zona-hyrox .month-card .m-val { font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1 }
+.zona-hyrox .month-card .m-val small { font-size:13px;font-weight:400;color:var(--text-muted);margin-left:3px }
+.zona-hyrox .month-card .m-sub { font-size:12px;color:var(--text-muted) }
+.zona-hyrox .main-grid { display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px;align-items:start;margin-top:20px }
+.zona-hyrox .stack { display:flex;flex-direction:column;gap:16px }
+.zona-hyrox .sec-head { display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap }
+.zona-hyrox .sec-head h2 { margin:0;font-size:14px;font-weight:700;letter-spacing:.02em }
+.zona-hyrox .table-wrap { overflow-x:auto;border-radius:14px;border:1px solid var(--border-color) }
+.zona-hyrox table { width:100%;border-collapse:collapse;font-size:14px }
+.zona-hyrox thead th { text-align:left;padding:11px 14px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--text-muted);font-weight:700;border-bottom:1px solid var(--border-color);background:var(--bg-elevated);white-space:nowrap }
+.zona-hyrox tbody td { padding:12px 14px;border-bottom:1px solid var(--border-color);font-variant-numeric:tabular-nums;white-space:nowrap }
+.zona-hyrox tbody tr:last-child td { border-bottom:0 }
+.zona-hyrox tbody tr:hover td { background:var(--bg-elevated) }
+.zona-hyrox td.good { color:var(--accent-lime);font-weight:700 }
+.zona-hyrox td.bad { color:var(--danger);font-weight:600 }
+.zona-hyrox .st-name { font-weight:600;font-size:14px }
+.zona-hyrox .st-sub { font-size:11px;color:var(--text-muted);margin-top:1px }
+.zona-hyrox tr.hot td:first-child { border-left:2px solid var(--accent-lime) }
+.zona-hyrox .rox-row td { background:rgba(204,255,0,.025);font-size:12px;color:var(--text-muted);padding:5px 14px 8px }
+.zona-hyrox .rox-row:hover td { background:rgba(204,255,0,.05) }
+.zona-hyrox .chart-svg { width:100%;height:auto;display:block;overflow:visible }
+.zona-hyrox .chart-dot { transition:r .12s ease }
+.zona-hyrox .badge { display:inline-flex;align-items:center;height:22px;padding:0 9px;border-radius:999px;font-size:11px;font-weight:700 }
+.zona-hyrox .badge.good { background:var(--accent-lime);color:var(--bg-main) }
+.zona-hyrox .badge.neutral { background:var(--bg-elevated);color:var(--text-muted);border:1px solid var(--border-color) }
+.zona-hyrox .badge.warn { background:rgba(255,77,77,.12);color:var(--danger);border:1px solid rgba(255,77,77,.25) }
+.zona-hyrox .vs-list { display:flex;flex-direction:column;gap:8px }
+.zona-hyrox .vs-item { display:flex;justify-content:space-between;align-items:center;padding:11px 14px;border-radius:11px;background:var(--bg-elevated);border:1px solid var(--border-color);transition:border-color .2s var(--ease) }
+.zona-hyrox .vs-item:hover { border-color:var(--accent-lime) }
+.zona-hyrox .vs-item .vk { font-size:11px;color:var(--text-muted);margin-bottom:2px }
+.zona-hyrox .vs-item .vv { font-weight:600;font-size:14px }
+.zona-hyrox .select-wrap { position:relative }
+.zona-hyrox .select-wrap select, .zona-hyrox .select-wrap .sel-input { width:100%;height:42px;padding:0 36px 0 14px;border-radius:10px;border:1px solid var(--border-color);background:var(--bg-card);color:var(--text-main);font-size:14px;cursor:pointer;transition:border-color .2s var(--ease);appearance:none;-webkit-appearance:none }
+.zona-hyrox .select-wrap select:hover, .zona-hyrox .select-wrap .sel-input:hover { border-color:var(--text-muted) }
+.zona-hyrox .select-wrap select:focus, .zona-hyrox .select-wrap .sel-input:focus { outline:none;border-color:var(--accent-lime) }
+.zona-hyrox .select-wrap::after { content:'';position:absolute;right:14px;top:50%;width:7px;height:7px;border-right:2px solid var(--text-muted);border-bottom:2px solid var(--text-muted);transform:translateY(-70%) rotate(45deg);pointer-events:none }
+.zona-hyrox .calculator { background:var(--bg-card);border:1px solid var(--border-color);border-radius:16px;padding:22px }
+.zona-hyrox .calc-grid { display:grid;grid-template-columns:1fr 1fr;gap:14px }
+.zona-hyrox .field { display:flex;flex-direction:column;gap:7px }
+.zona-hyrox .field>span { font-size:13px;font-weight:600 }
+.zona-hyrox .input { width:100%;height:46px;padding:0 14px;border-radius:10px;border:1px solid var(--border-color);background:var(--bg-main);color:var(--text-main);font-size:15px;transition:border-color .2s var(--ease) }
+.zona-hyrox .input::placeholder { color:var(--text-muted) }
+.zona-hyrox .input:focus { outline:none;border-color:var(--accent-lime) }
+.zona-hyrox .input.is-invalid { border-color:var(--danger) }
+.zona-hyrox .input-unit { position:relative }
+.zona-hyrox .input-unit .input { padding-right:44px }
+.zona-hyrox .input-unit em { position:absolute;right:14px;top:50%;transform:translateY(-50%);font-style:normal;font-size:13px;color:var(--text-muted);pointer-events:none }
+.zona-hyrox .calc-result { margin-top:18px;padding:18px 20px;border-radius:12px;background:var(--bg-elevated);border:1px solid var(--border-color) }
+.zona-hyrox .calc-big { font-size:42px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1;color:var(--accent-lime);font-family:var(--font-titulo);letter-spacing:-.02em }
+.zona-hyrox .calc-note { font-size:12px;color:var(--text-muted);margin-top:4px;margin-bottom:14px }
+.zona-hyrox .breakdown { display:grid;grid-template-columns:repeat(3,1fr);gap:8px }
+.zona-hyrox .breakdown div { background:var(--bg-card);padding:10px 12px;border-radius:10px;text-align:center }
+.zona-hyrox .breakdown span { display:block;font-size:11px;color:var(--text-muted);margin-bottom:3px }
+.zona-hyrox .breakdown b { font-variant-numeric:tabular-nums;font-size:14px }
+.zona-hyrox .st-inputs-section { margin-top:16px;padding-top:16px;border-top:1px solid var(--border-color) }
+.zona-hyrox .st-inputs-grid { display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:12px }
+.zona-hyrox .toggle-row { display:flex;justify-content:space-between;align-items:center;cursor:pointer;user-select:none;padding:2px 0 }
+.zona-hyrox .toggle-row>span { font-size:13px;font-weight:600;color:var(--text-muted) }
+.zona-hyrox .toggle-icon { width:22px;height:22px;border-radius:50%;background:var(--bg-elevated);border:1px solid var(--border-color);display:flex;align-items:center;justify-content:center;font-size:11px;transition:transform .2s var(--ease),background-color .15s ease }
+.zona-hyrox .toggle-icon.open { transform:rotate(180deg);background:var(--accent-lime);border-color:var(--accent-lime);color:var(--bg-main) }
+.zona-hyrox .trend-row { display:flex;flex-direction:column;gap:7px }
+.zona-hyrox .trend-bar-item { display:flex;align-items:center;gap:10px;font-size:13px }
+.zona-hyrox .trend-bar-item .tbi-label { width:110px;flex-shrink:0;color:var(--text-muted);font-size:12px }
+.zona-hyrox .trend-bar-wrap { flex:1;height:5px;border-radius:5px;background:var(--border-color);overflow:hidden }
+.zona-hyrox .trend-bar-fill { height:100%;border-radius:5px;background:var(--accent-lime);transition:width .7s var(--ease) }
+.zona-hyrox .trend-bar-item .tbi-val { width:44px;text-align:right;font-weight:600;font-variant-numeric:tabular-nums;font-size:12px }
+.zona-hyrox .modal-overlay { position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.8);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:16px;animation:ov-in .18s ease }
+.zona-hyrox .modal { background:var(--bg-card);border:1px solid var(--border-color);border-radius:20px;width:100%;max-width:640px;max-height:92vh;display:flex;flex-direction:column;animation:modal-in .22s var(--ease) }
+.zona-hyrox .modal-head { padding:20px 22px 0;display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-shrink:0 }
+.zona-hyrox .modal-head h2 { margin:0;font-size:19px;font-weight:700 }
+.zona-hyrox .modal-close { width:32px;height:32px;border-radius:50%;background:var(--bg-elevated);border:1px solid var(--border-color);cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:background-color .15s ease }
+.zona-hyrox .modal-close:hover { background:rgba(255,77,77,.15);border-color:rgba(255,77,77,.4) }
+.zona-hyrox .modal-body { padding:18px 22px;overflow-y:auto;flex:1 }
+.zona-hyrox .modal-body::-webkit-scrollbar { width:4px }
+.zona-hyrox .modal-body::-webkit-scrollbar-thumb { background:var(--border-color);border-radius:4px }
+.zona-hyrox .modal-foot { padding:14px 22px 20px;border-top:1px solid var(--border-color);display:flex;gap:10px;justify-content:flex-end;flex-shrink:0 }
+.zona-hyrox .modal-sec { margin-bottom:18px }
+.zona-hyrox .modal-sec-title { font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--text-muted);margin-bottom:10px }
+.zona-hyrox .modal-grid2 { display:grid;grid-template-columns:1fr 1fr;gap:12px }
+.zona-hyrox .st-row { display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:10px;background:var(--bg-elevated);border:1px solid var(--border-color) }
+.zona-hyrox .st-row-num { font-size:11px;font-weight:700;color:var(--text-muted);width:18px;flex-shrink:0 }
+.zona-hyrox .st-row-name { flex:1;font-size:13px;font-weight:600 }
+.zona-hyrox .st-row-sub { font-size:11px;color:var(--text-muted) }
+.zona-hyrox .st-row-input { width:76px;height:36px;padding:0 8px;border-radius:8px;border:1px solid var(--border-color);background:var(--bg-main);color:var(--text-main);font-size:14px;text-align:center;font-variant-numeric:tabular-nums;transition:border-color .2s var(--ease) }
+.zona-hyrox .st-row-input:focus { outline:none;border-color:var(--accent-lime) }
+.zona-hyrox .st-row-input.is-invalid { border-color:var(--danger) }
+.zona-hyrox .splits-grid { display:grid;grid-template-columns:repeat(4,1fr);gap:8px }
+.zona-hyrox .split-field { display:flex;flex-direction:column;gap:5px;align-items:center }
+.zona-hyrox .split-field span { font-size:11px;color:var(--text-muted);font-weight:600 }
+.zona-hyrox .split-input { width:100%;height:36px;padding:0 6px;border-radius:8px;border:1px solid var(--border-color);background:var(--bg-main);color:var(--text-main);font-size:13px;text-align:center;font-variant-numeric:tabular-nums;transition:border-color .2s var(--ease) }
+.zona-hyrox .split-input:focus { outline:none;border-color:var(--accent-lime) }
+.zona-hyrox .toast { position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(14px);z-index:200;background:var(--bg-elevated);border:1px solid var(--border-color);border-radius:999px;padding:11px 18px;font-size:14px;font-weight:500;display:flex;align-items:center;gap:9px;min-width:220px;box-shadow:0 8px 32px rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:opacity .22s ease,transform .22s var(--ease) }
+.zona-hyrox .toast.show { opacity:1;transform:translateX(-50%) translateY(0) }
+.zona-hyrox .toast-icon { width:20px;height:20px;border-radius:50%;background:var(--accent-lime);display:flex;align-items:center;justify-content:center;flex-shrink:0 }
+@media(max-width:1100px) {
+.zona-hyrox .main-grid { grid-template-columns:1fr }
+.zona-hyrox .stats { grid-template-columns:repeat(2,minmax(0,1fr)) }
+.zona-hyrox .month-grid { grid-template-columns:1fr 1fr }
+.zona-hyrox .calc-grid { grid-template-columns:1fr }
+.zona-hyrox .breakdown { grid-template-columns:repeat(3,1fr) }
+}
+.zona-hyrox .desktop-only { display:none }
+@media(max-width:1023px) {
+.zona-hyrox .topbar, .zona-hyrox .shell, .zona-hyrox .modal-overlay, .zona-hyrox .toast { display:none!important }
+.zona-hyrox .desktop-only { display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;min-height:100vh;padding:32px;text-align:center }
+.zona-hyrox .desktop-only p { margin:0;max-width:420px;color:var(--color-texto-tenue);line-height:1.5 }
+}
+@media(prefers-reduced-motion:reduce) {
+.zona-hyrox *, .zona-hyrox *:before, .zona-hyrox *:after { transition-duration:.01ms!important;animation-duration:.01ms!important }
+}
+}

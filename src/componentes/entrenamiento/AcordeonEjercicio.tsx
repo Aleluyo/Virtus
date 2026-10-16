@@ -1,0 +1,138 @@
+'use client';
+
+// IMPORTACIONES
+import clsx from 'clsx'; // Composición de clases condicionales
+import { series_hechas } from '@/lib/calculos_entrenamiento'; // Series con reps
+import { formatear_kg, primer_entero } from '@/lib/formato'; // Formato de texto
+import type { EjercicioBorrador, SerieBorrador } from '@/tipos/dominio'; // Ejercicio del borrador
+
+// TIPOS
+interface PropsAcordeonEjercicio
+{
+    ejercicio: EjercicioBorrador;
+    indice: number;
+    abierto: boolean;
+    al_alternar: () => void;
+    al_cambiar: (ejercicio_nuevo: EjercicioBorrador) => void;
+    al_quitar: () => void;
+}
+
+// FUNCIONES
+// Ícono de mancuerna del encabezado
+function IconoMancuerna()
+{
+    return (
+        <svg viewBox="0 0 32 32" width="26" height="26" fill="none" stroke="#A3A3A3" strokeWidth="1.6" aria-hidden="true"><path d="M5 12v8M9 9v14M23 9v14M27 12v8M9 16h14" /></svg>
+    );
+}
+
+// Chip "Pendiente" o "k / n" (chipHTML de legacy)
+function ChipAvance({ ejercicio }: { ejercicio: EjercicioBorrador })
+{
+    const total_val = ejercicio.series.length; // Series totales
+    const hechas_val = series_hechas(ejercicio); // Series hechas
+
+    if (!hechas_val)
+    {
+        return <span className="chip-s">Pendiente</span>;
+    }
+
+    return <span className={clsx('chip-s', hechas_val === total_val ? 'full' : 'part')}>{hechas_val} / {total_val}</span>;
+}
+
+// COMPONENTE PRINCIPAL
+// Ejercicio desplegable con sus series (accHTML y setRow de legacy)
+export default function AcordeonEjercicio({ ejercicio, indice, abierto, al_alternar, al_cambiar, al_quitar }: PropsAcordeonEjercicio)
+{
+    // Cambia un campo de una serie (vacío se guarda como '')
+    function cambiar_serie(indice_serie: number, campo_val: 'peso' | 'reps', texto_val: string)
+    {
+        const series_val = ejercicio.series.map((serie_val, posicion_val) => (posicion_val === indice_serie ? { ...serie_val, [campo_val]: texto_val === '' ? '' : Number(texto_val) } : serie_val)); // Series nuevas
+
+        al_cambiar({ ...ejercicio, series: series_val });
+    }
+
+    // Marca la serie: usa el peso asignado y, si no hay reps, las del objetivo
+    function marcar_serie(indice_serie: number, marcada_val: boolean)
+    {
+        const series_val = ejercicio.series.map((serie_val, posicion_val): SerieBorrador =>
+        {
+            if (posicion_val !== indice_serie)
+            {
+                return serie_val;
+            }
+
+            if (!marcada_val)
+            {
+                return { ...serie_val, reps: '' };
+            }
+
+            return { ...serie_val, peso: serie_val.peso_asignado, reps: Number(serie_val.reps) > 0 ? serie_val.reps : primer_entero(ejercicio.reps_objetivo) || 10 };
+        }); // Series nuevas
+
+        al_cambiar({ ...ejercicio, series: series_val });
+    }
+
+    // Agrega una serie con el peso de la última
+    function agregar_serie()
+    {
+        const ultima_val = ejercicio.series[ejercicio.series.length - 1]; // Serie anterior
+        const asignado_val = ultima_val ? ultima_val.peso_asignado : ejercicio.peso_asignado; // Peso asignado
+
+        al_cambiar({ ...ejercicio, series: [...ejercicio.series, { peso_asignado: asignado_val, peso: asignado_val, reps: '' }] });
+    }
+
+    // Quita una serie (siempre queda al menos una)
+    function quitar_serie(indice_serie: number)
+    {
+        if (ejercicio.series.length > 1)
+        {
+            al_cambiar({ ...ejercicio, series: ejercicio.series.filter((_, posicion_val) => posicion_val !== indice_serie) });
+        }
+    }
+
+    return (
+        <article className={clsx('acc', abierto && 'open')}>
+            <button type="button" className="acc-h" aria-expanded={abierto} onClick={al_alternar}>
+                <span className="acc-thumb" aria-hidden="true"><IconoMancuerna /></span>
+                <span className="acc-t">
+                    <b>{indice + 1}. {ejercicio.nombre}</b>
+                    <small>{ejercicio.series.length} series · {ejercicio.reps_objetivo} reps · {formatear_kg(ejercicio.peso_asignado)} asignado</small>
+                </span>
+                <ChipAvance ejercicio={ejercicio} />
+                <i className="acc-chev" aria-hidden="true" />
+            </button>
+            <div className="acc-b">
+                <div className="shead" aria-hidden="true"><span>Serie</span><span>Peso asignado</span><span>Peso usado</span><span>Reps obj.</span><span>Reps hechas</span><span>¿Usó peso?</span><span /></div>
+                {ejercicio.series.map((serie_val, indice_serie) =>
+                {
+                    const cumplida_val = Number(serie_val.reps) > 0 && Number(serie_val.peso) === Number(serie_val.peso_asignado); // Usó el peso asignado
+
+                    return (
+                        <div key={indice_serie} className="srow">
+                            <b>{indice_serie + 1}</b>
+                            <span>{formatear_kg(serie_val.peso_asignado)}</span>
+                            <input className="input reg-in" type="number" min="0" max="500" step="0.5" inputMode="decimal" placeholder="kg" value={serie_val.peso} aria-label={`Peso usado, serie ${indice_serie + 1} de ${ejercicio.nombre}`} onChange={(evento_val) => cambiar_serie(indice_serie, 'peso', evento_val.target.value)} />
+                            <span>{ejercicio.reps_objetivo}</span>
+                            <input className="input reg-in" type="number" min="0" max="100" inputMode="numeric" placeholder="reps" value={serie_val.reps} aria-label={`Repeticiones hechas, serie ${indice_serie + 1} de ${ejercicio.nombre}`} onChange={(evento_val) => cambiar_serie(indice_serie, 'reps', evento_val.target.value)} />
+                            <label className="check">
+                                <input type="checkbox" className="reg-chk" checked={cumplida_val} aria-label={`Serie ${indice_serie + 1}: usó el peso asignado`} onChange={(evento_val) => marcar_serie(indice_serie, evento_val.target.checked)} />
+                                <span className="check-box"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 7l3.5 3.5L12 4" /></svg></span>
+                            </label>
+                            <button type="button" className="icon-btn" aria-label={`Quitar serie ${indice_serie + 1}`} disabled={ejercicio.series.length < 2} onClick={() => quitar_serie(indice_serie)}>×</button>
+                        </div>
+                    );
+                })}
+                <button type="button" className="add-set" onClick={agregar_serie}>+ Agregar serie</button>
+                <label className="field" style={{ marginTop: 12 }}>
+                    <span className="muted small">Comentario del ejercicio (opcional)</span>
+                    <input className="input reg-note" type="text" maxLength={120} placeholder="Cansancio, molestia, sin tiempo…" value={ejercicio.nota ?? ''} onChange={(evento_val) => al_cambiar({ ...ejercicio, nota: evento_val.target.value })} />
+                </label>
+                <div className="row between" style={{ marginTop: 10 }}>
+                    <span className="muted small">{ejercicio.pista}</span>
+                    <button type="button" className="link-btn small" onClick={al_quitar}>Quitar ejercicio</button>
+                </div>
+            </div>
+        </article>
+    );
+}
