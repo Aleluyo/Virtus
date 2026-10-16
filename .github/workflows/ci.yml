@@ -1,6 +1,5 @@
-# Integración continua de VIRTUS
-# Cada push o Pull Request levanta una máquina virtual en GitHub, descarga el código
-# y revisa que todo el JavaScript compile y que no haya enlaces rotos ni conflictos de merge.
+# Integración continua de VIRTUS (Next.js + TypeScript)
+# Cada push, Pull Request o ejecución manual instala dependencias y corre lint, tipos, pruebas y build.
 name: CI
 
 on:
@@ -15,18 +14,31 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  compilar:
-    name: Compilar y revisar
+  verificar:
+    name: Lint, tipos, pruebas y build
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - name: Descargar el código
         uses: actions/checkout@v4
 
-      - name: Instalar Node.js
+      - name: Instalar Node.js 22 con caché de npm
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
+          cache: npm
 
-      - name: Revisar sintaxis, conflictos y enlaces
-        run: node scripts/ci-check.mjs
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Tipos
+        run: npm run typecheck
+
+      - name: Pruebas
+        run: npm run test
+
+      - name: Build
+        run: npm run build

@@ -206,8 +206,8 @@ html:has(.zona-landing), body:has(.zona-landing), .zona-landing button, .zona-la
 .zona-landing .custom-cursor { display:none!important }
 }
 body:not(.intro-ready) .zona-landing .header, .zona-landing .planet-list, .zona-landing .planet-content h1, .zona-landing .planet-content .fact, .zona-landing .module-ui, .zona-landing .side-tabs { opacity:0 }
-.zona-landing .intro-ready .header { animation:reveal-down .9s cubic-bezier(.22,1,.36,1) .1s both }
-.zona-landing .intro-ready .planet-list { animation:reveal-side .9s cubic-bezier(.22,1,.36,1) .65s both }
+body.intro-ready .zona-landing .header { animation:reveal-down .9s cubic-bezier(.22,1,.36,1) .1s both }
+body.intro-ready .zona-landing .planet-list { animation:reveal-side .9s cubic-bezier(.22,1,.36,1) .65s both }
 .zona-landing .content-revealing h1 { animation:title-rise 1.05s cubic-bezier(.16,1,.3,1) both }
 .zona-landing .content-revealing .module-ui, .zona-landing .content-revealing .side-tabs { animation:fact-rise .72s cubic-bezier(.22,1,.36,1) .36s both }
 .zona-landing .content-revealing .fact { animation:fact-rise .72s cubic-bezier(.22,1,.36,1) both }
@@ -429,7 +429,7 @@ body:not(.intro-ready) .zona-landing .header, .zona-landing .planet-list, .zona-
 .zona-landing .planet-list { transform:none;flex-direction:row;min-width:0;overflow-x:auto;scrollbar-width:none;padding:4px 5px;gap:2px;margin:0 -8px;border-radius:999px }
 .zona-landing .planet-list::-webkit-scrollbar { display:none }
 .zona-landing .planet-item { flex:0 0 auto;grid-template-columns:auto auto;gap:8px;height:36px;padding:0 16px }
-.zona-landing .intro-ready .planet-list { animation-name:reveal-down }
+body.intro-ready .zona-landing .planet-list { animation-name:reveal-down }
 .zona-landing .portal-wrap { transform:none;width:min(300px,62vw);margin:4px auto 0 }
 .zona-landing .planet-content { display:block }
 .zona-landing .planet-content h1 { font-size:clamp(88px,17vw,170px);margin-bottom:18px }

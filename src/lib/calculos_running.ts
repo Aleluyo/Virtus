@@ -56,12 +56,6 @@ export interface ErrorValidacion
 }
 
 // FUNCIONES
-// Segundos por km; 0 si no hay distancia
-export function calc_ritmo_seg(tiempo_seg: number, distancia_km: number)
-{
-    return distancia_km > 0 ? tiempo_seg / distancia_km : 0;
-}
-
 // Ritmo "m:ss" o "—" sin distancia (paceOf de legacy)
 export function texto_ritmo(tiempo_seg: number, distancia_km: number)
 {

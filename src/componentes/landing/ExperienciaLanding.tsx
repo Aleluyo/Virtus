@@ -31,6 +31,7 @@ export default function ExperienciaLanding({ children }: PropsExperienciaLanding
     const ref_raiz = useRef<HTMLDivElement>(null); // Raíz de la landing
     const ref_motor = useRef<MotorLanding | null>(null); // Motor en ejecución
     const [actual, set_actual] = useState<ClaveModulo>('fuerza'); // Módulo visible
+    const ref_actual = useRef<ClaveModulo>('fuerza'); // Módulo pintado, para no forzar render dentro del efecto
     const [ver_datos, set_ver_datos] = useState(false); // Pestaña Datos del panel lateral
     const indice_actual = modulos_landing.findIndex((modulo_val) => modulo_val.clave === actual); // Posición del módulo
     const modulo_actual = modulos_landing[indice_actual]; // Datos del módulo
@@ -47,7 +48,17 @@ export default function ExperienciaLanding({ children }: PropsExperienciaLanding
 
         const motor_val = iniciar_motor_landing({
             raiz: ref_raiz.current,
-            al_cambiar_modulo: (clave_val) => flushSync(() => set_actual(clave_val)),
+            al_cambiar_modulo: (clave_val) =>
+            {
+                // El primer pintado ocurre dentro de este efecto y repite el módulo inicial; flushSync no se permite ahí
+                if (clave_val === ref_actual.current)
+                {
+                    return;
+                }
+
+                ref_actual.current = clave_val;
+                flushSync(() => set_actual(clave_val));
+            },
             al_terminal: () => router.push('/atleta/hyrox/resumen'),
         }); // Motor de la landing
 

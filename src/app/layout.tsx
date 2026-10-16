@@ -47,7 +47,11 @@ export default function RootLayout({ children }: LayoutProps<'/'>)
 {
     return (
         <html lang="es-MX" className={`${fuente_archivo.variable} ${fuente_inter.variable}`}>
-            <body className="min-w-[1024px] bg-fondo font-texto text-texto">{children}</body>
+            <body className="min-w-[1024px] bg-fondo font-texto text-texto">
+                {children}
+                {/* Aviso fijo en los despliegues de vista previa de Vercel */}
+                {process.env.NEXT_PUBLIC_APP_ENV === 'preview' ? <div className="pointer-events-none fixed right-4 bottom-4 z-[100] rounded-pildora bg-peligro px-3 py-1 text-xs font-semibold text-fondo etiqueta">Entorno de pruebas</div> : null}
+            </body>
         </html>
     );
 }

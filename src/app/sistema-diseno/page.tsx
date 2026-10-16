@@ -1,9 +1,11 @@
 // IMPORTACIONES
 import type { Metadata } from 'next'; // Tipo de la metadata de la página
+import { notFound } from 'next/navigation'; // 404 fuera de desarrollo
 import AnimacionEntrada from './AnimacionEntrada'; // Título con animación que se puede repetir
+import CatalogoComponentes from './CatalogoComponentes'; // Componentes de src/componentes/ui
 
 // VARIABLES
-// shortcut: página temporal de revisión de tokens; en la Fase 9 se borra o se limita a desarrollo
+// Catálogo de tokens y componentes; solo existe con npm run dev (decisión del usuario, Fase 9)
 export const metadata: Metadata = {
     title: 'VIRTUS — Sistema de diseño',
 };
@@ -60,12 +62,17 @@ function TituloBloque({ children }: { children: React.ReactNode })
 // COMPONENTE PRINCIPAL
 export default function SistemaDiseno()
 {
+    if (process.env.NODE_ENV === 'production')
+    {
+        notFound();
+    }
+
     return (
         <main className="mx-auto flex max-w-6xl flex-col gap-16 px-10 py-16">
             <header>
-                <p className="mb-3 text-xs font-semibold text-acento etiqueta">Fase 2 · Temporal</p>
+                <p className="mb-3 text-xs font-semibold text-acento etiqueta">Solo en desarrollo</p>
                 <h1 className="font-titulo text-5xl font-bold ancho-125">Sistema de diseño</h1>
-                <p className="mt-3 text-texto-tenue">Tokens, tipografía y movimiento migrados de legacy.</p>
+                <p className="mt-3 text-texto-tenue">Tokens, tipografía, movimiento y componentes migrados de legacy.</p>
             </header>
 
             <section>
@@ -147,6 +154,11 @@ export default function SistemaDiseno()
             <section>
                 <TituloBloque>Movimiento · reveal-down</TituloBloque>
                 <AnimacionEntrada />
+            </section>
+
+            <section>
+                <TituloBloque>Componentes</TituloBloque>
+                <CatalogoComponentes />
             </section>
         </main>
     );

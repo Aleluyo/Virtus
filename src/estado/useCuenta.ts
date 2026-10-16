@@ -13,22 +13,28 @@ interface EstadoCuenta
 }
 
 // VARIABLES
-// Guarda en localStorage y avisa si el navegador ya no tiene espacio (save() de legacy)
-const almacenamiento_seguro = createJSONStorage<Pick<EstadoCuenta, 'usuarios' | 'correo_activo'>>(() => ({
-    getItem: (nombre_val) => localStorage.getItem(nombre_val),
-    removeItem: (nombre_val) => localStorage.removeItem(nombre_val),
-    setItem: (nombre_val, valor_val) =>
-    {
-        try
+// Guarda en localStorage y avisa si el navegador ya no tiene espacio (save() de legacy).
+// window.localStorage lanza en el servidor y persist trabaja sin almacenamiento en el prerender (Node 25 trae su propio localStorage).
+const almacenamiento_seguro = createJSONStorage<Pick<EstadoCuenta, 'usuarios' | 'correo_activo'>>(() =>
+{
+    const local_val = window.localStorage; // Almacenamiento del navegador
+
+    return {
+        getItem: (nombre_val) => local_val.getItem(nombre_val),
+        removeItem: (nombre_val) => local_val.removeItem(nombre_val),
+        setItem: (nombre_val, valor_val) =>
         {
-            localStorage.setItem(nombre_val, valor_val);
-        }
-        catch
-        {
-            notificar('No se pudo guardar: almacenamiento lleno', 'aviso');
-        }
-    },
-}));
+            try
+            {
+                local_val.setItem(nombre_val, valor_val);
+            }
+            catch
+            {
+                notificar('No se pudo guardar: almacenamiento lleno', 'aviso');
+            }
+        },
+    };
+});
 
 // COMPONENTE PRINCIPAL
 // Cuentas registradas y sesión activa (virtus.users y virtus.session de legacy).
@@ -44,7 +50,19 @@ export const useCuenta = create<EstadoCuenta>()(
             name: 'virtus.cuentas',
             storage: almacenamiento_seguro,
             partialize: (estado) => ({ usuarios: estado.usuarios, correo_activo: estado.correo_activo }),
-            onRehydrateStorage: () => () => useCuenta.setState({ hidratado: true }),
         }
     )
 );
+
+// Marca el fin de la carga desde localStorage. Va fuera de persist porque localStorage es síncrono:
+// la hidratación ocurre dentro de create(), cuando useCuenta todavía no existe.
+// En el servidor no hay almacenamiento y persist no agrega su API.
+if (typeof window !== 'undefined')
+{
+    useCuenta.persist.onFinishHydration(() => useCuenta.setState({ hidratado: true }));
+
+    if (useCuenta.persist.hasHydrated())
+    {
+        useCuenta.setState({ hidratado: true });
+    }
+}

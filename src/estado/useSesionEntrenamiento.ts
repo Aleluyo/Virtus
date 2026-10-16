@@ -1,6 +1,6 @@
 // IMPORTACIONES
 import { create } from 'zustand'; // Store global
-import { persist } from 'zustand/middleware'; // Persistencia en localStorage
+import { createJSONStorage, persist } from 'zustand/middleware'; // Persistencia en localStorage
 import type { Borrador } from '@/tipos/dominio'; // Sesión de fuerza en curso
 
 // TIPOS
@@ -25,6 +25,7 @@ export const useSesionEntrenamiento = create<EstadoSesionEntrenamiento>()(
         }),
         {
             name: 'virtus.sesion-entrenamiento',
+            storage: createJSONStorage(() => window.localStorage), // Sin almacenamiento en el servidor
             partialize: (estado) => ({ borradores: estado.borradores }),
         }
     )
