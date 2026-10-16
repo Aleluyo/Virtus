@@ -14,7 +14,7 @@ Ningún plugin puede quitar comentarios, cambiar la convención de nombres ni al
 
 `/plan` → implementación → `/test` (si hubo cambios en `src/lib/`) → `npm run lint`, `typecheck`, `test` y `build` → `/ponytail-review` → mensaje de commit propuesto → **checkpoint (detente y espera revisión)**.
 
-- Rama de trabajo: `migracion-next`. Nunca push ni merge a `main`.
+- Rama de trabajo: `main` (la migración ya se integró y `migracion-next` se eliminó). Claude no hace push sin que el usuario lo pida.
 - **Los commits los hace el usuario.** Claude no ejecuta `git commit` ni deja archivos en staging; solo propone el mensaje en español (ej. `feat(landing): migrar preloader y portal de módulos`).
 - Los reportes de Claude (`docs/`, `.claude/`) y `graphify-out/` están en `.gitignore` y no se suben al repo.
 - Si algo es ambiguo o no está cubierto, pregunta. No supongas.
