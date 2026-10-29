@@ -4,10 +4,13 @@
 import { useCuenta } from '@/estado/useCuenta'; // Cuentas y sesión
 import { useSesionEntrenamiento } from '@/estado/useSesionEntrenamiento'; // Borradores de fuerza
 import { atletas_demo } from '@/datos/atletas_demo'; // Clientes de ejemplo
+import { disciplinas, especialidades, niveles, objetivos } from '@/datos/plantillas_rutina'; // Opciones del perfil
 import { crear_datos_atleta } from '@/servicios/datos_demo'; // Datos iniciales
-import { hashear_contrasena } from '@/lib/cuenta'; // Hash de contraseña
+import { obtener_supabase } from '@/servicios/supabase'; // Cliente de Supabase
+import { a_valor_bd, desde_valor_bd, validar_contrasena } from '@/lib/cuenta'; // Reglas y enums de la cuenta
 import { clave_fecha, obtener_hoy, sumar_dias } from '@/lib/fechas'; // Fechas
-import type { Disciplina, Especialidad, ModoRutina, Nivel, Objetivo, Usuario, UsuarioAtleta, UsuarioCoach } from '@/tipos/dominio'; // Tipos de dominio
+import type { AuthError, User } from '@supabase/supabase-js'; // Error y usuario de Supabase Auth
+import type { Disciplina, Especialidad, ModoRutina, Nivel, Objetivo, Rol, Usuario, UsuarioAtleta, UsuarioCoach } from '@/tipos/dominio'; // Tipos de dominio
 
 // TIPOS
 export interface DatosRegistroBase
@@ -37,6 +40,47 @@ export interface ErrorCampo
     campo: string;
     mensaje: string;
 }
+
+// Resultado de iniciar sesión o crear cuenta
+export type ResultadoAcceso =
+    | { estado: 'ok'; usuario: Usuario }
+    | { estado: 'confirmar_correo' }
+    | { estado: 'error'; error: ErrorCampo };
+
+// Datos del onboarding que viajan en user_metadata al registrarse (valores de enum de la BD).
+// Se aplican al perfil en cuanto hay sesión: al registrarse o, si se pide confirmar el correo, en el primer login.
+interface MetadatosRegistro
+{
+    nombre?: string;
+    rol?: Rol;
+    disciplina?: string;
+    nivel?: string;
+    objetivo?: string;
+    rutina?: ModoRutina;
+    peso?: number;
+    estatura?: number;
+    especialidad?: string;
+}
+
+// Fila de perfiles con sus subtipos, tal como la devuelve el select anidado de cargar_usuario
+interface FilaPerfil
+{
+    nombre: string;
+    rol: Rol;
+    creado_en: string;
+    perfiles_atleta: {
+        nivel: string | null;
+        objetivo: string | null;
+        estatura_cm: number | null;
+        perfiles_disciplinas: { disciplina: string; es_principal: boolean }[];
+        registros_peso: { peso_kg: number; fecha: string }[];
+    } | null;
+    perfiles_coach: { especialidad: string | null } | null;
+}
+
+// VARIABLES
+// Mensaje cuando no hay conexión o Supabase no responde
+const error_conexion: ErrorCampo = { campo: '', mensaje: 'No se pudo conectar. Revisa tu conexión e intenta de nuevo.' };
 
 // FUNCIONES
 // ¿Ya cargó el store desde localStorage?
@@ -130,10 +174,122 @@ export function asegurar_atletas_demo()
     }
 }
 
-// ¿Existe una cuenta con ese correo?
-export function existe_correo(correo_val: string)
+// Traduce un error de Supabase Auth a un mensaje en español y al campo que hay que marcar
+function traducir_error_auth(error_val: AuthError): ErrorCampo
 {
-    return Boolean(useCuenta.getState().usuarios[correo_val]);
+    switch (error_val.code)
+    {
+        case 'invalid_credentials':
+            return { campo: '', mensaje: 'Correo o contraseña incorrectos.' };
+        case 'email_not_confirmed':
+            return { campo: '', mensaje: 'Confirma tu correo con el enlace que te enviamos y vuelve a intentar.' };
+        case 'user_already_exists':
+        case 'email_exists':
+            return { campo: 'correo', mensaje: 'Ya existe una cuenta con ese correo.' };
+        case 'email_address_invalid':
+            return { campo: 'correo', mensaje: 'Ese correo no se puede usar. Prueba con otro.' };
+        case 'weak_password':
+            return { campo: 'contrasena', mensaje: 'La contraseña no cumple los requisitos de seguridad.' };
+        case 'over_email_send_rate_limit':
+        case 'over_request_rate_limit':
+            return { campo: '', mensaje: 'Demasiados intentos. Espera unos minutos y vuelve a intentar.' };
+        default:
+            return { campo: '', mensaje: 'No se pudo completar. Intenta de nuevo.' };
+    }
+}
+
+// Primera vez con sesión: elige el rol (el trigger crea perfiles_atleta o perfiles_coach) y guarda el onboarding
+async function completar_perfil(usuario_auth: User)
+{
+    const supabase = obtener_supabase(); // Cliente
+    const { data: perfil_val, error: error_perfil } = await supabase.from('perfiles').select('rol').eq('id', usuario_auth.id).single(); // Rol actual
+
+    if (error_perfil)
+    {
+        throw error_perfil;
+    }
+
+    // Ya tiene rol: el onboarding se aplicó antes
+    if (perfil_val.rol)
+    {
+        return;
+    }
+
+    const meta_val = usuario_auth.user_metadata as MetadatosRegistro; // Datos del registro
+    const rol_val: Rol = meta_val.rol === 'coach' ? 'coach' : 'atleta'; // Rol elegido
+    const { error: error_rol } = await supabase.from('perfiles').update({ rol: rol_val, onboarding_completado: true }).eq('id', usuario_auth.id);
+
+    if (error_rol)
+    {
+        throw error_rol;
+    }
+
+    // Coach: solo su especialidad
+    if (rol_val === 'coach')
+    {
+        const { error: error_coach } = await supabase.from('perfiles_coach').update({ especialidad: meta_val.especialidad }).eq('id', usuario_auth.id);
+
+        if (error_coach)
+        {
+            throw error_coach;
+        }
+
+        return;
+    }
+
+    // Atleta: perfil, disciplina principal y primer registro de peso
+    const resultados_val = await Promise.all([
+        supabase.from('perfiles_atleta').update({ nivel: meta_val.nivel, objetivo: meta_val.objetivo, estatura_cm: meta_val.estatura }).eq('id', usuario_auth.id),
+        supabase.from('perfiles_disciplinas').insert({ atleta_id: usuario_auth.id, disciplina: meta_val.disciplina, es_principal: true }),
+        supabase.from('registros_peso').insert({ atleta_id: usuario_auth.id, peso_kg: meta_val.peso }),
+    ]); // Las tres escrituras en paralelo
+    const error_atleta = resultados_val.find((resultado_val) => resultado_val.error)?.error; // Primer error, si hubo
+
+    if (error_atleta)
+    {
+        throw error_atleta;
+    }
+}
+
+// Lee el perfil de Supabase y lo convierte al usuario que usa la app
+async function cargar_usuario(usuario_auth: User): Promise<Usuario>
+{
+    const { data: fila_val, error: error_val } = await obtener_supabase()
+        .from('perfiles')
+        .select('nombre, rol, creado_en, perfiles_atleta(nivel, objetivo, estatura_cm, perfiles_disciplinas(disciplina, es_principal), registros_peso(peso_kg, fecha)), perfiles_coach(especialidad)')
+        .eq('id', usuario_auth.id)
+        .single<FilaPerfil>(); // Perfil con sus subtipos
+
+    if (error_val)
+    {
+        throw error_val;
+    }
+
+    const meta_val = usuario_auth.user_metadata as MetadatosRegistro; // Datos que no viven en tablas (modo de rutina)
+    const base_val = { nombre: fila_val.nombre, correo: usuario_auth.email ?? '', hash: null, foto: null, creado: clave_fecha(new Date(fila_val.creado_en)) }; // Campos comunes
+
+    // Coach
+    if (fila_val.rol === 'coach')
+    {
+        return { ...base_val, rol: 'coach', especialidad: desde_valor_bd(especialidades, fila_val.perfiles_coach?.especialidad, 'Fuerza') };
+    }
+
+    const atleta_val = fila_val.perfiles_atleta; // Datos del atleta
+    const principal_val = atleta_val?.perfiles_disciplinas.find((disciplina_val) => disciplina_val.es_principal); // Disciplina principal
+    const ultimo_peso = atleta_val?.registros_peso.toSorted((a_val, b_val) => b_val.fecha.localeCompare(a_val.fecha))[0]; // Peso más reciente
+    const perfil_val = {
+        ...base_val,
+        rol: 'atleta' as const,
+        disciplina: desde_valor_bd<Disciplina>(disciplinas, principal_val?.disciplina, 'Hipertrofia'),
+        nivel: desde_valor_bd<Nivel>(niveles, atleta_val?.nivel, 'Intermedio'),
+        objetivo: desde_valor_bd<Objetivo>(objetivos, atleta_val?.objetivo, 'Volumen'),
+        rutina: meta_val.rutina === 'propia' ? 'propia' as const : 'plantilla' as const,
+        peso: ultimo_peso?.peso_kg ?? 0,
+        estatura: atleta_val?.estatura_cm ?? 0,
+    }; // Perfil sin datos
+
+    // shortcut: el historial sigue siendo de ejemplo y vive en el navegador; se migra a las tablas de Supabase en la siguiente etapa.
+    return { ...perfil_val, datos: crear_datos_atleta(perfil_val, obtener_hoy()) };
 }
 
 // Abre la sesión; los coaches reciben sus clientes de ejemplo (startSession de legacy)
@@ -147,74 +303,128 @@ function abrir_sesion(usuario_val: Usuario)
     }
 }
 
-// Valida correo y contraseña y abre la sesión; devuelve el usuario o null si no coinciden
-export async function iniciar_sesion(correo_val: string, contrasena_val: string): Promise<Usuario | null>
+// Con la sesión de Supabase ya abierta: completa el perfil, lo guarda en el navegador y abre la sesión de la app.
+// Si este navegador ya tenía al usuario, conserva sus datos y solo actualiza el perfil.
+async function entrar_con_sesion(usuario_auth: User): Promise<Usuario>
 {
-    const usuario_val = useCuenta.getState().usuarios[correo_val]; // Cuenta con ese correo
+    await completar_perfil(usuario_auth);
 
-    if (!usuario_val || usuario_val.hash !== await hashear_contrasena(correo_val, contrasena_val))
-    {
-        return null;
-    }
+    const remoto_val = await cargar_usuario(usuario_auth); // Perfil de Supabase
+    const local_val = useCuenta.getState().usuarios[remoto_val.correo]; // Copia previa en el navegador
+    const usuario_val: Usuario = local_val?.rol === remoto_val.rol ? { ...local_val, nombre: remoto_val.nombre, hash: null } as Usuario : remoto_val; // Usuario final
 
+    useCuenta.setState((estado) => ({ usuarios: { ...estado.usuarios, [usuario_val.correo]: usuario_val } }));
     abrir_sesion(usuario_val);
 
     return usuario_val;
 }
 
-// Crea la cuenta de un atleta con sus datos iniciales y abre la sesión
-export async function registrar_atleta(datos_val: DatosRegistroAtleta)
+// Valida correo y contraseña con Supabase Auth y abre la sesión
+export async function iniciar_sesion(correo_val: string, contrasena_val: string): Promise<ResultadoAcceso>
 {
-    const hoy_val = obtener_hoy(); // Fecha de alta
-    const perfil_val = {
+    try
+    {
+        const { data: datos_val, error: error_val } = await obtener_supabase().auth.signInWithPassword({ email: correo_val, password: contrasena_val }); // Sesión nueva
+
+        if (error_val)
+        {
+            return { estado: 'error', error: traducir_error_auth(error_val) };
+        }
+
+        return { estado: 'ok', usuario: await entrar_con_sesion(datos_val.user) };
+    }
+    catch
+    {
+        return { estado: 'error', error: error_conexion };
+    }
+}
+
+// Crea la cuenta en Supabase Auth con el onboarding en user_metadata.
+// Sin confirmación de correo hay sesión inmediata y se entra; con confirmación se pide revisar el correo.
+async function crear_cuenta(datos_val: DatosRegistroBase, meta_val: MetadatosRegistro): Promise<ResultadoAcceso>
+{
+    try
+    {
+        const { data: alta_val, error: error_val } = await obtener_supabase().auth.signUp({ email: datos_val.correo, password: datos_val.contrasena, options: { data: meta_val } }); // Alta
+
+        if (error_val)
+        {
+            return { estado: 'error', error: traducir_error_auth(error_val) };
+        }
+
+        // Con confirmación activa, un correo ya registrado regresa un usuario sin identidades en lugar de un error
+        if (alta_val.user?.identities?.length === 0)
+        {
+            return { estado: 'error', error: { campo: 'correo', mensaje: 'Ya existe una cuenta con ese correo.' } };
+        }
+
+        if (!alta_val.session || !alta_val.user)
+        {
+            return { estado: 'confirmar_correo' };
+        }
+
+        return { estado: 'ok', usuario: await entrar_con_sesion(alta_val.user) };
+    }
+    catch
+    {
+        return { estado: 'error', error: error_conexion };
+    }
+}
+
+// Crea la cuenta de un atleta; el trigger de la BD crea su perfil
+export function registrar_atleta(datos_val: DatosRegistroAtleta)
+{
+    return crear_cuenta(datos_val, {
         nombre: datos_val.nombre,
-        correo: datos_val.correo,
-        hash: await hashear_contrasena(datos_val.correo, datos_val.contrasena),
-        rol: 'atleta' as const,
-        foto: null,
-        creado: clave_fecha(hoy_val),
-        disciplina: datos_val.disciplina,
-        nivel: datos_val.nivel,
-        objetivo: datos_val.objetivo,
+        rol: 'atleta',
+        disciplina: a_valor_bd(datos_val.disciplina),
+        nivel: a_valor_bd(datos_val.nivel),
+        objetivo: a_valor_bd(datos_val.objetivo),
         rutina: datos_val.rutina,
         peso: datos_val.peso,
         estatura: datos_val.estatura,
-    }; // Perfil sin datos
-    const atleta_val: UsuarioAtleta = { ...perfil_val, datos: crear_datos_atleta(perfil_val, hoy_val) }; // Atleta completo
-
-    useCuenta.setState((estado) => ({ usuarios: { ...estado.usuarios, [atleta_val.correo]: atleta_val } }));
-    abrir_sesion(atleta_val);
-
-    return atleta_val;
+    });
 }
 
-// Crea la cuenta de un coach y abre la sesión
-export async function registrar_coach(datos_val: DatosRegistroCoach)
+// Crea la cuenta de un coach; el trigger de la BD crea su perfil
+export function registrar_coach(datos_val: DatosRegistroCoach)
 {
-    const coach_val: UsuarioCoach = {
-        nombre: datos_val.nombre,
-        correo: datos_val.correo,
-        hash: await hashear_contrasena(datos_val.correo, datos_val.contrasena),
-        rol: 'coach',
-        foto: null,
-        creado: clave_fecha(obtener_hoy()),
-        especialidad: datos_val.especialidad,
-    }; // Coach nuevo
-
-    useCuenta.setState((estado) => ({ usuarios: { ...estado.usuarios, [coach_val.correo]: coach_val } }));
-    abrir_sesion(coach_val);
-
-    return coach_val;
+    return crear_cuenta(datos_val, { nombre: datos_val.nombre, rol: 'coach', especialidad: a_valor_bd(datos_val.especialidad) });
 }
 
-// Cierra la sesión y olvida el borrador temporal
-export function cerrar_sesion()
+// ¿La sesión de Supabase sigue abierta y es del usuario activo? (token vencido, cerrado en otra pestaña, etc.)
+export async function verificar_sesion()
+{
+    try
+    {
+        const { data: datos_val } = await obtener_supabase().auth.getSession(); // Sesión guardada
+
+        return datos_val.session?.user.email === useCuenta.getState().correo_activo;
+    }
+    catch
+    {
+        return false;
+    }
+}
+
+// Cierra la sesión en la app y en Supabase, y olvida el borrador temporal
+export async function cerrar_sesion()
 {
     useCuenta.setState({ correo_activo: null });
     useSesionEntrenamiento.setState({ temporal: null, abiertos: null, enfocado: 0 });
+
+    try
+    {
+        await obtener_supabase().auth.signOut();
+    }
+    catch
+    {
+        // Sin conexión la sesión local ya quedó cerrada; el token de Supabase vence solo
+    }
 }
 
-// Borra la cuenta activa y todos sus datos de este navegador
+// Borra la cuenta activa y todos sus datos de este navegador.
+// shortcut: la cuenta de Supabase Auth no se borra; eso necesita una ruta de servidor con la service_role.
 export function eliminar_cuenta()
 {
     const correo_val = useCuenta.getState().correo_activo; // Cuenta a borrar
@@ -240,9 +450,10 @@ export function eliminar_cuenta()
 
         return { borradores: borradores_val, temporal: null, abiertos: null, enfocado: 0 };
     });
+    obtener_supabase().auth.signOut().catch(() => null); // Sin conexión el token vence solo
 }
 
-// Cambia nombre y, si se pide, la contraseña; los cambios extra van en el mutador
+// Cambia nombre y, si se pide, la contraseña (en Supabase); los cambios extra van en el mutador
 export async function guardar_ajustes_cuenta(nombre_val: string, contrasena_actual: string, contrasena_nueva: string, mutador_extra?: (usuario_val: Usuario) => void): Promise<ErrorCampo | null>
 {
     const usuario_val = useCuenta.getState().usuarios[useCuenta.getState().correo_activo ?? '']; // Usuario activo
@@ -257,33 +468,51 @@ export async function guardar_ajustes_cuenta(nombre_val: string, contrasena_actu
         return { campo: 'nombre', mensaje: 'Escribe tu nombre.' };
     }
 
-    let hash_nuevo: string | null = null; // Hash si cambia la contraseña
-
-    // Cambio de contraseña solo si se llenó alguno de los dos campos
-    if (contrasena_actual || contrasena_nueva)
+    try
     {
-        if (usuario_val.hash !== await hashear_contrasena(usuario_val.correo, contrasena_actual))
+        const supabase = obtener_supabase(); // Cliente
+
+        // Cambio de contraseña solo si se llenó alguno de los dos campos
+        if (contrasena_actual || contrasena_nueva)
         {
-            return { campo: 'actual', mensaje: 'La contraseña actual no coincide.' };
+            const error_regla = validar_contrasena(contrasena_nueva); // Reglas de la nueva
+
+            if (error_regla)
+            {
+                return { campo: 'nueva', mensaje: error_regla.replace('La contraseña', 'La nueva contraseña') };
+            }
+
+            const { error: error_actual } = await supabase.auth.signInWithPassword({ email: usuario_val.correo, password: contrasena_actual }); // Comprueba la actual
+
+            if (error_actual)
+            {
+                return { campo: 'actual', mensaje: 'La contraseña actual no coincide.' };
+            }
+
+            const { error: error_nueva } = await supabase.auth.updateUser({ password: contrasena_nueva }); // Guarda la nueva
+
+            if (error_nueva)
+            {
+                return { campo: 'nueva', mensaje: traducir_error_auth(error_nueva).mensaje };
+            }
         }
 
-        if (contrasena_nueva.length < 8)
-        {
-            return { campo: 'nueva', mensaje: 'La nueva contraseña necesita al menos 8 caracteres.' };
-        }
+        const { data: datos_val } = await supabase.auth.getUser(); // Id del usuario en Supabase
+        const { error: error_nombre } = await supabase.from('perfiles').update({ nombre: nombre_val }).eq('id', datos_val.user?.id ?? ''); // Nombre en la BD
 
-        hash_nuevo = await hashear_contrasena(usuario_val.correo, contrasena_nueva);
+        if (error_nombre)
+        {
+            return { campo: '', mensaje: 'No se pudo guardar. Intenta de nuevo.' };
+        }
+    }
+    catch
+    {
+        return error_conexion;
     }
 
     modificar_activo((copia_val) =>
     {
         copia_val.nombre = nombre_val;
-
-        if (hash_nuevo)
-        {
-            copia_val.hash = hash_nuevo;
-        }
-
         mutador_extra?.(copia_val);
     });
 

@@ -13,8 +13,9 @@ import GrupoPildoras from '@/componentes/ui/GrupoPildoras'; // Opciones en píld
 import Marca from '@/componentes/ui/Marca'; // Logo
 import Pestanas from '@/componentes/ui/Pestanas'; // Iniciar sesión / Crear cuenta
 import { notificar } from '@/estado/useNotificacion'; // Avisos
-import { existe_correo, iniciar_sesion, registrar_atleta, registrar_coach } from '@/servicios/cuenta'; // Cuentas
-import { validar_correo } from '@/lib/cuenta'; // Validación de correo
+import { iniciar_sesion, registrar_atleta, registrar_coach } from '@/servicios/cuenta'; // Cuentas en Supabase
+import type { ResultadoAcceso } from '@/servicios/cuenta'; // Resultado del login o registro
+import { validar_contrasena, validar_correo } from '@/lib/cuenta'; // Reglas de correo y contraseña
 import { disciplinas, especialidades, niveles, objetivos } from '@/datos/plantillas_rutina'; // Opciones del onboarding
 import type { Disciplina, Especialidad, ModoRutina, Nivel, Objetivo } from '@/tipos/dominio'; // Tipos del perfil
 
@@ -35,6 +36,7 @@ export default function FormularioAcceso()
     const [paso_val, set_paso_val] = useState(1); // Paso del registro
     const [mensaje_val, set_mensaje_val] = useState(''); // Mensaje del formulario visible
     const [invalido_val, set_invalido_val] = useState(''); // Campo marcado en error
+    const [enviando_val, set_enviando_val] = useState(false); // Esperando a Supabase
     const [login_val, set_login_val] = useState({ correo: '', contrasena: '' }); // Datos de inicio de sesión
     const [registro_val, set_registro_val] = useState({
         nombre: '',
@@ -112,22 +114,27 @@ export default function FormularioAcceso()
             return;
         }
 
-        const usuario_val = await iniciar_sesion(correo_val, login_val.contrasena); // Cuenta que entra
+        set_enviando_val(true);
 
-        if (!usuario_val)
+        const resultado_val = await iniciar_sesion(correo_val, login_val.contrasena); // Respuesta de Supabase
+
+        set_enviando_val(false);
+
+        if (resultado_val.estado === 'ok')
         {
-            set_mensaje_val('Correo o contraseña incorrectos.');
+            entrar(resultado_val.usuario.rol);
 
             return;
         }
 
-        entrar(usuario_val.rol);
+        set_mensaje_val(resultado_val.estado === 'error' ? resultado_val.error.mensaje : '');
     }
 
-    // Valida el paso 1 y avanza
+    // Valida el paso 1 y avanza (si el correo ya existe, Supabase lo avisa al crear la cuenta)
     function continuar()
     {
         const correo_val = registro_val.correo.trim().toLowerCase(); // Correo normalizado
+        const error_contrasena = validar_contrasena(registro_val.contrasena); // Primera regla que no cumple
 
         if (registro_val.nombre.trim().length < 2)
         {
@@ -138,27 +145,54 @@ export default function FormularioAcceso()
 
         if (!validar_correo(correo_val))
         {
-            marcar_error('correo', 'Escribe un correo válido.');
+            marcar_error('correo', 'Escribe un correo válido, como nombre@correo.com.');
 
             return;
         }
 
-        if (existe_correo(correo_val))
+        if (error_contrasena)
         {
-            marcar_error('correo', 'Ya existe una cuenta con ese correo.');
-
-            return;
-        }
-
-        if (registro_val.contrasena.length < 8)
-        {
-            marcar_error('contrasena', 'La contraseña necesita al menos 8 caracteres.');
+            marcar_error('contrasena', error_contrasena);
 
             return;
         }
 
         limpiar_error();
         set_paso_val(2);
+    }
+
+    // Reacciona a la respuesta del registro: entra, pide confirmar el correo o muestra el error
+    function atender_registro(resultado_val: ResultadoAcceso, nombre_val: string)
+    {
+        // Cuenta creada con sesión abierta
+        if (resultado_val.estado === 'ok')
+        {
+            notificar(`Cuenta creada. Bienvenido, ${nombre_val.split(' ')[0]}.`);
+            entrar(resultado_val.usuario.rol);
+
+            return;
+        }
+
+        // Cuenta creada, falta confirmar el correo: pasa al login con el correo listo
+        if (resultado_val.estado === 'confirmar_correo')
+        {
+            cambiar_modo('login');
+            set_login_val({ correo: registro_val.correo.trim().toLowerCase(), contrasena: '' });
+            set_mensaje_val('Cuenta creada. Revisa tu correo para confirmarla y luego inicia sesión.');
+
+            return;
+        }
+
+        // Error de correo o contraseña: regresa al paso 1 y marca el campo
+        if (resultado_val.error.campo === 'correo' || resultado_val.error.campo === 'contrasena')
+        {
+            set_paso_val(1);
+            marcar_error(resultado_val.error.campo, resultado_val.error.mensaje);
+
+            return;
+        }
+
+        set_mensaje_val(resultado_val.error.mensaje);
     }
 
     // Crea la cuenta (Enter en el paso 1 solo avanza)
@@ -178,9 +212,9 @@ export default function FormularioAcceso()
         // Coach
         if (es_coach)
         {
-            await registrar_coach({ ...base_val, especialidad: registro_val.especialidad });
-            notificar(`Cuenta creada. Bienvenido, ${base_val.nombre.split(' ')[0]}.`);
-            entrar('coach');
+            set_enviando_val(true);
+            atender_registro(await registrar_coach({ ...base_val, especialidad: registro_val.especialidad }), base_val.nombre);
+            set_enviando_val(false);
 
             return;
         }
@@ -202,9 +236,9 @@ export default function FormularioAcceso()
             return;
         }
 
-        await registrar_atleta({ ...base_val, disciplina: registro_val.disciplina, nivel: registro_val.nivel, objetivo: registro_val.objetivo, rutina: registro_val.rutina, peso: peso_val, estatura: estatura_val });
-        notificar(`Cuenta creada. Bienvenido, ${base_val.nombre.split(' ')[0]}.`);
-        entrar('atleta');
+        set_enviando_val(true);
+        atender_registro(await registrar_atleta({ ...base_val, disciplina: registro_val.disciplina, nivel: registro_val.nivel, objetivo: registro_val.objetivo, rutina: registro_val.rutina, peso: peso_val, estatura: estatura_val }), base_val.nombre);
+        set_enviando_val(false);
     }
 
     // Actualiza un campo del registro
@@ -247,7 +281,7 @@ export default function FormularioAcceso()
                                     <input {...props_campo('login_contrasena')} name="password" type="password" autoComplete="current-password" placeholder="Tu contraseña" required value={login_val.contrasena} onChange={(evento_val) => { limpiar_error(); set_login_val({ ...login_val, contrasena: evento_val.target.value }); }} />
                                 </CampoFormulario>
                                 <p className="form-msg" role="status" aria-live="polite">{mensaje_val}</p>
-                                <Boton type="submit" ancho_completo>Entrar</Boton>
+                                <Boton type="submit" ancho_completo disabled={enviando_val}>{enviando_val ? 'Entrando…' : 'Entrar'}</Boton>
                                 <p className="switch-note">¿No tienes cuenta? <button type="button" onClick={() => cambiar_modo('registro')}>Crea una</button></p>
                             </form>
                         ) : (
@@ -265,7 +299,7 @@ export default function FormularioAcceso()
                                             <input {...props_campo('correo')} name="email" type="email" autoComplete="email" placeholder="tu@correo.com" required value={registro_val.correo} onChange={(evento_val) => cambiar_registro('correo', evento_val.target.value)} />
                                         </CampoFormulario>
                                         <CampoFormulario etiqueta="Contraseña">
-                                            <input {...props_campo('contrasena')} name="password" type="password" autoComplete="new-password" placeholder="Mínimo 8 caracteres" minLength={8} required value={registro_val.contrasena} onChange={(evento_val) => cambiar_registro('contrasena', evento_val.target.value)} />
+                                            <input {...props_campo('contrasena')} name="password" type="password" autoComplete="new-password" placeholder="8+ caracteres, mayúscula, minúscula y número" minLength={8} required value={registro_val.contrasena} onChange={(evento_val) => cambiar_registro('contrasena', evento_val.target.value)} />
                                         </CampoFormulario>
                                         <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
                                             <legend className="legend" style={{ marginBottom: 10 }}>Soy</legend>
@@ -320,8 +354,8 @@ export default function FormularioAcceso()
 
                                         <p className="form-msg" role="status" aria-live="polite">{mensaje_val}</p>
                                         <div className="form-foot">
-                                            <Boton variante="fantasma" onClick={() => { limpiar_error(); set_paso_val(1); }}>Atrás</Boton>
-                                            <Boton type="submit">Crear cuenta</Boton>
+                                            <Boton variante="fantasma" disabled={enviando_val} onClick={() => { limpiar_error(); set_paso_val(1); }}>Atrás</Boton>
+                                            <Boton type="submit" disabled={enviando_val}>{enviando_val ? 'Creando cuenta…' : 'Crear cuenta'}</Boton>
                                         </div>
                                     </div>
                                 )}

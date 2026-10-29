@@ -1,10 +1,10 @@
 'use client';
 
 // IMPORTACIONES
-import { useEffect } from 'react'; // Redirecciones y sincronía entre pestañas
+import { useEffect, useState } from 'react'; // Redirecciones, sincronía entre pestañas y sesión verificada
 import { useRouter } from 'next/navigation'; // Navegación del cliente
 import { useCuenta } from '@/estado/useCuenta'; // Store de cuentas
-import { asegurar_atletas_demo, useCuentaHidratada, useUsuarioActivo } from '@/servicios/cuenta'; // Sesión activa
+import { asegurar_atletas_demo, cerrar_sesion, useCuentaHidratada, useUsuarioActivo, verificar_sesion } from '@/servicios/cuenta'; // Sesión activa
 import type { Rol } from '@/tipos/dominio'; // Roles
 
 // TIPOS
@@ -22,14 +22,17 @@ const inicio_rol: Record<Rol, string> = {
 };
 
 // COMPONENTE PRINCIPAL
-// Sin sesión manda a /acceso; con otro rol manda a su área. Mientras carga localStorage no muestra nada.
-// shortcut: la protección vive solo en el cliente; con Supabase se agrega middleware y RLS en el servidor.
+// Sin sesión manda a /acceso; con otro rol manda a su área. Mientras carga localStorage y se confirma
+// la sesión de Supabase no muestra nada.
+// shortcut: la protección vive solo en el cliente; falta middleware en el servidor (la RLS ya protege los datos en Supabase).
 export default function GuardiaSesion({ rol, children }: PropsGuardiaSesion)
 {
     const router = useRouter(); // Navegación
     const hidratado_val = useCuentaHidratada(); // Store cargado
     const usuario_val = useUsuarioActivo(); // Sesión actual
-    const permitido_val = hidratado_val && usuario_val?.rol === rol; // Puede ver esta área
+    const [verificada_val, set_verificada_val] = useState(false); // Supabase confirmó la sesión
+    const permitido_val = hidratado_val && verificada_val && usuario_val?.rol === rol; // Puede ver esta área
+    const correo_activo = usuario_val?.correo; // Cambia solo al entrar o salir
 
     // Redirige cuando ya se sabe quién es
     useEffect(() =>
@@ -59,6 +62,40 @@ export default function GuardiaSesion({ rol, children }: PropsGuardiaSesion)
             asegurar_atletas_demo();
         }
     }, [hidratado_val, usuario_val, rol, router]);
+
+    // La sesión local solo vale si Supabase también la tiene abierta (token vencido o cuenta anterior a Supabase)
+    useEffect(() =>
+    {
+        if (!hidratado_val || !correo_activo)
+        {
+            return;
+        }
+
+        let vigente_val = true; // Evita actuar si el componente ya se desmontó
+
+        verificar_sesion().then(async (valida_val) =>
+        {
+            if (!vigente_val)
+            {
+                return;
+            }
+
+            if (valida_val)
+            {
+                set_verificada_val(true);
+
+                return;
+            }
+
+            await cerrar_sesion();
+            router.replace('/acceso');
+        });
+
+        return () =>
+        {
+            vigente_val = false;
+        };
+    }, [hidratado_val, correo_activo, router]);
 
     // Si otra pestaña cambia los datos, se vuelven a leer (evento storage de legacy)
     useEffect(() =>

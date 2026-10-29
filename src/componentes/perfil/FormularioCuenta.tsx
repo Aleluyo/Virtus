@@ -47,10 +47,10 @@ export default function FormularioCuenta({ usuario, mutador_extra, children }: P
         notificar('Cambios guardados');
     }
 
-    // Cierra la sesión y vuelve al acceso
-    function salir()
+    // Cierra la sesión (también en Supabase) y vuelve al acceso
+    async function salir()
     {
-        cerrar_sesion();
+        await cerrar_sesion();
         router.replace('/acceso');
     }
 
@@ -89,7 +89,7 @@ export default function FormularioCuenta({ usuario, mutador_extra, children }: P
                     <input {...props_campo('actual')} name="old" type="password" autoComplete="current-password" placeholder="Solo si quieres cambiarla" value={actual_val} onChange={(evento_val) => set_actual_val(evento_val.target.value)} />
                 </CampoFormulario>
                 <CampoFormulario etiqueta="Nueva contraseña">
-                    <input {...props_campo('nueva')} name="new" type="password" autoComplete="new-password" placeholder="Mínimo 8 caracteres" value={nueva_val} onChange={(evento_val) => set_nueva_val(evento_val.target.value)} />
+                    <input {...props_campo('nueva')} name="new" type="password" autoComplete="new-password" placeholder="8+ caracteres, mayúscula, minúscula y número" value={nueva_val} onChange={(evento_val) => set_nueva_val(evento_val.target.value)} />
                 </CampoFormulario>
             </div>
             <p className="form-msg" role="status" aria-live="polite">{error_val.mensaje}</p>

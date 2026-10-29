@@ -1,5 +1,6 @@
 // VARIABLES
-const patron_correo = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/; // Correo con usuario, dominio y extensión
+// Correo con usuario, @, dominio y extensión de al menos 2 letras (acepta subdominios: alumno@itt.edu.mx)
+const patron_correo = /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)*\.[a-z]{2,}$/i;
 
 // FUNCIONES
 // Correo con forma válida
@@ -8,28 +9,42 @@ export function validar_correo(correo_val: string)
     return patron_correo.test(correo_val);
 }
 
-// SHA-256 en hexadecimal de "correo:contraseña"; si el navegador no tiene crypto.subtle usa un hash simple (hash() de legacy)
-export async function hashear_contrasena(correo_val: string, contrasena_val: string)
+// Revisa las reglas de la contraseña; devuelve el mensaje de la primera que falla o null si cumple todas
+export function validar_contrasena(contrasena_val: string)
 {
-    const texto_val = correo_val + ':' + contrasena_val; // Texto a resumir
-
-    try
+    if (contrasena_val.length < 8)
     {
-        const resumen_val = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(texto_val)); // Bytes del hash
-
-        return [...new Uint8Array(resumen_val)].map((byte_val) => byte_val.toString(16).padStart(2, '0')).join('');
+        return 'La contraseña necesita al menos 8 caracteres.';
     }
-    catch
+
+    if (!/[a-z]/.test(contrasena_val))
     {
-        let hash_val = 0; // Hash de respaldo
-
-        for (const caracter_val of texto_val)
-        {
-            hash_val = (hash_val * 31 + caracter_val.charCodeAt(0)) | 0;
-        }
-
-        return 'h' + hash_val;
+        return 'La contraseña necesita al menos una letra minúscula.';
     }
+
+    if (!/[A-Z]/.test(contrasena_val))
+    {
+        return 'La contraseña necesita al menos una letra mayúscula.';
+    }
+
+    if (!/[0-9]/.test(contrasena_val))
+    {
+        return 'La contraseña necesita al menos un número.';
+    }
+
+    return null;
+}
+
+// Texto visible a valor de enum de la base de datos: minúsculas y sin acentos ('Definición' → 'definicion')
+export function a_valor_bd(texto_val: string)
+{
+    return texto_val.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+}
+
+// Valor de enum de la base de datos a su texto visible, buscándolo en la lista de opciones
+export function desde_valor_bd<T extends string>(opciones_val: readonly T[], valor_val: string | null | undefined, respaldo_val: T)
+{
+    return opciones_val.find((opcion_val) => a_valor_bd(opcion_val) === valor_val) ?? respaldo_val;
 }
 
 // ID de cliente "VT-xxxx" derivado del correo (cid de legacy)
