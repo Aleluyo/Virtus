@@ -20,21 +20,29 @@ type ClaseMeta = MetaCarrera['clase'];
 interface PropsModalNuevaMeta
 {
     al_cerrar: () => void;
+    meta?: MetaCarrera;
 }
 
 // VARIABLES
 // Tipos de meta: [valor, texto]
 const opciones_clase = [['km', 'Kilómetros'], ['carreras', 'Número de carreras'], ['tiempo', 'Tiempo en una distancia']] as const;
 
-// COMPONENTE PRINCIPAL
-// Nueva meta de km, de carreras o de tiempo; si ya existe una igual, se actualiza (openGoalModal de legacy)
-export default function ModalNuevaMeta({ al_cerrar }: PropsModalNuevaMeta)
+// FUNCIONES
+// Segundos a los tres campos del tiempo
+function tiempo_de_segundos(segundos_val: number): ValorTiempo
 {
-    const [clase_val, set_clase_val] = useState<ClaseMeta>('km'); // Tipo de meta
-    const [periodo_val, set_periodo_val] = useState<PeriodoMeta>('semana'); // Semanal o mensual
-    const [objetivo_val, set_objetivo_val] = useState(''); // Km o carreras
-    const [distancia_val, set_distancia_val] = useState(String(distancias_carrera[0][0])); // Distancia de la meta de tiempo
-    const [tiempo_val, set_tiempo_val] = useState<ValorTiempo>({ h: '', m: '', s: '' }); // Tiempo objetivo
+    return { h: String(Math.floor(segundos_val / 3600)), m: String(Math.floor(segundos_val % 3600 / 60)), s: String(segundos_val % 60) };
+}
+
+// COMPONENTE PRINCIPAL
+// Nueva meta de km, de carreras o de tiempo; al editar, conserva el id y actualiza la meta (openGoalModal de legacy)
+export default function ModalNuevaMeta({ al_cerrar, meta }: PropsModalNuevaMeta)
+{
+    const [clase_val, set_clase_val] = useState<ClaseMeta>(meta?.clase ?? 'km'); // Tipo de meta
+    const [periodo_val, set_periodo_val] = useState<PeriodoMeta>(meta?.periodo ?? 'semana'); // Semanal o mensual
+    const [objetivo_val, set_objetivo_val] = useState(meta && meta.clase !== 'tiempo' ? String(meta.objetivo) : ''); // Km o carreras
+    const [distancia_val, set_distancia_val] = useState(String(meta?.distancia ?? distancias_carrera[0][0])); // Distancia de la meta de tiempo
+    const [tiempo_val, set_tiempo_val] = useState<ValorTiempo>(meta?.clase === 'tiempo' ? tiempo_de_segundos(meta.objetivo) : { h: '', m: '', s: '' }); // Tiempo objetivo
     const [error_val, set_error_val] = useState({ campo: '', mensaje: '' }); // Error visible
 
     // Valida y guarda
@@ -52,7 +60,7 @@ export default function ModalNuevaMeta({ al_cerrar }: PropsModalNuevaMeta)
                 return;
             }
 
-            guardar_meta({ id: crear_id('g'), clase: 'tiempo', distancia: parseFloat(distancia_val), objetivo: segundos_val });
+            guardar_meta({ id: meta?.id ?? crear_id('g'), clase: 'tiempo', distancia: parseFloat(distancia_val), objetivo: segundos_val });
             al_cerrar();
 
             return;
@@ -67,17 +75,17 @@ export default function ModalNuevaMeta({ al_cerrar }: PropsModalNuevaMeta)
             return;
         }
 
-        guardar_meta({ id: crear_id('g'), clase: clase_val, periodo: periodo_val, objetivo: valor_val });
+        guardar_meta({ id: meta?.id ?? crear_id('g'), clase: clase_val, periodo: periodo_val, objetivo: valor_val });
         al_cerrar();
     }
 
     return (
         <ModalDashboard
             antetitulo="Objetivos"
-            titulo="Nueva meta"
+            titulo={meta ? 'Editar meta' : 'Nueva meta'}
             al_cerrar={al_cerrar}
             al_enviar={manejar_envio}
-            pie={<><button type="button" className="btn btn-ghost" data-cerrar>Cancelar</button><button type="submit" className="btn btn-primary">Crear meta</button></>}
+            pie={<><button type="button" className="btn btn-ghost" data-cerrar>Cancelar</button><button type="submit" className="btn btn-primary">{meta ? 'Guardar cambios' : 'Crear meta'}</button></>}
         >
             <fieldset>
                 <legend className="legend">Tipo de meta</legend>
@@ -110,7 +118,7 @@ export default function ModalNuevaMeta({ al_cerrar }: PropsModalNuevaMeta)
                     </CampoFormulario>
                 </div>
             )}
-            <p className="small muted">Si ya tienes una meta igual (mismo tipo y periodo o distancia), se actualiza en lugar de duplicarse.</p>
+            <p className="small muted">{meta ? 'Los cambios se guardan sobre esta meta.' : 'Si ya tienes una meta igual (mismo tipo y periodo o distancia), se actualiza en lugar de duplicarse.'}</p>
             <p className="form-msg" role="status" aria-live="polite">{error_val.mensaje}</p>
         </ModalDashboard>
     );

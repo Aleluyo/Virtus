@@ -1,7 +1,8 @@
 // IMPORTACIONES
 import { describe, expect, it } from 'vitest'; // Pruebas unitarias
-import { calc_calorias, calc_logros, calc_velocidad, etiqueta_meta, filtrar_bitacora, leer_tiempo, meses_analisis, mejor_tiempo_distancia, progreso_meta, proyectar_tiempo, rachas_semanales, ritmo_12_semanas, sumar_carreras, tendencia_4_semanas, texto_ritmo, tipo_desde_titulo, validar_carrera, veredicto } from './calculos_running'; // Funciones a probar
+import { calc_calorias, calc_logros, calc_velocidad, carrera_a_historial, estadisticas_mes, etiqueta_cuando, etiqueta_meta, filtrar_bitacora, km_de_detalle, leer_tiempo, meses_analisis, mejor_tiempo_distancia, metas_iniciales, nombre_distancia, progreso_meta, proyectar_tiempo, proximas_carreras, rachas_semanales, rango_bitacora, ritmo_12_semanas, sumar_carreras, tendencia_4_semanas, texto_ritmo, tipo_desde_titulo, validar_carrera, veredicto } from './calculos_running'; // Funciones a probar
 import { generar_csv_carreras } from './csv'; // Exportación
+import { clave_fecha, sumar_dias } from './fechas'; // Fechas
 import type { Carrera } from '@/tipos/dominio'; // Tipo de carrera
 
 // VARIABLES
@@ -52,6 +53,8 @@ describe('calculos_running', () =>
 
         expect(mejor_tiempo_distancia(carreras_val, 5)?.estimado_seg).toBe(1400);
         expect(mejor_tiempo_distancia([], 5)).toBeNull();
+        expect(mejor_tiempo_distancia([carrera_prueba({ km: 4.9, tiempo_seg: 1470 })], 5)?.estimado_seg).toBe(1500);
+        expect(mejor_tiempo_distancia([carrera_prueba({ km: 4.8, tiempo_seg: 1440 })], 5)).toBeNull();
     });
 
     it('mide el avance de metas de km y de tiempo', () =>
@@ -125,5 +128,81 @@ describe('calculos_running', () =>
         expect(semanas_val[11].ritmo).toBe(300);
         expect(semanas_val[10].cantidad).toBe(1);
         expect(semanas_val[0].ritmo).toBeNull();
+    });
+
+    it('acepta ultradistancias y tiempos de hasta 99 horas', () =>
+    {
+        const base_val = { fecha: '2026-10-15', km: 500, tiempo_seg: 30 * 3600, calorias: '', pulso: '' }; // 500 km en 30 h
+
+        expect(validar_carrera(base_val, '2026-10-15')).toBeNull();
+        expect(validar_carrera({ ...base_val, km: 1001 }, '2026-10-15')?.campo).toBe('km');
+        expect(validar_carrera({ ...base_val, tiempo_seg: 100 * 3600 }, '2026-10-15')?.campo).toBe('tiempo');
+        expect(leer_tiempo('99', '00', '00')).toBe(99 * 3600);
+        expect(leer_tiempo('100', '00', '00')).toBeNaN();
+    });
+
+    it('lista próximas salidas sin repetir un día ya corrido', () =>
+    {
+        const programada_val = { id: 'p1', fecha: '2026-10-16', tipo: 'Rodaje' as const, titulo: 'Rodaje suave', km: 8, notas: 'Zona 2' }; // Carrera propia
+        const carreras_val = [carrera_prueba({ fecha: '2026-10-15' })]; // Hoy ya corrió
+        const proximas_val = proximas_carreras(carreras_val, [programada_val], 'Running', hoy_val, 3); // Próximas salidas
+
+        expect(proximas_val).toHaveLength(3);
+        expect(proximas_val[0]).toMatchObject({ clave: '2026-10-16', titulo: 'Rodaje suave', propia: true, cuando: 'Mañana' });
+        expect(proximas_val[0].detalle).toContain('8.0 km');
+        expect(proximas_val.some((proxima_val) => proxima_val.clave === '2026-10-15')).toBe(false);
+        expect(proximas_val[1].clave).toBe('2026-10-17');
+    });
+
+    it('genera las metas iniciales según la disciplina y la mejor marca', () =>
+    {
+        const corredor_val = metas_iniciales('Running', [carrera_prueba({ km: 10, tiempo_seg: 3000 })], (prefijo_val) => `${prefijo_val}1`); // Con mejor 5 km
+        const fuerza_val = metas_iniciales('Hipertrofia', [], (prefijo_val) => `${prefijo_val}2`); // Sin carreras
+
+        expect(corredor_val.map((meta_val) => meta_val.objetivo)).toEqual([25, 100, 1455]);
+        expect(fuerza_val.map((meta_val) => meta_val.objetivo)).toEqual([15, 40, 1800]);
+    });
+
+    it('convierte una carrera en sesión del historial', () =>
+    {
+        const sesion_val = carrera_a_historial(carrera_prueba({ id: 'r9', fecha: '2026-10-14', km: 5, tiempo_seg: 1500, pulso: 150, titulo: 'Rodaje', sensaciones: 7 })); // Sesión generada
+
+        expect(sesion_val).toMatchObject({ fecha: '2026-10-14', tipo: 'Running', titulo: 'Rodaje', duracion_min: 25, km: 5, tiempo_seg: 1500, pulso: 150, sensaciones: 7, id_carrera: 'r9' });
+        expect(carrera_a_historial(carrera_prueba({ pulso: 0, sensaciones: 0 })).sensaciones).toBe(8);
+    });
+
+    it('calcula rangos de la bitácora y estadísticas de un mes', () =>
+    {
+        const rango_semana = rango_bitacora('semana', hoy_val); // Semana actual
+        const rango_30 = rango_bitacora('30', hoy_val); // Últimos 30 días
+        const carreras_val = [
+            carrera_prueba({ fecha: '2026-10-01', km: 5, tiempo_seg: 1500, calorias: 360 }),
+            carrera_prueba({ id: 'b', fecha: '2026-10-31', km: 10, tiempo_seg: 3000, calorias: 700 }),
+            carrera_prueba({ id: 'c', fecha: '2026-11-01', km: 20, tiempo_seg: 6000, calorias: 1400 }),
+        ]; // Octubre y noviembre
+        const octubre_val = estadisticas_mes(carreras_val, '2026-10'); // Totales de octubre
+
+        expect(rango_bitacora('todo', hoy_val)).toBeNull();
+        expect(rango_semana && clave_fecha(rango_semana[0])).toBe('2026-10-12');
+        expect(rango_semana && clave_fecha(rango_semana[1])).toBe('2026-10-19');
+        expect(rango_30 && clave_fecha(rango_30[0])).toBe(clave_fecha(sumar_dias(hoy_val, -29)));
+        expect(rango_30 && clave_fecha(rango_30[1])).toBe('2026-10-16');
+        expect(octubre_val).toMatchObject({ cantidad: 2, km: 15, tiempo_seg: 4500, calorias: 1060, ritmo: 300, mas_larga: 10 });
+    });
+
+    it('nombra distancias y lee los kilómetros del plan', () =>
+    {
+        expect(nombre_distancia(5)).toBe('5 km');
+        expect(nombre_distancia(21.0975)).toBe('Media maratón');
+        expect(nombre_distancia(7.5)).toBe('7.5 km');
+        expect(km_de_detalle('8 km · zona 2')).toBe(8);
+        expect(km_de_detalle('Series 6 × 800 m')).toBeNull();
+    });
+
+    it('etiqueta cuándo es una salida', () =>
+    {
+        expect(etiqueta_cuando(hoy_val, hoy_val)).toBe('Hoy');
+        expect(etiqueta_cuando(sumar_dias(hoy_val, 1), hoy_val)).toBe('Mañana');
+        expect(etiqueta_cuando(sumar_dias(hoy_val, 2), hoy_val)).toMatch('Sábado');
     });
 });

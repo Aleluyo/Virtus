@@ -1,5 +1,5 @@
 // IMPORTACIONES
-import { distancias_carrera } from '@/datos/running'; // Distancias de competencia
+import { distancias_carrera, horas_maximas, km_maximos, ritmo_minimo_seg } from '@/datos/running'; // Distancias y límites de captura
 import { capitalizar, formatear_numero, normalizar } from './formato'; // Formato de texto
 import { clave_fecha, dias_entre, fecha_de_clave, formatear_fecha, formatear_fecha_larga, lunes_de, rango_periodo, sumar_dias } from './fechas'; // Fechas
 import { formatear_tiempo } from './formato_tiempo'; // Tiempos
@@ -247,8 +247,8 @@ export function proximas_carreras(carreras_val: Carrera[], programadas_val: Carr
         const fecha_val = sumar_dias(hoy_val, indice_val); // Día revisado
         const clave_val = clave_fecha(fecha_val); // Clave del día
 
-        // Si hoy ya corrió, hoy no cuenta
-        if (indice_val === 0 && carreras_val.some((carrera_val) => carrera_val.fecha === clave_val))
+        // Un día con carrera registrada ya no cuenta como próxima salida
+        if (carreras_val.some((carrera_val) => carrera_val.fecha === clave_val))
         {
             continue;
         }
@@ -348,23 +348,25 @@ export function calc_logros(carreras_val: Carrera[], metas_val: MetaCarrera[], h
 // Valida los datos del formulario de carrera; null si todo está bien
 export function validar_carrera(datos_val: DatosCarreraValidar, clave_hoy: string): ErrorValidacion | null
 {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(datos_val.fecha) || datos_val.fecha > clave_hoy)
+    const fecha_val = fecha_de_clave(datos_val.fecha); // Fecha normalizada
+
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(datos_val.fecha) || clave_fecha(fecha_val) !== datos_val.fecha || datos_val.fecha > clave_hoy)
     {
         return { campo: 'fecha', mensaje: 'Elige una fecha de hoy o anterior.' };
     }
 
-    if (!(datos_val.km > 0 && datos_val.km <= 300))
+    if (!(datos_val.km > 0 && datos_val.km <= km_maximos))
     {
-        return { campo: 'km', mensaje: 'Escribe la distancia en km (por ejemplo 8.5).' };
+        return { campo: 'km', mensaje: `Escribe la distancia en km (0.1 a ${formatear_numero(km_maximos, 0)}).` };
     }
 
-    if (!(datos_val.tiempo_seg > 0))
+    if (!(datos_val.tiempo_seg > 0 && datos_val.tiempo_seg <= horas_maximas * 3600))
     {
-        return { campo: 'tiempo', mensaje: 'Escribe el tiempo: minutos y segundos entre 0 y 59.' };
+        return { campo: 'tiempo', mensaje: `Escribe el tiempo: minutos y segundos entre 0 y 59, hasta ${horas_maximas} horas.` };
     }
 
     // Más rápido que 2:00 /km no es realista
-    if (datos_val.tiempo_seg / datos_val.km < 120)
+    if (datos_val.tiempo_seg / datos_val.km < ritmo_minimo_seg)
     {
         return { campo: 'tiempo', mensaje: 'Ese ritmo es más rápido que 2:00 /km. Revisa distancia y tiempo.' };
     }
@@ -388,7 +390,7 @@ export function leer_tiempo(horas_txt: string, minutos_txt: string, segundos_txt
     const partes_val = [horas_txt, minutos_txt, segundos_txt].map((texto_val) => (texto_val === '' ? 0 : Number(texto_val))); // Horas, minutos, segundos
     const [horas_val, minutos_val, segundos_val] = partes_val; // Partes del tiempo
 
-    if (partes_val.some((parte_val) => !Number.isInteger(parte_val) || parte_val < 0) || minutos_val > 59 || segundos_val > 59 || horas_val > 23)
+    if (partes_val.some((parte_val) => !Number.isInteger(parte_val) || parte_val < 0) || minutos_val > 59 || segundos_val > 59 || horas_val > horas_maximas)
     {
         return NaN;
     }

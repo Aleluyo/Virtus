@@ -10,6 +10,7 @@ import Medidor from '@/componentes/ui/Medidor'; // Barra de avance
 import CalendarioCarreras from '@/componentes/running/CalendarioCarreras'; // Calendario del mes
 import KpiDashboard from '@/componentes/running/KpiDashboard'; // Indicador
 import ModalCarrera from '@/componentes/running/ModalCarrera'; // Detalle de carrera
+import ModalCarrerasDia from '@/componentes/running/ModalCarrerasDia'; // Carreras de un mismo día
 import ModalMetasKm from '@/componentes/running/ModalMetasKm'; // Metas de km
 import ModalProgramar from '@/componentes/running/ModalProgramar'; // Programar carrera
 import { IconoEditar, IconoMas } from '@/componentes/running/Iconos'; // Íconos
@@ -23,7 +24,7 @@ import { formatear_duracion, formatear_tiempo } from '@/lib/formato_tiempo'; // 
 import type { PeriodoMeta } from '@/tipos/dominio'; // Periodo de meta
 
 // TIPOS
-type ModalAbierto = { tipo: 'carrera'; id: string } | { tipo: 'programar'; fecha: string | null } | { tipo: 'metas' } | null;
+type ModalAbierto = { tipo: 'carrera'; id: string } | { tipo: 'dia'; fecha: string } | { tipo: 'programar'; fecha: string | null } | { tipo: 'metas' } | null;
 
 // VARIABLES
 // Periodos del acumulado: [valor, texto]
@@ -134,6 +135,7 @@ export default function VistaActividad()
                             mes_clave={mes_calendario}
                             al_cambiar_mes={(clave_mes) => useInterfazRunning.setState({ mes_calendario: clave_mes })}
                             al_ver={(id_carrera) => set_modal_val({ tipo: 'carrera', id: id_carrera })}
+                            al_ver_dia={(clave_val) => set_modal_val({ tipo: 'dia', fecha: clave_val })}
                             al_programar={(clave_val) => set_modal_val({ tipo: 'programar', fecha: clave_val })}
                             al_registrar_dia={(clave_val) => router.push(`/atleta/running/registrar?fecha=${clave_val}`)}
                         />
@@ -184,6 +186,7 @@ export default function VistaActividad()
                 </div>
             </div>
             {modal_val?.tipo === 'carrera' && carreras_val.some((carrera_val) => carrera_val.id === modal_val.id) ? <ModalCarrera carrera={carreras_val.find((carrera_val) => carrera_val.id === modal_val.id)!} al_cerrar={() => set_modal_val(null)} /> : null}
+            {modal_val?.tipo === 'dia' ? <ModalCarrerasDia carreras={carreras_val.filter((carrera_val) => carrera_val.fecha === modal_val.fecha)} fecha={modal_val.fecha} al_ver={(id_carrera) => set_modal_val({ tipo: 'carrera', id: id_carrera })} al_cerrar={() => set_modal_val(null)} /> : null}
             {modal_val?.tipo === 'programar' ? <ModalProgramar atleta={atleta_val} fecha={modal_val.fecha} hoy={hoy_val} al_cerrar={() => set_modal_val(null)} /> : null}
             {modal_val?.tipo === 'metas' ? <ModalMetasKm atleta={atleta_val} al_cerrar={() => set_modal_val(null)} /> : null}
         </section>

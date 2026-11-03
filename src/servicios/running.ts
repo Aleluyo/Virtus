@@ -41,9 +41,7 @@ export function guardar_carrera(carrera_val: Carrera): MetaCarrera[]
             datos_val.carreras.push(carrera_val);
         }
 
-        // Una carrera hecha reemplaza la programada de ese día
-        datos_val.plan_carreras = datos_val.plan_carreras.filter((programada_val) => programada_val.fecha !== carrera_val.fecha);
-
+        // La carrera programada de ese día se conserva: si se borra la carrera, vuelve a quedar pendiente
         if (indice_sesion >= 0)
         {
             datos_val.historial[indice_sesion] = carrera_a_historial(carrera_val);
@@ -130,7 +128,7 @@ export function guardar_metas_km(valores_val: Record<PeriodoMeta, number | null>
     notificar('Metas guardadas');
 }
 
-// Crea una meta o actualiza la existente del mismo tipo y periodo o distancia
+// Crea una meta, actualiza la que se está editando o la existente del mismo tipo y periodo o distancia
 export function guardar_meta(meta_val: MetaCarrera)
 {
     let actualizada_val = false; // Ya existía
@@ -138,11 +136,24 @@ export function guardar_meta(meta_val: MetaCarrera)
     modificar_activo<UsuarioAtleta>((copia_val) =>
     {
         const metas_val = copia_val.datos.metas_carrera; // Metas del atleta
-        const igual_val = metas_val.findIndex((item_val) => item_val.clase === meta_val.clase && (meta_val.clase === 'tiempo' ? item_val.distancia === meta_val.distancia : item_val.periodo === meta_val.periodo)); // Meta equivalente
+        const indice_id = metas_val.findIndex((item_val) => item_val.id === meta_val.id); // La misma meta editada
+        const indice_igual = metas_val.findIndex((item_val) => item_val.id !== meta_val.id && item_val.clase === meta_val.clase && (meta_val.clase === 'tiempo' ? item_val.distancia === meta_val.distancia : item_val.periodo === meta_val.periodo)); // Meta equivalente
 
-        if (igual_val >= 0)
+        // Edición: reemplaza la meta y quita una equivalente duplicada
+        if (indice_id >= 0)
         {
-            metas_val[igual_val] = { ...meta_val, id: metas_val[igual_val].id };
+            metas_val[indice_id] = meta_val;
+            actualizada_val = true;
+
+            if (indice_igual >= 0)
+            {
+                metas_val.splice(indice_igual, 1);
+            }
+        }
+        // Alta: si ya existe una equivalente, se actualiza en lugar de duplicarse
+        else if (indice_igual >= 0)
+        {
+            metas_val[indice_igual] = { ...meta_val, id: metas_val[indice_igual].id };
             actualizada_val = true;
         }
         else
