@@ -50,6 +50,7 @@ export default function ModalCarrera({ carrera, al_cerrar }: PropsModalCarrera)
             <div className="badges-row">
                 <span className="badge good">{carrera.tipo}</span>
                 {carrera.calorias_auto ? <span className="badge neutral">Calorías estimadas</span> : null}
+                {carrera.sensaciones ? <span className="badge neutral">Sensaciones {carrera.sensaciones}/10</span> : null}
             </div>
             <div className="stats three">
                 <KpiDashboard interno etiqueta="Distancia" valor={<>{formatear_numero(carrera.km, 2)}<small>km</small></>} />
