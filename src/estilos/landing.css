@@ -4,7 +4,8 @@
 @layer components {
 .zona-landing { --ease:cubic-bezier(.22,1,.36,1);font-family:var(--font-texto);color:var(--color-texto);background:var(--color-fondo);font-synthesis:none;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale }
 .zona-landing * { box-sizing:border-box }
-html:has(.zona-landing), body:has(.zona-landing) { margin:0;width:100%;overflow:hidden;background:var(--color-fondo) }
+/* landing-oculta: Activity conserva la landing con display:none y :has() seguiría aplicando en otras rutas; :where() conserva la especificidad original */
+html:where(:not(.landing-oculta)):has(.zona-landing), :where(html:not(.landing-oculta)) body:has(.zona-landing) { margin:0;width:100%;overflow:hidden;background:var(--color-fondo) }
 html.ready:has(.zona-landing) { overflow-y:auto;overflow-x:hidden }
 body.preload-complete:has(.zona-landing) { overflow-y:visible;overflow-x:hidden }
 html.is-locked:has(.zona-landing), html.is-locked:has(.zona-landing) body { overflow:hidden!important }
@@ -192,7 +193,7 @@ body.logo-docked .zona-landing .wordmark { opacity:1 }
 .zona-landing .preloader-count.is-leaving { animation:preload-count-out .75s cubic-bezier(.22,1,.36,1) both }
 body:not(.preload-complete) .zona-landing .custom-cursor { opacity:0!important }
 @media (hover:hover) and (pointer:fine) {
-html:has(.zona-landing), body:has(.zona-landing), .zona-landing button, .zona-landing a, .zona-landing label, .zona-landing summary, .zona-landing input, .zona-landing .portal { cursor:none!important }
+html:where(:not(.landing-oculta)):has(.zona-landing), :where(html:not(.landing-oculta)) body:has(.zona-landing), .zona-landing button, .zona-landing a, .zona-landing label, .zona-landing summary, .zona-landing input, .zona-landing .portal { cursor:none!important }
 }
 .zona-landing .custom-cursor { display:block;position:fixed;left:0;top:0;z-index:100;width:1px;height:1px;pointer-events:none;opacity:0;transition:opacity .2s ease }
 .zona-landing .custom-cursor.is-visible { opacity:1 }

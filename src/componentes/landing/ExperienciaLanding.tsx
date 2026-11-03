@@ -1,7 +1,7 @@
 'use client';
 
 // IMPORTACIONES
-import { useEffect, useRef, useState } from 'react'; // Estado del módulo y ciclo del motor
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'; // Estado del módulo, ciclo del motor y visibilidad
 import { flushSync } from 'react-dom'; // El motor necesita el DOM actualizado al instante
 import Link from 'next/link'; // Navegación interna
 import { useRouter } from 'next/navigation'; // Salida del último módulo
@@ -37,6 +37,14 @@ export default function ExperienciaLanding({ children }: PropsExperienciaLanding
     const modulo_actual = modulos_landing[indice_actual]; // Datos del módulo
     const modulo_siguiente = modulos_landing[indice_actual + 1]; // Siguiente módulo
     const terminal_val = !modulo_siguiente; // Último módulo
+
+    // Activity oculta la landing sin desmontarla: landing-oculta apaga sus reglas sobre html y body antes de pintar la otra ruta
+    useLayoutEffect(() =>
+    {
+        document.documentElement.classList.remove('landing-oculta');
+
+        return () => document.documentElement.classList.add('landing-oculta');
+    }, []);
 
     // Arranca el motor al montar y lo limpia al desmontar
     useEffect(() =>

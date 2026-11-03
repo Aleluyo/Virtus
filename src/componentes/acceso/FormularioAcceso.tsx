@@ -1,7 +1,7 @@
 'use client';
 
 // IMPORTACIONES
-import { useEffect, useState } from 'react'; // Estado de los formularios
+import { useEffect, useLayoutEffect, useState } from 'react'; // Estado de los formularios y limpieza al ocultarse
 import Image from 'next/image'; // Imagen optimizada
 import Link from 'next/link'; // Navegación interna
 import { useRouter, useSearchParams } from 'next/navigation'; // Modo y rol desde la URL
@@ -52,6 +52,16 @@ export default function FormularioAcceso()
         especialidad: 'Fuerza' as Especialidad,
     }); // Datos del registro
     const es_coach = registro_val.rol === 'coach'; // Registro de coach
+
+    // Activity conserva /acceso oculta: al salir (login, registro o navegación) se borran las contraseñas; el correo se queda
+    useLayoutEffect(() =>
+    {
+        return () =>
+        {
+            set_login_val((previo_val) => ({ ...previo_val, contrasena: '' }));
+            set_registro_val((previo_val) => ({ ...previo_val, contrasena: '' }));
+        };
+    }, []);
 
     // Título de la pestaña según el modo
     useEffect(() =>
