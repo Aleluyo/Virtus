@@ -844,13 +844,21 @@ export function iniciar_motor_landing({ raiz, al_cambiar_modulo, al_terminal }: 
             preloader_val.classList.add('is-fading');
             esperar_ms(650, () => preloader_val.classList.add('is-gone'));
             iniciar_experiencia();
-            esperar_ms(750, () => contador_val.remove());
+            esperar_ms(750, () => contador_val.hidden = true); // Se oculta, no se borra: Activity puede volver a mostrar la landing
             esperar_ms(reducido ? 0 : 2000, () =>
             {
                 logo_val.classList.add('is-settled');
                 cuerpo_doc.classList.add('logo-docked');
             });
         };
+
+        // Activity volvió a mostrar la landing: el preloader ya terminó, solo se restauran sus clases
+        if (preloader_val.classList.contains('is-gone'))
+        {
+            terminar_val();
+
+            return;
+        }
 
         // Reproduce acelerado para durar unos 3 s
         const empezar_val = () =>

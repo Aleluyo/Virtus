@@ -15,7 +15,7 @@ import { dia_plan } from '@/lib/calculos_entrenamiento'; // Plan del día
 import { km_de_detalle, tipo_desde_titulo } from '@/lib/calculos_running'; // Datos del plan
 import { clave_fecha, fecha_de_clave, sumar_dias } from '@/lib/fechas'; // Fechas
 import { crear_id } from '@/lib/numeros'; // Ids
-import { tipos_carrera } from '@/datos/running'; // Tipos de carrera
+import { km_maximos, tipos_carrera } from '@/datos/running'; // Tipos de carrera y límite de distancia
 import type { TipoCarrera, UsuarioAtleta } from '@/tipos/dominio'; // Tipos de dominio
 
 // TIPOS
@@ -80,9 +80,9 @@ export default function ModalProgramar({ atleta, fecha, hoy, al_cerrar }: PropsM
             return;
         }
 
-        if (km_txt !== '' && !(Number(km_txt) > 0 && Number(km_txt) <= 300))
+        if (km_txt !== '' && !(Number(km_txt) > 0 && Number(km_txt) <= km_maximos))
         {
-            set_error_val({ campo: 'km', mensaje: 'Revisa la distancia (0.1 a 300 km).' });
+            set_error_val({ campo: 'km', mensaje: `Revisa la distancia (0.1 a ${km_maximos} km).` });
 
             return;
         }
@@ -127,7 +127,7 @@ export default function ModalProgramar({ atleta, fecha, hoy, al_cerrar }: PropsM
                     <input className={clsx('input', error_val.campo === 'fecha' && 'is-invalid')} aria-invalid={error_val.campo === 'fecha' || undefined} type="date" name="date" value={campos_val.fecha} min={clave_hoy} required onChange={(evento_val) => cambiar('fecha', evento_val.target.value)} />
                 </CampoFormulario>
                 <CampoFormulario etiqueta={<>Distancia <span className="opt">· opcional</span></>}>
-                    <ConUnidad unidad="km"><input className={clsx('input', error_val.campo === 'km' && 'is-invalid')} aria-invalid={error_val.campo === 'km' || undefined} name="km" type="number" step="0.1" min="0.1" max="300" inputMode="decimal" placeholder="8" value={campos_val.km} onChange={(evento_val) => cambiar('km', evento_val.target.value)} /></ConUnidad>
+                    <ConUnidad unidad="km"><input className={clsx('input', error_val.campo === 'km' && 'is-invalid')} aria-invalid={error_val.campo === 'km' || undefined} name="km" type="number" step="0.1" min="0.1" max={km_maximos} inputMode="decimal" placeholder="8" value={campos_val.km} onChange={(evento_val) => cambiar('km', evento_val.target.value)} /></ConUnidad>
                 </CampoFormulario>
             </div>
             <fieldset>

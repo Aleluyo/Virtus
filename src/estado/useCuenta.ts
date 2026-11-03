@@ -38,7 +38,7 @@ const almacenamiento_seguro = createJSONStorage<Pick<EstadoCuenta, 'usuarios' | 
 
 // COMPONENTE PRINCIPAL
 // Cuentas registradas y sesión activa (virtus.users y virtus.session de legacy).
-// shortcut: todo vive en el navegador y las contraseñas son un SHA-256 sin sal; se reemplaza por Supabase Auth en la siguiente etapa.
+// shortcut: las contraseñas ya las valida Supabase Auth, pero perfiles e historial siguen en el navegador y no se borran al cerrar sesión; se migran a Supabase en la siguiente etapa.
 export const useCuenta = create<EstadoCuenta>()(
     persist(
         (): EstadoCuenta => ({

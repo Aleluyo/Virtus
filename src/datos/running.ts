@@ -2,6 +2,11 @@
 import type { TipoCarrera } from '@/tipos/dominio'; // Tipos de carrera
 
 // VARIABLES
+// Límites de captura: permiten ultradistancias y carreras de más de 24 horas
+export const km_maximos = 1000;
+export const horas_maximas = 99;
+export const ritmo_minimo_seg = 120;
+
 export const tipos_carrera: readonly TipoCarrera[] = ['Rodaje', 'Series', 'Tempo', 'Tirada larga', 'Competencia', 'Libre'];
 
 // Distancias de competencia: [km, nombre]

@@ -6,7 +6,7 @@ import { dia_plan, ejercicios_para, ultima_vez_inicial } from '@/lib/calculos_en
 import { calc_calorias, metas_iniciales, tipo_desde_titulo } from '@/lib/calculos_running'; // Running
 import { clave_fecha, dias_entre, fecha_de_clave, sumar_dias } from '@/lib/fechas'; // Fechas
 import { crear_aleatorio, crear_id, redondear_2_5 } from '@/lib/numeros'; // Azar con semilla e ids
-import type { AnguloFoto, Carrera, DatosAtleta, EjercicioRegistrado, RecordPersonal, SesionHistorial, UsuarioAtleta } from '@/tipos/dominio'; // Tipos de dominio
+import type { AnguloFoto, Carrera, DatosAtleta, EjercicioRegistrado, RecordPersonal, RegistroPeso, SesionHistorial, UsuarioAtleta } from '@/tipos/dominio'; // Tipos de dominio
 
 // TIPOS
 type PerfilAtleta = Omit<UsuarioAtleta, 'datos'>;
@@ -88,7 +88,27 @@ function agregar_carreras_antiguas(atleta_val: PerfilAtleta, carreras_val: Omit<
     }
 }
 
-// Datos iniciales de un atleta: 20 días de historial, carreras, récords, videos, pesajes y simulacros (seed + migrate + ensureRun de legacy)
+// Datos de un atleta real recién registrado: solo sus pesajes y las metas de inicio.
+// Sin "última vez": cada ejercicio toma la carga sugerida por su plan hasta que registre una sesión.
+export function crear_datos_vacios(atleta_val: PerfilAtleta, pesos_val: RegistroPeso[]): DatosAtleta
+{
+    return {
+        historial: [],
+        carreras: [],
+        simulacros: [],
+        records: [],
+        videos: [],
+        pesos: pesos_val,
+        fotos: [],
+        mensajes: [],
+        ultima_vez: {},
+        rutinas: [],
+        plan_carreras: [],
+        metas_carrera: metas_iniciales(atleta_val.disciplina, [], crear_id),
+    };
+}
+
+// Datos iniciales de un atleta de ejemplo: 20 días de historial, carreras, récords, videos, pesajes y simulacros (seed + migrate + ensureRun de legacy)
 export function crear_datos_atleta(atleta_val: PerfilAtleta, hoy_val: Date): DatosAtleta
 {
     const azar_val = crear_aleatorio(atleta_val.correo); // Azar del atleta

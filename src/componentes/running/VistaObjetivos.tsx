@@ -8,7 +8,7 @@ import EncabezadoVista from '@/componentes/ui/EncabezadoVista'; // Encabezado de
 import Medidor from '@/componentes/ui/Medidor'; // Barra de avance
 import KpiDashboard from '@/componentes/running/KpiDashboard'; // Indicador
 import ModalNuevaMeta from '@/componentes/running/ModalNuevaMeta'; // Nueva meta
-import { IconoBorrar, IconoMas, IconoMedalla } from '@/componentes/running/Iconos'; // Íconos
+import { IconoBorrar, IconoEditar, IconoMas, IconoMedalla } from '@/componentes/running/Iconos'; // Íconos
 import { useAtletaActivo } from '@/servicios/cuenta'; // Atleta con sesión
 import { useHoy } from '@/servicios/fecha_actual'; // Fecha de referencia
 import { eliminar_meta } from '@/servicios/running'; // Metas
@@ -24,6 +24,7 @@ interface PropsTarjetaMeta
     meta: MetaCarrera;
     carreras: Carrera[];
     hoy: Date;
+    al_editar: () => void;
 }
 
 // VARIABLES
@@ -32,7 +33,7 @@ const nombres_clase = { km: 'Kilómetros', carreras: 'Carreras', tiempo: 'Tiempo
 
 // FUNCIONES
 // Tarjeta de una meta con su avance, días restantes y detalle (card() de legacy)
-function TarjetaMeta({ meta, carreras, hoy }: PropsTarjetaMeta)
+function TarjetaMeta({ meta, carreras, hoy, al_editar }: PropsTarjetaMeta)
 {
     const progreso_val = progreso_meta(meta, carreras, hoy); // Avance
     let detalle_val = ''; // Texto bajo la barra
@@ -72,7 +73,10 @@ function TarjetaMeta({ meta, carreras, hoy }: PropsTarjetaMeta)
         <article className={clsx('goal', progreso_val.cumplida && 'done')}>
             <div className="card-head" style={{ margin: 0 }}>
                 <span className={clsx('badge', progreso_val.cumplida ? 'good' : 'neutral')}>{progreso_val.cumplida ? 'Cumplida' : nombres_clase[meta.clase]}</span>
-                <BotonConfirmar className="ibtn" aria-label={`Eliminar meta ${etiqueta_meta(meta)}`} al_confirmar={() => eliminar_meta(meta.id)}><IconoBorrar /></BotonConfirmar>
+                <div className="row" style={{ gap: 6 }}>
+                    <button type="button" className="ibtn" aria-label={`Editar meta ${etiqueta_meta(meta)}`} onClick={al_editar}><IconoEditar /></button>
+                    <BotonConfirmar className="ibtn" aria-label={`Eliminar meta ${etiqueta_meta(meta)}`} al_confirmar={() => eliminar_meta(meta.id)}><IconoBorrar /></BotonConfirmar>
+                </div>
             </div>
             <h3>{etiqueta_meta(meta)}</h3>
             <div className="goal-pct"><b>{Math.floor(progreso_val.porcentaje)}%</b><span>{restante_val}</span></div>
@@ -89,6 +93,7 @@ export default function VistaObjetivos()
     const atleta_val = useAtletaActivo(); // Atleta con sesión
     const hoy_val = useHoy(); // Fecha de referencia
     const [modal_abierto, set_modal_abierto] = useState(false); // Modal de nueva meta
+    const [meta_editando, set_meta_editando] = useState<MetaCarrera | null>(null); // Meta que se edita
 
     if (!atleta_val)
     {
@@ -118,7 +123,7 @@ export default function VistaObjetivos()
             </div>
             <div style={{ marginTop: 16 }} className="goals">
                 {metas_val.length
-                    ? metas_val.map((meta_val) => <TarjetaMeta key={meta_val.id} meta={meta_val} carreras={carreras_val} hoy={hoy_val} />)
+                    ? metas_val.map((meta_val) => <TarjetaMeta key={meta_val.id} meta={meta_val} carreras={carreras_val} hoy={hoy_val} al_editar={() => set_meta_editando(meta_val)} />)
                     : <p className="small muted">Aún no tienes metas. Crea la primera.</p>}
             </div>
             <div className="main-grid">
@@ -154,6 +159,7 @@ export default function VistaObjetivos()
                 </div>
             </div>
             {modal_abierto ? <ModalNuevaMeta al_cerrar={() => set_modal_abierto(false)} /> : null}
+            {meta_editando ? <ModalNuevaMeta meta={meta_editando} al_cerrar={() => set_meta_editando(null)} /> : null}
         </section>
     );
 }

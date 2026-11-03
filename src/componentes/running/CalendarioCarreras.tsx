@@ -17,6 +17,7 @@ interface PropsCalendarioCarreras
     mes_clave: string | null;
     al_cambiar_mes: (clave_mes: string) => void;
     al_ver: (id_carrera: string) => void;
+    al_ver_dia: (clave_val: string) => void;
     al_programar: (clave_val: string) => void;
     al_registrar_dia: (clave_val: string) => void;
 }
@@ -26,7 +27,7 @@ const letras_semana = ['L', 'M', 'M', 'J', 'V', 'S', 'D']; // Encabezado del cal
 
 // COMPONENTE PRINCIPAL
 // Mes con las carreras hechas, programadas y del plan; días pasados registran y futuros programan (calHTML de legacy)
-export default function CalendarioCarreras({ atleta, hoy, mes_clave, al_cambiar_mes, al_ver, al_programar, al_registrar_dia }: PropsCalendarioCarreras)
+export default function CalendarioCarreras({ atleta, hoy, mes_clave, al_cambiar_mes, al_ver, al_ver_dia, al_programar, al_registrar_dia }: PropsCalendarioCarreras)
 {
     const mes_val = mes_clave ? fecha_de_clave(mes_clave) : new Date(hoy.getFullYear(), hoy.getMonth(), 1); // Primer día del mes visible
     const fin_val = new Date(mes_val.getFullYear(), mes_val.getMonth() + 1, 1); // Primer día del mes siguiente
@@ -35,7 +36,7 @@ export default function CalendarioCarreras({ atleta, hoy, mes_clave, al_cambiar_
     const clave_hoy = clave_fecha(hoy); // Hoy
     const es_maximo = (mes_val.getFullYear() - hoy.getFullYear()) * 12 + mes_val.getMonth() - hoy.getMonth() >= 3; // Hasta 3 meses adelante
     const suma_val = sumar_carreras(carreras_entre(atleta.datos.carreras, mes_val, fin_val)); // Totales del mes
-    const programadas_val = atleta.datos.plan_carreras.filter((programada_val) => { const fecha_val = fecha_de_clave(programada_val.fecha); return fecha_val >= mes_val && fecha_val < fin_val && programada_val.fecha >= clave_hoy; }).length; // Programadas pendientes
+    const programadas_val = atleta.datos.plan_carreras.filter((programada_val) => { const fecha_val = fecha_de_clave(programada_val.fecha); return fecha_val >= mes_val && fecha_val < fin_val && programada_val.fecha >= clave_hoy && !atleta.datos.carreras.some((carrera_val) => carrera_val.fecha === programada_val.fecha); }).length; // Programadas pendientes
 
     // Mueve el calendario un mes
     function mover(meses_val: number)
@@ -71,9 +72,10 @@ export default function CalendarioCarreras({ atleta, hoy, mes_clave, al_cambiar_
                     if (corridas_val.length)
                     {
                         const km_val = corridas_val.reduce((suma_km, carrera_val) => suma_km + carrera_val.km, 0); // Km del día
+                        const texto_aria = corridas_val.length === 1 ? `${formatear_fecha(clave_val)}: ${formatear_numero(km_val, 1)} km. Ver carrera` : `${formatear_fecha(clave_val)}: ${corridas_val.length} carreras. Ver carreras`; // Texto accesible
 
                         return (
-                            <button key={indice_val} type="button" className={clsx('cal-d run', es_hoy && 'today')} aria-label={`${formatear_fecha(clave_val)}: ${formatear_numero(km_val, 1)} km. Ver carrera`} onClick={() => al_ver(corridas_val[0].id)}>
+                            <button key={indice_val} type="button" className={clsx('cal-d run', es_hoy && 'today')} aria-label={texto_aria} onClick={() => (corridas_val.length === 1 ? al_ver(corridas_val[0].id) : al_ver_dia(clave_val))}>
                                 <span>{fecha_val.getDate()}</span><small>{formatear_numero(km_val, 1)}</small>
                             </button>
                         );

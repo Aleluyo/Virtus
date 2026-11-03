@@ -6,7 +6,7 @@ import Link from 'next/link'; // Navegación interna
 import { useRouter, useSearchParams } from 'next/navigation'; // ?fecha= y ?editar=
 import clsx from 'clsx'; // Composición de clases condicionales
 import BotonConfirmar from '@/componentes/ui/BotonConfirmar'; // Eliminar en dos pasos
-import CampoFormulario, { ConUnidad } from '@/componentes/ui/CampoFormulario'; // Campos
+import CampoFormulario, { ConUnidad, Selector } from '@/componentes/ui/CampoFormulario'; // Campos
 import EncabezadoVista from '@/componentes/ui/EncabezadoVista'; // Encabezado de la vista
 import GrupoPildoras from '@/componentes/ui/GrupoPildoras'; // Tipo de carrera
 import CampoTiempo from '@/componentes/running/CampoTiempo'; // Tiempo total
@@ -21,7 +21,7 @@ import { clave_fecha, formatear_fecha } from '@/lib/fechas'; // Fechas
 import { formatear_numero } from '@/lib/formato'; // Formato de números
 import { formatear_tiempo } from '@/lib/formato_tiempo'; // Tiempos
 import { crear_id } from '@/lib/numeros'; // Ids
-import { tipos_carrera } from '@/datos/running'; // Tipos de carrera
+import { km_maximos, tipos_carrera } from '@/datos/running'; // Tipos de carrera y límite de distancia
 import type { ValorTiempo } from '@/componentes/running/CampoTiempo'; // Valor del tiempo
 import type { Carrera, TipoCarrera, UsuarioAtleta } from '@/tipos/dominio'; // Tipos de dominio
 
@@ -51,9 +51,10 @@ function FormularioCarrera({ atleta, hoy, carrera, fecha_previa }: PropsFormular
         titulo: carrera ? carrera.titulo : programada_val && programada_val.titulo !== programada_val.tipo ? programada_val.titulo : '',
         calorias: carrera && !carrera.calorias_auto ? String(carrera.calorias) : '',
         pulso: carrera?.pulso ? String(carrera.pulso) : '',
-        notas: carrera?.notas ?? '',
+        notas: carrera?.notas ?? programada_val?.notas ?? '',
     }); // Valores del formulario
     const [tiempo_val, set_tiempo_val] = useState<ValorTiempo>(carrera ? { h: String(Math.floor(tiempo_inicial / 3600)), m: String(Math.floor(tiempo_inicial % 3600 / 60)), s: String(tiempo_inicial % 60) } : { h: '', m: '', s: '' }); // Tiempo total
+    const [sensaciones_val, set_sensaciones_val] = useState(String(carrera?.sensaciones ?? 8)); // Sensaciones de 1 a 10
     const [error_val, set_error_val] = useState({ campo: '', mensaje: '' }); // Error visible
     const km_val = parseFloat(campos_val.km); // Distancia
     const segundos_val = leer_tiempo(tiempo_val.h, tiempo_val.m, tiempo_val.s); // Tiempo en segundos
@@ -93,7 +94,7 @@ function FormularioCarrera({ atleta, hoy, carrera, fecha_previa }: PropsFormular
             calorias_auto: campos_val.calorias === '',
             pulso: campos_val.pulso !== '' ? Math.round(Number(campos_val.pulso)) : 0,
             notas: campos_val.notas.trim(),
-            sensaciones: carrera ? carrera.sensaciones : 8,
+            sensaciones: Math.min(10, Math.max(1, Number(sensaciones_val) || 8)),
         }); // Metas cumplidas
 
         notificar(mensaje_carrera_guardada(carrera ? 'Cambios guardados' : 'Carrera guardada', metas_val));
@@ -108,7 +109,7 @@ function FormularioCarrera({ atleta, hoy, carrera, fecha_previa }: PropsFormular
                         <input className={clsx('input', error_val.campo === 'fecha' && 'is-invalid')} aria-invalid={error_val.campo === 'fecha' || undefined} type="date" name="date" value={campos_val.fecha} max={clave_hoy} required onChange={(evento_val) => cambiar('fecha', evento_val.target.value)} />
                     </CampoFormulario>
                     <CampoFormulario etiqueta="Distancia">
-                        <ConUnidad unidad="km"><input className={clsx('input', error_val.campo === 'km' && 'is-invalid')} aria-invalid={error_val.campo === 'km' || undefined} name="km" type="number" step="0.01" min="0.1" max="300" inputMode="decimal" placeholder="8.00" value={campos_val.km} required onChange={(evento_val) => cambiar('km', evento_val.target.value)} /></ConUnidad>
+                        <ConUnidad unidad="km"><input className={clsx('input', error_val.campo === 'km' && 'is-invalid')} aria-invalid={error_val.campo === 'km' || undefined} name="km" type="number" step="0.01" min="0.1" max={km_maximos} inputMode="decimal" placeholder="8.00" value={campos_val.km} required onChange={(evento_val) => cambiar('km', evento_val.target.value)} /></ConUnidad>
                     </CampoFormulario>
                 </div>
                 <div className="field">
@@ -130,6 +131,11 @@ function FormularioCarrera({ atleta, hoy, carrera, fecha_previa }: PropsFormular
                         <ConUnidad unidad="lpm"><input className={clsx('input', error_val.campo === 'pulso' && 'is-invalid')} aria-invalid={error_val.campo === 'pulso' || undefined} name="hr" type="number" min="40" max="230" inputMode="numeric" placeholder="152" value={campos_val.pulso} onChange={(evento_val) => cambiar('pulso', evento_val.target.value)} /></ConUnidad>
                     </CampoFormulario>
                 </div>
+                <CampoFormulario etiqueta={<>Sensaciones <span className="opt">· cómo te sentiste</span></>}>
+                    <Selector name="feel" value={sensaciones_val} onChange={(evento_val) => set_sensaciones_val(evento_val.target.value)}>
+                        {Array.from({ length: 10 }, (_, indice_val) => indice_val + 1).map((valor_val) => <option key={valor_val} value={valor_val}>{valor_val} / 10</option>)}
+                    </Selector>
+                </CampoFormulario>
                 <CampoFormulario etiqueta={<>Notas <span className="opt">· opcional</span></>}>
                     <textarea className="input" name="notes" rows={3} maxLength={500} placeholder="¿Cómo te sentiste? Piernas, clima, ruta…" value={campos_val.notas} onChange={(evento_val) => cambiar('notas', evento_val.target.value)} />
                 </CampoFormulario>
