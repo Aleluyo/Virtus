@@ -6,7 +6,7 @@
 begin;
 
 -- FUNCIONES DE PRUEBA
--- Actúa como el usuario indicado (rol authenticated con su JWT)
+-- Simula la sesión del usuario indicado (rol authenticated con su JWT)
 create function pg_temp.como(usuario_id uuid)
 returns void
 language plpgsql
