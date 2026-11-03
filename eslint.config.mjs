@@ -34,5 +34,6 @@ export default defineConfig([
         'tasks/**',
         '.claude/**',
         'scripts/**',
+        'src/tipos/supabase.ts', // Lo genera `supabase gen types`; se sobrescribe en cada regeneración
     ]),
 ]);
