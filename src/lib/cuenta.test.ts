@@ -1,6 +1,6 @@
 // IMPORTACIONES
 import { describe, expect, it } from 'vitest'; // Pruebas unitarias
-import { a_valor_bd, desde_valor_bd, validar_contrasena, validar_correo } from './cuenta'; // Funciones a probar
+import { a_valor_bd, decidir_redireccion, desde_valor_bd, leer_rol, validar_contrasena, validar_correo, validar_siguiente } from './cuenta'; // Funciones a probar
 
 // COMPONENTE PRINCIPAL
 describe('cuenta', () =>
@@ -38,5 +38,57 @@ describe('cuenta', () =>
         expect(a_valor_bd('HYROX')).toBe('hyrox');
         expect(desde_valor_bd(['Volumen', 'Definición'] as const, 'definicion', 'Volumen')).toBe('Definición');
         expect(desde_valor_bd(['Volumen', 'Definición'] as const, null, 'Volumen')).toBe('Volumen');
+    });
+
+    it('solo reconoce los roles atleta y coach escritos tal cual', () =>
+    {
+        expect(leer_rol('atleta')).toBe('atleta');
+        expect(leer_rol('coach')).toBe('coach');
+        expect(leer_rol('Coach')).toBeNull();
+        expect(leer_rol('admin')).toBeNull();
+        expect(leer_rol(undefined)).toBeNull();
+        expect(leer_rol(1)).toBeNull();
+    });
+
+    it('acepta como siguiente solo rutas internas del propio rol', () =>
+    {
+        expect(validar_siguiente('/atleta/historial', 'atleta')).toBe('/atleta/historial');
+        expect(validar_siguiente('/atleta', 'atleta')).toBe('/atleta');
+        expect(validar_siguiente('/coach/atletas?id=1', 'coach')).toBe('/coach/atletas?id=1');
+        expect(validar_siguiente('/coach/bandeja', 'atleta')).toBeNull();
+        expect(validar_siguiente('/atletas-falsos', 'atleta')).toBeNull();
+        expect(validar_siguiente('//evil.com/atleta', 'atleta')).toBeNull();
+        expect(validar_siguiente('/\\evil.com', 'atleta')).toBeNull();
+        expect(validar_siguiente('https://evil.com/atleta', 'atleta')).toBeNull();
+        expect(validar_siguiente('javascript:alert(1)', 'atleta')).toBeNull();
+        expect(validar_siguiente('', 'atleta')).toBeNull();
+        expect(validar_siguiente(null, 'atleta')).toBeNull();
+    });
+
+    it('sin sesión manda las rutas privadas al login con la ruta pedida', () =>
+    {
+        expect(decidir_redireccion('/atleta/hoy', '', null)).toBe('/acceso?siguiente=%2Fatleta%2Fhoy');
+        expect(decidir_redireccion('/coach/atletas', '?id=1', null)).toBe('/acceso?siguiente=%2Fcoach%2Fatletas%3Fid%3D1');
+        expect(decidir_redireccion('/onboarding', '', null)).toBe('/acceso?siguiente=%2Fonboarding');
+        expect(decidir_redireccion('/acceso', '', null)).toBeNull();
+        expect(decidir_redireccion('/acceso', '?modo=registro', null)).toBeNull();
+        expect(decidir_redireccion('/atletas-falsos', '', null)).toBeNull();
+        expect(decidir_redireccion('/', '', null)).toBeNull();
+    });
+
+    it('con sesión manda a cada rol a su área', () =>
+    {
+        expect(decidir_redireccion('/coach/bandeja', '', { rol: 'atleta' })).toBe('/atleta/hoy');
+        expect(decidir_redireccion('/atleta/hoy', '', { rol: 'coach' })).toBe('/coach/bandeja');
+        expect(decidir_redireccion('/atleta/hoy', '', { rol: 'atleta' })).toBeNull();
+        expect(decidir_redireccion('/acceso', '', { rol: 'coach' })).toBe('/coach/bandeja');
+        expect(decidir_redireccion('/acceso', '?modo=registro&rol=coach', { rol: 'atleta' })).toBe('/atleta/hoy');
+    });
+
+    it('con sesión deja pasar la recuperación, el callback y las sesiones sin rol', () =>
+    {
+        expect(decidir_redireccion('/acceso/recuperar/nueva', '', { rol: 'atleta' })).toBeNull();
+        expect(decidir_redireccion('/acceso/callback', '?code=x', { rol: 'atleta' })).toBeNull();
+        expect(decidir_redireccion('/coach/bandeja', '', { rol: null })).toBeNull();
     });
 });

@@ -5,11 +5,12 @@ import { useCuenta } from '@/estado/useCuenta'; // Cuentas y sesión
 import { useSesionEntrenamiento } from '@/estado/useSesionEntrenamiento'; // Borradores de fuerza
 import { atletas_demo } from '@/datos/atletas_demo'; // Clientes de ejemplo
 import { disciplinas, especialidades, niveles, objetivos } from '@/datos/plantillas_rutina'; // Opciones del perfil
-import { crear_datos_atleta } from '@/servicios/datos_demo'; // Datos iniciales
+import { crear_datos_atleta, crear_datos_vacios } from '@/servicios/datos_demo'; // Datos de ejemplo y datos de una cuenta nueva
 import { obtener_supabase } from '@/servicios/supabase'; // Cliente de Supabase
 import { a_valor_bd, desde_valor_bd, validar_contrasena } from '@/lib/cuenta'; // Reglas y enums de la cuenta
 import { clave_fecha, obtener_hoy, sumar_dias } from '@/lib/fechas'; // Fechas
 import type { AuthError, User } from '@supabase/supabase-js'; // Error y usuario de Supabase Auth
+import type { Enums } from '@/tipos/supabase'; // Enums generados de la base de datos
 import type { Disciplina, Especialidad, ModoRutina, Nivel, Objetivo, Rol, Usuario, UsuarioAtleta, UsuarioCoach } from '@/tipos/dominio'; // Tipos de dominio
 
 // TIPOS
@@ -198,36 +199,38 @@ function traducir_error_auth(error_val: AuthError): ErrorCampo
     }
 }
 
-// Primera vez con sesión: elige el rol (el trigger crea perfiles_atleta o perfiles_coach) y guarda el onboarding
-async function completar_perfil(usuario_auth: User)
+// Primera vez con sesión: guarda el onboarding del registro. El rol y el subtipo ya los creó la BD al registrarse.
+export async function completar_perfil(usuario_auth: User)
 {
     const supabase = obtener_supabase(); // Cliente
-    const { data: perfil_val, error: error_perfil } = await supabase.from('perfiles').select('rol').eq('id', usuario_auth.id).single(); // Rol actual
+    const { data: perfil_val, error: error_perfil } = await supabase.from('perfiles').select('rol, onboarding_completado').eq('id', usuario_auth.id).single(); // Rol y estado del onboarding
 
     if (error_perfil)
     {
         throw error_perfil;
     }
 
-    // Ya tiene rol: el onboarding se aplicó antes
-    if (perfil_val.rol)
+    // El onboarding se aplicó antes
+    if (perfil_val.onboarding_completado)
     {
         return;
     }
 
     const meta_val = usuario_auth.user_metadata as MetadatosRegistro; // Datos del registro
-    const rol_val: Rol = meta_val.rol === 'coach' ? 'coach' : 'atleta'; // Rol elegido
-    const { error: error_rol } = await supabase.from('perfiles').update({ rol: rol_val, onboarding_completado: true }).eq('id', usuario_auth.id);
 
-    if (error_rol)
+    // ponytail: se marca antes de guardar los datos (mismo orden que antes), así que si una escritura falla no se reintenta, revisar cuando el onboarding del paso 2 reemplace completar_perfil
+    const { error: error_onboarding } = await supabase.from('perfiles').update({ onboarding_completado: true }).eq('id', usuario_auth.id);
+
+    if (error_onboarding)
     {
-        throw error_rol;
+        throw error_onboarding;
     }
 
     // Coach: solo su especialidad
-    if (rol_val === 'coach')
+    if (perfil_val.rol === 'coach')
     {
-        const { error: error_coach } = await supabase.from('perfiles_coach').update({ especialidad: meta_val.especialidad }).eq('id', usuario_auth.id);
+        // ponytail: casts a los enums de la BD porque user_metadata llega sin tipo, revisar cuando el onboarding del paso 2 reemplace completar_perfil
+        const { error: error_coach } = await supabase.from('perfiles_coach').update({ especialidad: meta_val.especialidad as Enums<'especialidad'> }).eq('id', usuario_auth.id);
 
         if (error_coach)
         {
@@ -239,9 +242,9 @@ async function completar_perfil(usuario_auth: User)
 
     // Atleta: perfil, disciplina principal y primer registro de peso
     const resultados_val = await Promise.all([
-        supabase.from('perfiles_atleta').update({ nivel: meta_val.nivel, objetivo: meta_val.objetivo, estatura_cm: meta_val.estatura }).eq('id', usuario_auth.id),
-        supabase.from('perfiles_disciplinas').insert({ atleta_id: usuario_auth.id, disciplina: meta_val.disciplina, es_principal: true }),
-        supabase.from('registros_peso').insert({ atleta_id: usuario_auth.id, peso_kg: meta_val.peso }),
+        supabase.from('perfiles_atleta').update({ nivel: meta_val.nivel as Enums<'nivel'>, objetivo: meta_val.objetivo as Enums<'objetivo'>, estatura_cm: meta_val.estatura }).eq('id', usuario_auth.id),
+        supabase.from('perfiles_disciplinas').insert({ atleta_id: usuario_auth.id, disciplina: meta_val.disciplina as Enums<'disciplina'>, es_principal: true }),
+        supabase.from('registros_peso').insert({ atleta_id: usuario_auth.id, peso_kg: meta_val.peso as number }),
     ]); // Las tres escrituras en paralelo
     const error_atleta = resultados_val.find((resultado_val) => resultado_val.error)?.error; // Primer error, si hubo
 
@@ -288,8 +291,10 @@ async function cargar_usuario(usuario_auth: User): Promise<Usuario>
         estatura: atleta_val?.estatura_cm ?? 0,
     }; // Perfil sin datos
 
-    // shortcut: el historial sigue siendo de ejemplo y vive en el navegador; se migra a las tablas de Supabase en la siguiente etapa.
-    return { ...perfil_val, datos: crear_datos_atleta(perfil_val, obtener_hoy()) };
+    const pesos_val = (atleta_val?.registros_peso ?? []).map((registro_val) => ({ fecha: registro_val.fecha, kg: registro_val.peso_kg })); // Pesajes guardados en Supabase
+
+    // ponytail: el historial empieza vacío y vive en el navegador, revisar cuando existan los servicios de Supabase de cada módulo
+    return { ...perfil_val, datos: crear_datos_vacios(perfil_val, pesos_val) };
 }
 
 // Abre la sesión; los coaches reciben sus clientes de ejemplo (startSession de legacy)
@@ -424,7 +429,7 @@ export async function cerrar_sesion()
 }
 
 // Borra la cuenta activa y todos sus datos de este navegador.
-// shortcut: la cuenta de Supabase Auth no se borra; eso necesita una ruta de servidor con la service_role.
+// ponytail: la cuenta de Supabase Auth no se borra porque necesita una ruta de servidor con la service_role, revisar cuando exista esa ruta
 export function eliminar_cuenta()
 {
     const correo_val = useCuenta.getState().correo_activo; // Cuenta a borrar

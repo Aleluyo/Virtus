@@ -1,8 +1,78 @@
+// IMPORTACIONES
+import type { Rol } from '@/tipos/dominio'; // Roles de la cuenta
+
 // VARIABLES
 // Correo con usuario, @, dominio y extensión de al menos 2 letras (acepta subdominios: alumno@itt.edu.mx)
 const patron_correo = /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)*\.[a-z]{2,}$/i;
 
+// Área de inicio de cada rol
+export const inicio_rol: Record<Rol, string> = {
+    atleta: '/atleta/hoy',
+    coach: '/coach/bandeja',
+};
+
 // FUNCIONES
+// ¿La ruta está dentro de la sección? (/atleta y /atleta/hoy sí; /atletas-falsos no)
+function en_seccion(ruta_val: string, seccion_val: string)
+{
+    return ruta_val === seccion_val || ruta_val.startsWith(seccion_val + '/');
+}
+
+// Rol válido o null: solo 'atleta' o 'coach' escritos tal cual
+export function leer_rol(valor_val: unknown): Rol | null
+{
+    return valor_val === 'atleta' || valor_val === 'coach' ? valor_val : null;
+}
+
+// Ruta interna del propio rol, o null. Evita redirecciones abiertas (//evil.com, /\evil.com, https://…)
+export function validar_siguiente(ruta_val: string | null, rol_val: Rol)
+{
+    if (!ruta_val || ruta_val.startsWith('//') || ruta_val.startsWith('/\\'))
+    {
+        return null;
+    }
+
+    const solo_ruta = ruta_val.split(/[?#]/)[0]; // Sin query ni fragmento
+
+    return en_seccion(solo_ruta, '/' + rol_val) ? ruta_val : null;
+}
+
+// Redirección que aplica proxy según la ruta y la sesión, o null si la petición sigue.
+// Solo redirige: la autorización real la hacen el servidor y la RLS.
+export function decidir_redireccion(ruta_val: string, busqueda_val: string, sesion_val: { rol: Rol | null } | null)
+{
+    // Sin sesión: las rutas privadas van al login recordando a dónde iba
+    if (!sesion_val)
+    {
+        const privada_val = ['/atleta', '/coach', '/onboarding'].some((seccion_val) => en_seccion(ruta_val, seccion_val)); // Exige sesión
+
+        // ponytail: /acceso es hoy el login y el registro (?modo=registro), revisar cuando el paso 3 cree /acceso/login y /acceso/registro
+        return privada_val ? '/acceso?siguiente=' + encodeURIComponent(ruta_val + busqueda_val) : null;
+    }
+
+    const rol_val = sesion_val.rol; // Rol del JWT (app_metadata)
+
+    // Sin rol en el JWT no se decide aquí; el servidor lo resuelve con el perfil
+    if (!rol_val)
+    {
+        return null;
+    }
+
+    // Área del otro rol
+    if (en_seccion(ruta_val, rol_val === 'atleta' ? '/coach' : '/atleta'))
+    {
+        return inicio_rol[rol_val];
+    }
+
+    // Login y registro (/acceso con o sin ?modo=registro) con la sesión ya abierta; el callback y la recuperación pasan
+    if (ruta_val === '/acceso')
+    {
+        return inicio_rol[rol_val];
+    }
+
+    return null;
+}
+
 // Correo con forma válida
 export function validar_correo(correo_val: string)
 {
