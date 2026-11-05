@@ -1,6 +1,6 @@
 // IMPORTACIONES
 import { describe, expect, it } from 'vitest'; // Pruebas unitarias
-import { crear_aleatorio, crear_id, redondear_2_5 } from './numeros'; // Funciones a probar
+import { crear_aleatorio, crear_id, crear_uuid, es_uuid, redondear_2_5 } from './numeros'; // Funciones a probar
 import { formatear_kg, iniciales, normalizar, plural, primer_entero } from './formato'; // Formato de texto
 
 // COMPONENTE PRINCIPAL
@@ -29,6 +29,18 @@ describe('numeros y formato', () =>
 
         expect(id_a.startsWith('r')).toBe(true);
         expect(id_a).not.toBe(id_b);
+    });
+
+    it('crea UUID válidos y distingue los ids antiguos', () =>
+    {
+        const uuid_a = crear_uuid(); // Primer UUID
+        const uuid_b = crear_uuid(); // Segundo UUID
+
+        expect(es_uuid(uuid_a)).toBe(true);
+        expect(es_uuid(uuid_b)).toBe(true);
+        expect(uuid_a).not.toBe(uuid_b);
+        expect(es_uuid('r1abc')).toBe(false);
+        expect(es_uuid('')).toBe(false);
     });
 
     it('formatea textos de la interfaz', () =>
