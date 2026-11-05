@@ -2,23 +2,12 @@
 
 Documento de consulta del proyecto: arquitectura, convenciones y guía de estilo de código. Proyecto: migración del frontend de VIRTUS (HTML + JS vanilla en `legacy/`) a **Next.js (App Router) + TypeScript + Tailwind CSS + Zustand**, con paridad visual y funcional. `legacy/` es solo referencia: no se edita, no se lintea y no se importa.
 
-## Orden de prioridad cuando haya conflicto
+## Ciclo de trabajo
 
-1. Esta guía y el prompt de migración.
-2. La paridad con `legacy/`.
-3. Las sugerencias de los plugins (Graphify, Agent Skills, Ponytail).
+Implementación → pruebas (si hubo cambios en `src/lib/`) → `npm run lint`, `typecheck`, `test` y `build` → commit.
 
-Ningún plugin puede quitar comentarios, cambiar la convención de nombres ni alterar el orden de secciones de la guía de estilo.
-
-## Ciclo de cada fase
-
-`/plan` → implementación → `/test` (si hubo cambios en `src/lib/`) → `npm run lint`, `typecheck`, `test` y `build` → `/ponytail-review` → mensaje de commit propuesto → **checkpoint (detente y espera revisión)**.
-
-- Rama de trabajo: `main` (la migración ya se integró y `migracion-next` se eliminó). Claude no hace push sin que el usuario lo pida.
-- **Los commits los hace el usuario.** Claude no ejecuta `git commit` ni deja archivos en staging; solo propone el mensaje en español (ej. `feat(landing): migrar preloader y portal de módulos`).
-- Los reportes de Claude (`docs/`, `.claude/`) y `graphify-out/` están en `.gitignore` y no se suben al repo.
-- Si algo es ambiguo o no está cubierto, pregunta. No supongas.
-- Antes de mover o eliminar una función o componente, consulta sus dependencias con `graphify query "<pregunta>"` o `graphify path "A" "B"`.
+- Rama de trabajo: `main`.
+- Mensajes de commit en español (ej. `feat(landing): migrar preloader y portal de módulos`).
 - Atajos pendientes: comentario `shortcut:` en español que explique qué falta.
 
 ---

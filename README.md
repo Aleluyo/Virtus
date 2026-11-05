@@ -16,7 +16,7 @@ Se usa solo en escritorio (ancho mínimo de 1024 px) y tiene tres roles: visitan
 | Vitest | 5 | Pruebas de los cálculos de `src/lib/` |
 | ESLint + `@stylistic/eslint-plugin` | 9 | Guía de estilo (llaves Allman, 4 espacios, punto y coma) |
 
-Hoy no hay backend: las cuentas y los datos viven en el navegador. La siguiente etapa conecta Supabase cambiando solo `src/servicios/`.
+El login y el registro usan Supabase Auth; el resto de los datos todavía vive en el navegador. La siguiente etapa los mueve a Supabase cambiando solo `src/servicios/`.
 
 ## Cómo correrlo
 
@@ -79,8 +79,9 @@ Están documentadas en [`.env.example`](.env.example). Hoy el código solo usa:
 
 - `NEXT_PUBLIC_APP_ENV`: con `preview` muestra el aviso "Entorno de pruebas".
 - `NEXT_PUBLIC_SITE_URL`: base de las URLs de Open Graph.
+- `NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_ANON_KEY`: login y registro. La clave anónima es pública; los datos los protege la RLS.
 
-Las de Supabase y del servicio de IA quedan listas para la siguiente etapa. Las secretas no llevan el prefijo `NEXT_PUBLIC_`, así que nunca llegan al navegador.
+La clave de servicio de Supabase y las del servicio de IA quedan listas para la siguiente etapa. Las secretas no llevan el prefijo `NEXT_PUBLIC_`, así que nunca llegan al navegador.
 
 ## CI y despliegue
 
@@ -90,14 +91,4 @@ Para desplegar en Vercel:
 
 1. Importa el repositorio en Vercel; detecta Next.js solo.
 2. En *Settings → General → Node.js Version*, elige **22.x**.
-3. En *Settings → Environment Variables*, define `NEXT_PUBLIC_APP_ENV` por entorno: `production` en Production y `preview` en Preview. Opcional: `NEXT_PUBLIC_SITE_URL` con el dominio final en Production.
-
-## Flujo de trabajo con Claude Code
-
-La migración se hizo con Claude Code y tres plugins:
-
-- **Graphify**: mapa de arquitectura del código (`graphify-out/`, fuera del repo) para consultar dependencias antes de mover o borrar algo.
-- **Agent Skills**: ciclo de ingeniería por fases (plan, pruebas, revisión).
-- **Ponytail**: la solución más pequeña que resuelve todo; los atajos pendientes llevan un comentario `shortcut:`.
-
-`CLAUDE.md` es un archivo local, fuera del repo, que importa `GUIA-DESARROLLO.md` para que Claude Code siga las mismas reglas.
+3. En *Settings → Environment Variables*, define `NEXT_PUBLIC_APP_ENV` por entorno: `production` en Production y `preview` en Preview. Define también `NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_ANON_KEY` (nunca la `SUPABASE_SERVICE_ROLE_KEY` con prefijo público). Opcional: `NEXT_PUBLIC_SITE_URL` con el dominio final en Production.

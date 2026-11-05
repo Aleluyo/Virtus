@@ -22,7 +22,7 @@ export default defineConfig([
         plugins: { '@stylistic': stylistic },
         rules: reglas_estilo,
     },
-    // Ignorados de Next más el sitio legacy, el grafo, los reportes y el script de CI viejo
+    // Ignorados de Next más el sitio legacy, el grafo y los reportes
     globalIgnores([
         '.next/**',
         'out/**',
@@ -33,6 +33,6 @@ export default defineConfig([
         'docs/**',
         'tasks/**',
         '.claude/**',
-        'scripts/**',
+        'src/tipos/supabase.ts', // Lo genera `supabase gen types`; se sobrescribe en cada regeneración
     ]),
 ]);

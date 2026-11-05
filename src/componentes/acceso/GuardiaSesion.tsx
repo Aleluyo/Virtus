@@ -42,9 +42,10 @@ export default function GuardiaSesion({ rol, children }: PropsGuardiaSesion)
             return;
         }
 
+        // Sin la cuenta en este navegador también se cierra la de Supabase: con su cookie, proxy devolvería /acceso al área y se haría un ciclo
         if (!usuario_val)
         {
-            router.replace('/acceso');
+            cerrar_sesion().then(() => router.replace('/acceso'));
 
             return;
         }

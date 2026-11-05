@@ -188,7 +188,8 @@ export default function VistaHoy()
 
     const resumen_val = resumen_sesion(borrador_val); // Contadores del borrador
     const sin_rutinas = propias_val && !atleta_val.datos.rutinas.length; // Rutinas propias sin crear
-    let entradilla_val = `${propias_val ? '' : detalle_val + ' · '}Registra tu entrenamiento al terminar. Cada ejercicio viene con tu última vez.`; // Texto bajo el título
+    const con_previos = Object.keys(atleta_val.datos.ultima_vez).length > 0; // Ya registró alguna sesión de fuerza
+    let entradilla_val = `${propias_val ? '' : detalle_val + ' · '}Registra tu entrenamiento al terminar. Cada ejercicio viene con ${con_previos ? 'tu última vez' : 'la carga sugerida por tu plan'}.`; // Texto bajo el título
 
     if (guardado_val)
     {

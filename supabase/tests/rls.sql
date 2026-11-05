@@ -6,7 +6,7 @@
 begin;
 
 -- FUNCIONES DE PRUEBA
--- Actúa como el usuario indicado (rol authenticated con su JWT)
+-- Simula la sesión del usuario indicado (rol authenticated con su JWT)
 create function pg_temp.como(usuario_id uuid)
 returns void
 language plpgsql
@@ -124,10 +124,10 @@ insert into public.rutinas (id, nombre) values ('f0000000-0000-0000-0000-0000000
 insert into public.rutinas_dias (id, rutina_id, orden, tipo_dia, titulo) values ('f1000000-0000-0000-0000-000000000001', 'f0000000-0000-0000-0000-000000000001', 1, 'fuerza', 'Día 1');
 
 insert into auth.users (id, email, raw_user_meta_data)
-values ('aaaaaaaa-0000-0000-0000-000000000001', 'a@prueba.mx', '{"nombre": "Atleta A"}'),
-    ('bbbbbbbb-0000-0000-0000-000000000002', 'b@prueba.mx', '{"nombre": "Atleta B"}'),
-    ('cccccccc-0000-0000-0000-000000000003', 'c@prueba.mx', '{"nombre": "Coach C"}'),
-    ('dddddddd-0000-0000-0000-000000000004', 'd@prueba.mx', '{"nombre": "Coach D"}');
+values ('aaaaaaaa-0000-0000-0000-000000000001', 'a@prueba.mx', '{"nombre": "Atleta A", "rol": "atleta"}'),
+    ('bbbbbbbb-0000-0000-0000-000000000002', 'b@prueba.mx', '{"nombre": "Atleta B", "rol": "atleta"}'),
+    ('cccccccc-0000-0000-0000-000000000003', 'c@prueba.mx', '{"nombre": "Coach C", "rol": "coach"}'),
+    ('dddddddd-0000-0000-0000-000000000004', 'd@prueba.mx', '{"nombre": "Coach D", "rol": "coach"}');
 
 select pg_temp.verifica((select count(*) from public.perfiles) = 4, 'el alta en auth.users crea un perfil por cuenta');
 
@@ -136,23 +136,41 @@ create temp table codigos as select id, codigo_vinculo from public.perfiles;
 grant select on codigos to authenticated;
 
 -- 3. ROL
+-- El registro fija el rol desde options.data de signUp, crea el subtipo y copia el rol a app_metadata
+select pg_temp.verifica((select rol from public.perfiles where id = 'aaaaaaaa-0000-0000-0000-000000000001') = 'atleta'
+    and exists (select 1 from public.perfiles_atleta where id = 'aaaaaaaa-0000-0000-0000-000000000001'), 'el registro de un atleta crea su perfil y su subtipo');
+select pg_temp.verifica((select rol from public.perfiles where id = 'cccccccc-0000-0000-0000-000000000003') = 'coach'
+    and exists (select 1 from public.perfiles_coach where id = 'cccccccc-0000-0000-0000-000000000003')
+    and not exists (select 1 from public.perfiles_atleta where id = 'cccccccc-0000-0000-0000-000000000003'), 'el registro de un coach crea solo el subtipo coach');
+select pg_temp.verifica((select raw_app_meta_data ->> 'rol' from auth.users where id = 'cccccccc-0000-0000-0000-000000000003') = 'coach'
+    and (select raw_app_meta_data ->> 'rol' from auth.users where id = 'aaaaaaaa-0000-0000-0000-000000000001') = 'atleta', 'el rol se copia a app_metadata');
+
+-- Cualquier valor que no sea exactamente 'coach' da atleta (se borran enseguida para no alterar las demás pruebas)
+insert into auth.users (id, email, raw_user_meta_data)
+values ('eeeeeeee-0000-0000-0000-000000000005', 'e@prueba.mx', '{"rol": "admin"}'),
+    ('ffffffff-0000-0000-0000-000000000006', 'f@prueba.mx', '{"rol": "Coach"}'),
+    ('99999999-0000-0000-0000-000000000007', 'g@prueba.mx', '{}');
+select pg_temp.verifica((select count(*) from public.perfiles p join auth.users u on u.id = p.id
+    where p.id in ('eeeeeeee-0000-0000-0000-000000000005', 'ffffffff-0000-0000-0000-000000000006', '99999999-0000-0000-0000-000000000007')
+        and p.rol = 'atleta' and u.raw_app_meta_data ->> 'rol' = 'atleta'
+        and exists (select 1 from public.perfiles_atleta a where a.id = p.id)) = 3, 'un rol desconocido, en mayúsculas o ausente da atleta');
+delete from auth.users where id in ('eeeeeeee-0000-0000-0000-000000000005', 'ffffffff-0000-0000-0000-000000000006', '99999999-0000-0000-0000-000000000007');
+
+select pg_temp.verifica(not has_column_privilege('authenticated', 'public.perfiles', 'rol', 'update'), 'authenticated no tiene UPDATE sobre perfiles.rol');
+
 select pg_temp.como('aaaaaaaa-0000-0000-0000-000000000001');
-update public.perfiles set rol = 'atleta' where id = 'aaaaaaaa-0000-0000-0000-000000000001';
-select pg_temp.verifica(exists (select 1 from public.perfiles_atleta where id = 'aaaaaaaa-0000-0000-0000-000000000001'), 'elegir rol crea el subtipo');
-select pg_temp.debe_fallar($$update public.perfiles set rol = 'coach' where id = 'aaaaaaaa-0000-0000-0000-000000000001'$$, 'el rol no se puede cambiar');
+select pg_temp.debe_fallar($$update public.perfiles set rol = 'coach' where id = 'aaaaaaaa-0000-0000-0000-000000000001'$$, 'el usuario no puede cambiar su propio rol');
+select pg_temp.debe_fallar($$update public.perfiles set rol = 'atleta' where id = 'aaaaaaaa-0000-0000-0000-000000000001'$$, 'ni reescribir su propio rol con el mismo valor');
+select pg_temp.verifica(pg_temp.filas($$update public.perfiles set nombre = 'Atleta A' where id = 'aaaaaaaa-0000-0000-0000-000000000001'$$) = 1, 'el usuario sí edita su nombre');
 select pg_temp.debe_fallar($$update public.perfiles set codigo_vinculo = 'AAAAAAAA' where id = 'aaaaaaaa-0000-0000-0000-000000000001'$$, 'codigo_vinculo no se edita');
 select pg_temp.debe_fallar($$insert into public.perfiles_coach (id) values ('aaaaaaaa-0000-0000-0000-000000000001')$$, 'no se crea un subtipo a mano');
 select pg_temp.debe_fallar($$delete from public.perfiles where id = 'aaaaaaaa-0000-0000-0000-000000000001'$$, 'el perfil no se borra desde el cliente');
 
 select pg_temp.como('bbbbbbbb-0000-0000-0000-000000000002');
-update public.perfiles set rol = 'atleta' where id = 'bbbbbbbb-0000-0000-0000-000000000002';
 select pg_temp.verifica(pg_temp.filas($$update public.perfiles set nombre = 'x' where id = 'aaaaaaaa-0000-0000-0000-000000000001'$$) = 0, 'B no edita el perfil de A');
 select pg_temp.verifica((select count(*) from public.perfiles) = 1, 'B solo ve su propio perfil');
-
-select pg_temp.como('cccccccc-0000-0000-0000-000000000003');
-update public.perfiles set rol = 'coach' where id = 'cccccccc-0000-0000-0000-000000000003';
-select pg_temp.como('dddddddd-0000-0000-0000-000000000004');
-update public.perfiles set rol = 'coach' where id = 'dddddddd-0000-0000-0000-000000000004';
+select pg_temp.verifica(not exists (select 1 from public.perfiles where id = 'aaaaaaaa-0000-0000-0000-000000000001')
+    and not exists (select 1 from public.perfiles_atleta where id = 'aaaaaaaa-0000-0000-0000-000000000001'), 'un atleta no lee el perfil de otro atleta');
 
 -- 4. VÍNCULOS
 select pg_temp.como('aaaaaaaa-0000-0000-0000-000000000001');

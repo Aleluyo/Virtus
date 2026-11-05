@@ -1,7 +1,5 @@
- # Grafo de Graphify (se regenera localmente)
+# Archivos locales de herramientas de desarrollo (no se suben)
 graphify-out/
-
-# Reportes generados por Claude Code
 docs/
 .claude/
 tasks/
@@ -31,6 +29,5 @@ next-env.d.ts
 .DS_Store
 *.pem
 npm-debug.log*
-
-# Puente local para Claude Code (la guía real es GUIA-DESARROLLO.md)
 CLAUDE.md
+AGENTS.md
