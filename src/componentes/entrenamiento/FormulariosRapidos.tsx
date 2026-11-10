@@ -17,7 +17,7 @@ import { mejor_simulacro, tiempo_total } from '@/lib/calculos_hyrox'; // HYROX
 import { dia_plan } from '@/lib/calculos_entrenamiento'; // Plan del día
 import { clave_fecha, formatear_fecha } from '@/lib/fechas'; // Fechas
 import { formatear_tiempo, parsear_tiempo } from '@/lib/formato_tiempo'; // Tiempos
-import { crear_id } from '@/lib/numeros'; // Ids
+import { crear_uuid } from '@/lib/numeros'; // Ids
 import type { UsuarioAtleta } from '@/tipos/dominio'; // Atleta
 
 // TIPOS
@@ -48,7 +48,7 @@ export function FormularioSalida({ atleta, hoy }: PropsFormulario)
     }
 
     // Valida y guarda la salida
-    function manejar_envio(evento_val: React.FormEvent)
+    async function manejar_envio(evento_val: React.FormEvent)
     {
         evento_val.preventDefault();
 
@@ -72,7 +72,12 @@ export function FormularioSalida({ atleta, hoy }: PropsFormulario)
 
         const [tipo_dia, titulo_dia] = dia_plan(atleta.disciplina, hoy); // Plan de hoy
         const titulo_val = tipo_dia === 'running' ? titulo_dia : 'Salida libre'; // Nombre de la salida
-        const metas_val = guardar_carrera({ id: crear_id('r'), fecha: clave_fecha(hoy), km: km_val, tiempo_seg: tiempo_val, pulso: pulso_val, titulo: titulo_val, tipo: tipo_desde_titulo(titulo_val), calorias: calc_calorias(km_val, atleta.peso), calorias_auto: true, notas: '', sensaciones: 8 }); // Metas cumplidas
+        const metas_val = await guardar_carrera({ id: crear_uuid(), fecha: clave_fecha(hoy), km: km_val, tiempo_seg: tiempo_val, pulso: pulso_val, titulo: titulo_val, tipo: tipo_desde_titulo(titulo_val), calorias: calc_calorias(km_val, atleta.peso), calorias_auto: true, notas: '', sensaciones: 8 }); // Metas cumplidas
+
+        if (!metas_val)
+        {
+            return;
+        }
 
         notificar(mensaje_carrera_guardada('Salida guardada', metas_val));
     }

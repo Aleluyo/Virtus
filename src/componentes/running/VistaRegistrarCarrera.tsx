@@ -20,7 +20,7 @@ import { dia_plan } from '@/lib/calculos_entrenamiento'; // Plan del día
 import { clave_fecha, formatear_fecha } from '@/lib/fechas'; // Fechas
 import { formatear_numero } from '@/lib/formato'; // Formato de números
 import { formatear_tiempo } from '@/lib/formato_tiempo'; // Tiempos
-import { crear_id } from '@/lib/numeros'; // Ids
+import { crear_uuid } from '@/lib/numeros'; // Ids
 import { km_maximos, tipos_carrera } from '@/datos/running'; // Tipos de carrera y límite de distancia
 import type { ValorTiempo } from '@/componentes/running/CampoTiempo'; // Valor del tiempo
 import type { Carrera, TipoCarrera, UsuarioAtleta } from '@/tipos/dominio'; // Tipos de dominio
@@ -69,7 +69,7 @@ function FormularioCarrera({ atleta, hoy, carrera, fecha_previa }: PropsFormular
     }
 
     // Valida y guarda; vuelve a la bitácora al editar o a Mi actividad al crear
-    function manejar_envio(evento_val: React.FormEvent)
+    async function manejar_envio(evento_val: React.FormEvent)
     {
         evento_val.preventDefault();
 
@@ -83,8 +83,8 @@ function FormularioCarrera({ atleta, hoy, carrera, fecha_previa }: PropsFormular
         }
 
         const tipo_val = campos_val.tipo || 'Libre'; // Tipo elegido
-        const metas_val = guardar_carrera({
-            id: carrera ? carrera.id : crear_id('r'),
+        const metas_val = await guardar_carrera({
+            id: carrera ? carrera.id : crear_uuid(),
             fecha: campos_val.fecha,
             km: Math.round(km_val * 100) / 100,
             tiempo_seg: segundos_val,
@@ -96,6 +96,11 @@ function FormularioCarrera({ atleta, hoy, carrera, fecha_previa }: PropsFormular
             notas: campos_val.notas.trim(),
             sensaciones: Math.min(10, Math.max(1, Number(sensaciones_val) || 8)),
         }); // Metas cumplidas
+
+        if (!metas_val)
+        {
+            return;
+        }
 
         notificar(mensaje_carrera_guardada(carrera ? 'Cambios guardados' : 'Carrera guardada', metas_val));
         router.push(carrera ? '/atleta/running/bitacora' : '/atleta/running/actividad');
@@ -145,7 +150,7 @@ function FormularioCarrera({ atleta, hoy, carrera, fecha_previa }: PropsFormular
                     {carrera ? (
                         <>
                             <Link className="btn btn-ghost" href="/atleta/running/bitacora">Cancelar</Link>
-                            <BotonConfirmar className="btn btn-danger" style={{ marginLeft: 'auto' }} al_confirmar={() => { eliminar_carrera(carrera.id); notificar('Carrera eliminada'); router.push('/atleta/running/bitacora'); }}><IconoBorrar />Eliminar</BotonConfirmar>
+                            <BotonConfirmar className="btn btn-danger" style={{ marginLeft: 'auto' }} al_confirmar={async () => { if (await eliminar_carrera(carrera.id)) { notificar('Carrera eliminada'); router.push('/atleta/running/bitacora'); } }}><IconoBorrar />Eliminar</BotonConfirmar>
                         </>
                     ) : null}
                 </div>

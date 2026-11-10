@@ -138,7 +138,7 @@ export default function VistaBitacora()
                                     <td className="acts">
                                         <button type="button" className="ibtn" aria-label={`Ver ${carrera_val.titulo} del ${formatear_fecha(carrera_val.fecha)}`} onClick={() => set_id_abierta(carrera_val.id)}><IconoVer /></button>
                                         <Link className="ibtn" href={`/atleta/running/registrar?editar=${carrera_val.id}`} aria-label={`Editar ${carrera_val.titulo} del ${formatear_fecha(carrera_val.fecha)}`}><IconoEditar /></Link>
-                                        <BotonConfirmar className="ibtn" aria-label={`Eliminar ${carrera_val.titulo} del ${formatear_fecha(carrera_val.fecha)}`} al_confirmar={() => { eliminar_carrera(carrera_val.id); notificar('Carrera eliminada'); }}><IconoBorrar /></BotonConfirmar>
+                                        <BotonConfirmar className="ibtn" aria-label={`Eliminar ${carrera_val.titulo} del ${formatear_fecha(carrera_val.fecha)}`} al_confirmar={async () => { if (await eliminar_carrera(carrera_val.id)) { notificar('Carrera eliminada'); } }}><IconoBorrar /></BotonConfirmar>
                                     </td>
                                 </tr>
                             )) : (

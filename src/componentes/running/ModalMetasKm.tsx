@@ -31,7 +31,7 @@ export default function ModalMetasKm({ atleta, al_cerrar }: PropsModalMetasKm)
     const [error_val, set_error_val] = useState({ campo: '', mensaje: '' }); // Error visible
 
     // Valida (1 a 2,000 km, mensual ≥ semanal) y guarda
-    function manejar_envio()
+    async function manejar_envio()
     {
         const resultado_val: Record<PeriodoMeta, number | null> = { semana: null, mes: null }; // Objetivos redondeados a 0.5
 
@@ -57,8 +57,10 @@ export default function ModalMetasKm({ atleta, al_cerrar }: PropsModalMetasKm)
             return;
         }
 
-        guardar_metas_km(resultado_val);
-        al_cerrar();
+        if (await guardar_metas_km(resultado_val))
+        {
+            al_cerrar();
+        }
     }
 
     return (

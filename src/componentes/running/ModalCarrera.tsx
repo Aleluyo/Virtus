@@ -26,9 +26,13 @@ interface PropsModalCarrera
 export default function ModalCarrera({ carrera, al_cerrar }: PropsModalCarrera)
 {
     // Elimina la carrera y cierra
-    function borrar()
+    async function borrar()
     {
-        eliminar_carrera(carrera.id);
+        if (!(await eliminar_carrera(carrera.id)))
+        {
+            return;
+        }
+
         al_cerrar();
         notificar('Carrera eliminada');
     }

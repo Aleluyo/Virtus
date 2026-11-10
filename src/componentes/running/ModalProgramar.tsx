@@ -14,7 +14,7 @@ import { programar_carrera, quitar_programada } from '@/servicios/running'; // C
 import { dia_plan } from '@/lib/calculos_entrenamiento'; // Plan del día
 import { km_de_detalle, tipo_desde_titulo } from '@/lib/calculos_running'; // Datos del plan
 import { clave_fecha, fecha_de_clave, sumar_dias } from '@/lib/fechas'; // Fechas
-import { crear_id } from '@/lib/numeros'; // Ids
+import { crear_uuid } from '@/lib/numeros'; // Ids
 import { km_maximos, tipos_carrera } from '@/datos/running'; // Tipos de carrera y límite de distancia
 import type { TipoCarrera, UsuarioAtleta } from '@/tipos/dominio'; // Tipos de dominio
 
@@ -69,7 +69,7 @@ export default function ModalProgramar({ atleta, fecha, hoy, al_cerrar }: PropsM
     }
 
     // Valida y programa
-    function manejar_envio()
+    async function manejar_envio()
     {
         const km_txt = campos_val.km; // Distancia escrita
 
@@ -96,14 +96,20 @@ export default function ModalProgramar({ atleta, fecha, hoy, al_cerrar }: PropsM
 
         const fecha_nueva = fecha_de_clave(campos_val.fecha); // Fecha programada
 
-        programar_carrera({
-            id: existente_val ? existente_val.id : crear_id('p'),
+        const guardada_val = await programar_carrera({
+            id: existente_val ? existente_val.id : crear_uuid(),
             fecha: campos_val.fecha,
             tipo: campos_val.tipo || 'Rodaje',
             titulo: campos_val.titulo.trim() || campos_val.tipo,
             km: km_txt !== '' ? Math.round(Number(km_txt) * 10) / 10 : null,
             notas: campos_val.notas.trim(),
         }, existente_val?.id ?? null);
+
+        if (!guardada_val)
+        {
+            return;
+        }
+
         useInterfazRunning.setState({ mes_calendario: clave_fecha(new Date(fecha_nueva.getFullYear(), fecha_nueva.getMonth(), 1)) });
         al_cerrar();
     }
@@ -116,7 +122,7 @@ export default function ModalProgramar({ atleta, fecha, hoy, al_cerrar }: PropsM
             al_enviar={manejar_envio}
             pie={(
                 <>
-                    {existente_val ? <BotonConfirmar className="btn btn-danger left" al_confirmar={() => { quitar_programada(existente_val.id); al_cerrar(); }}><IconoBorrar />Quitar</BotonConfirmar> : null}
+                    {existente_val ? <BotonConfirmar className="btn btn-danger left" al_confirmar={async () => { if (await quitar_programada(existente_val.id)) { al_cerrar(); } }}><IconoBorrar />Quitar</BotonConfirmar> : null}
                     <button type="button" className="btn btn-ghost" data-cerrar>Cancelar</button>
                     <button type="submit" className="btn btn-primary">{existente_val ? 'Guardar cambios' : 'Programar'}</button>
                 </>

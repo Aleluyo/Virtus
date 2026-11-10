@@ -9,7 +9,7 @@ import CampoTiempo from '@/componentes/running/CampoTiempo'; // Tiempo objetivo
 import ModalDashboard from '@/componentes/running/ModalDashboard'; // Modal del dashboard
 import { guardar_meta } from '@/servicios/running'; // Metas
 import { leer_tiempo } from '@/lib/calculos_running'; // Lectura del tiempo
-import { crear_id } from '@/lib/numeros'; // Ids
+import { crear_uuid } from '@/lib/numeros'; // Ids
 import { distancias_carrera } from '@/datos/running'; // Distancias de competencia
 import type { ValorTiempo } from '@/componentes/running/CampoTiempo'; // Valor del tiempo
 import type { MetaCarrera, PeriodoMeta } from '@/tipos/dominio'; // Meta de carrera
@@ -46,7 +46,7 @@ export default function ModalNuevaMeta({ al_cerrar, meta }: PropsModalNuevaMeta)
     const [error_val, set_error_val] = useState({ campo: '', mensaje: '' }); // Error visible
 
     // Valida y guarda
-    function manejar_envio()
+    async function manejar_envio()
     {
         // Meta de tiempo
         if (clase_val === 'tiempo')
@@ -60,8 +60,10 @@ export default function ModalNuevaMeta({ al_cerrar, meta }: PropsModalNuevaMeta)
                 return;
             }
 
-            guardar_meta({ id: meta?.id ?? crear_id('g'), clase: 'tiempo', distancia: parseFloat(distancia_val), objetivo: segundos_val });
-            al_cerrar();
+            if (await guardar_meta({ id: meta?.id ?? crear_uuid(), clase: 'tiempo', distancia: parseFloat(distancia_val), objetivo: segundos_val }))
+            {
+                al_cerrar();
+            }
 
             return;
         }
@@ -75,8 +77,10 @@ export default function ModalNuevaMeta({ al_cerrar, meta }: PropsModalNuevaMeta)
             return;
         }
 
-        guardar_meta({ id: meta?.id ?? crear_id('g'), clase: clase_val, periodo: periodo_val, objetivo: valor_val });
-        al_cerrar();
+        if (await guardar_meta({ id: meta?.id ?? crear_uuid(), clase: clase_val, periodo: periodo_val, objetivo: valor_val }))
+        {
+            al_cerrar();
+        }
     }
 
     return (
