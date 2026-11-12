@@ -5,7 +5,7 @@ import { useMemo } from 'react'; // Listas derivadas
 import { notificar } from '@/estado/useNotificacion'; // Avisos
 import { modificar_activo, modificar_usuario, useCoachActivo, useUsuarios } from '@/servicios/cuenta'; // Cuentas
 import { calc_cumplimiento, resultado_ejercicio, sesiones_fuerza, texto_peso } from '@/lib/calculos_entrenamiento'; // Cumplimiento
-import { clave_fecha, dias_entre, fecha_de_clave, formatear_fecha, sumar_dias } from '@/lib/fechas'; // Fechas
+import { clave_fecha, dias_entre, fecha_de_clave, fecha_mas_reciente, formatear_fecha, sumar_dias } from '@/lib/fechas'; // Fechas
 import { formatear_kg, formatear_numero } from '@/lib/formato'; // Formato de texto
 import type { PreferenciasCoach, Usuario, UsuarioAtleta, UsuarioCoach, VideoTecnica } from '@/tipos/dominio'; // Tipos de dominio
 
@@ -116,7 +116,7 @@ export function eventos_coach(clientes_val: UsuarioAtleta[], preferencias_val: P
                 }
             }
 
-            const ultima_fecha = atleta_val.datos.historial.map((sesion_val) => sesion_val.fecha).sort().slice(-1)[0]; // Última actividad
+            const ultima_fecha = fecha_mas_reciente(atleta_val.datos.historial); // Última actividad
             const dias_val = ultima_fecha ? dias_entre(fecha_de_clave(ultima_fecha), hoy_val) : 99; // Días sin registrar
 
             if (dias_val >= preferencias_val.inactividad)
@@ -213,4 +213,15 @@ export function enviar_mensaje(correo_atleta: string, nombre_coach: string, text
 export function cumplimiento_atleta(atleta_val: UsuarioAtleta, hoy_val: Date)
 {
     return calc_cumplimiento(atleta_val.datos.historial, hoy_val);
+}
+
+// Datos derivados de cada cliente para su tarjeta: videos pendientes, cumplimiento y última actividad
+export function resumen_cartera(clientes_val: UsuarioAtleta[], hoy_val: Date)
+{
+    return clientes_val.map((atleta_val) => ({
+        atleta: atleta_val,
+        pendientes: atleta_val.datos.videos.filter((video_val) => video_val.estado === 'Pendiente').length,
+        porcentaje: cumplimiento_atleta(atleta_val, hoy_val),
+        ultima: fecha_mas_reciente(atleta_val.datos.historial),
+    }));
 }

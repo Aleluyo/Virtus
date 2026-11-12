@@ -10,7 +10,8 @@ import { clave_fecha, obtener_hoy } from '@/lib/fechas'; // Fechas
 import { crear_id } from '@/lib/numeros'; // Ids
 import { maquinas } from '@/datos/maquinas'; // Máquinas del escáner
 import { clave_por_defecto, construir_ejercicios, crear_ejercicio_borrador, texto_ultima_vez, titulo_de_clave } from '@/lib/calculos_entrenamiento'; // Lógica de la sesión
-import type { Borrador, EjercicioRegistrado, EjercicioRutina, UsuarioAtleta } from '@/tipos/dominio'; // Tipos de dominio
+import { constructor_sesion } from '@/lib/constructor_sesion'; // Armado y validación de la sesión
+import type { Borrador, EjercicioRutina, SesionHistorial, UsuarioAtleta } from '@/tipos/dominio'; // Tipos de dominio
 
 // VARIABLES
 const patron_record = /Press|Sentadilla|Peso muerto|Remo|Prensa/; // Ejercicios que estrenan récord al registrarse
@@ -200,38 +201,38 @@ export function finalizar_borrador(borrador_val: Borrador): string | null
         return 'Registra las repeticiones de al menos una serie.';
     }
 
-    const total_series = hechos_val.reduce((suma_val, item_val) => suma_val + item_val.series.length, 0); // Series hechas
-    const volumen_val = Math.round(hechos_val.reduce((suma_val, item_val) => suma_val + item_val.series.reduce((parcial_val, serie_val) => parcial_val + (Number(serie_val.peso) || 0) * Number(serie_val.reps), 0), 0)); // Kilos movidos
-    const ejercicios_val: EjercicioRegistrado[] = hechos_val.map(({ ejercicio, series }) => ({
-        nombre: ejercicio.nombre,
-        series_hechas: series.length,
-        reps: Math.round(series.reduce((suma_val, serie_val) => suma_val + Number(serie_val.reps), 0) / series.length),
-        peso: Math.max(...series.map((serie_val) => Number(serie_val.peso) || 0)),
-        series: series.map((serie_val) => ({ peso: Number(serie_val.peso) || 0, reps: Number(serie_val.reps), peso_asignado: serie_val.peso_asignado })),
-        peso_asignado: ejercicio.peso_asignado,
-        reps_objetivo: ejercicio.reps_objetivo,
-        ...(ejercicio.nota ? { nota: ejercicio.nota } : {}),
-    })); // Ejercicios registrados
+    const constructor_val = constructor_sesion(borrador_val.fecha, borrador_val.titulo).duracion(borrador_val.duracion_min).rpe(borrador_val.rpe).notas(borrador_val.notas || ''); // Sesión en armado
+    let sesion_val: SesionHistorial; // Sesión validada
+
+    // Cada ejercicio con sus series hechas
+    for (const { ejercicio, series } of hechos_val)
+    {
+        constructor_val.ejercicio(ejercicio.nombre, ejercicio.peso_asignado, ejercicio.reps_objetivo, ejercicio.nota);
+
+        for (const serie_val of series)
+        {
+            constructor_val.serie(Number(serie_val.peso) || 0, Number(serie_val.reps), serie_val.peso_asignado);
+        }
+    }
+
+    // El constructor valida al final; su mensaje se muestra al atleta
+    try
+    {
+        sesion_val = constructor_val.construir();
+    }
+    catch (error_val)
+    {
+        return (error_val as Error).message;
+    }
+
+    const ejercicios_val = sesion_val.ejercicios ?? []; // Ejercicios registrados
     let records_nuevos = 0; // Récords superados
 
     modificar_activo<UsuarioAtleta>((copia_val) =>
     {
         const datos_val = copia_val.datos; // Datos del atleta
 
-        datos_val.historial.push({
-            fecha: borrador_val.fecha,
-            tipo: 'Fuerza',
-            titulo: borrador_val.titulo,
-            duracion_min: borrador_val.duracion_min,
-            volumen: volumen_val,
-            series: total_series,
-            rpe: borrador_val.rpe,
-            sensaciones: borrador_val.rpe ? 11 - borrador_val.rpe : 8,
-            molestia: 0,
-            pump: 0,
-            notas: borrador_val.notas || '',
-            ejercicios: ejercicios_val,
-        });
+        datos_val.historial.push(sesion_val);
 
         // Última vez y récords de cada ejercicio
         for (const ejercicio_val of ejercicios_val)

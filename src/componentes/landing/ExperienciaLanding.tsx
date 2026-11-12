@@ -1,17 +1,16 @@
 'use client';
 
 // IMPORTACIONES
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'; // Estado del módulo, ciclo del motor y visibilidad
-import { flushSync } from 'react-dom'; // El motor necesita el DOM actualizado al instante
+import { useLayoutEffect, useRef, useState } from 'react'; // Raíz, pestaña del panel y visibilidad
 import Link from 'next/link'; // Navegación interna
-import { useRouter } from 'next/navigation'; // Salida del último módulo
 import clsx from 'clsx'; // Composición de clases condicionales
 import PanelesModulo from '@/componentes/landing/PanelesModulo'; // Paneles de cada módulo
 import VideoFondo from '@/componentes/ui/VideoFondo'; // Video con póster
-import { iniciar_motor_landing } from '@/componentes/landing/motor_landing'; // Animación del portal
+import { useAnimacionesScroll } from '@/componentes/landing/useAnimacionesScroll'; // Aparición, progreso y parallax
+import { useCursorLanding } from '@/componentes/landing/useCursorLanding'; // Cursor propio
+import { useNavegacionLanding } from '@/componentes/landing/useNavegacionLanding'; // Enlaces internos y encabezado
+import { useTransicionVideo } from '@/componentes/landing/useTransicionVideo'; // Portal y viaje entre módulos
 import { fondos_unicos, modulos_landing } from '@/datos/modulos_landing'; // Módulos y fondos
-import type { MotorLanding } from '@/componentes/landing/motor_landing'; // API del motor
-import type { ClaveModulo } from '@/datos/modulos_landing'; // Claves de módulo
 
 // TIPOS
 interface PropsExperienciaLanding
@@ -27,11 +26,8 @@ const logo_flotante = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/s
 // Hero de la landing: preloader, portal 3D y recorrido por los seis módulos. Las secciones llegan como children.
 export default function ExperienciaLanding({ children }: PropsExperienciaLanding)
 {
-    const router = useRouter(); // Navegación al terminar el recorrido
     const ref_raiz = useRef<HTMLDivElement>(null); // Raíz de la landing
-    const ref_motor = useRef<MotorLanding | null>(null); // Motor en ejecución
-    const [actual, set_actual] = useState<ClaveModulo>('fuerza'); // Módulo visible
-    const ref_actual = useRef<ClaveModulo>('fuerza'); // Módulo pintado, para no forzar render dentro del efecto
+    const { actual, viajar } = useTransicionVideo(ref_raiz); // Módulo visible y viaje en video
     const [ver_datos, set_ver_datos] = useState(false); // Pestaña Datos del panel lateral
     const indice_actual = modulos_landing.findIndex((modulo_val) => modulo_val.clave === actual); // Posición del módulo
     const modulo_actual = modulos_landing[indice_actual]; // Datos del módulo
@@ -46,34 +42,9 @@ export default function ExperienciaLanding({ children }: PropsExperienciaLanding
         return () => document.documentElement.classList.add('landing-oculta');
     }, []);
 
-    // Arranca el motor al montar y lo limpia al desmontar
-    useEffect(() =>
-    {
-        if (!ref_raiz.current)
-        {
-            return;
-        }
-
-        const motor_val = iniciar_motor_landing({
-            raiz: ref_raiz.current,
-            al_cambiar_modulo: (clave_val) =>
-            {
-                // El primer pintado ocurre dentro de este efecto y repite el módulo inicial; flushSync no se permite ahí
-                if (clave_val === ref_actual.current)
-                {
-                    return;
-                }
-
-                ref_actual.current = clave_val;
-                flushSync(() => set_actual(clave_val));
-            },
-            al_terminal: () => router.push('/atleta/hyrox/resumen'),
-        }); // Motor de la landing
-
-        ref_motor.current = motor_val;
-
-        return () => motor_val.limpiar();
-    }, [router]);
+    useNavegacionLanding(ref_raiz);
+    useCursorLanding(ref_raiz);
+    useAnimacionesScroll(ref_raiz);
 
     return (
         <div className="zona-landing" ref={ref_raiz}>
@@ -121,7 +92,7 @@ export default function ExperienciaLanding({ children }: PropsExperienciaLanding
                             className={clsx('planet-item', modulo_val.clave === actual && 'active')}
                             aria-current={modulo_val.clave === actual ? 'true' : undefined}
                             aria-label={`Ir a ${modulo_val.nombre}`}
-                            onClick={() => ref_motor.current?.viajar(modulo_val.clave)}
+                            onClick={() => viajar(modulo_val.clave)}
                         >
                             <span className="n">{String(indice_val + 1).padStart(2, '0')}</span>
                             <span>{modulo_val.nombre}</span>
@@ -138,7 +109,7 @@ export default function ExperienciaLanding({ children }: PropsExperienciaLanding
                             <strong id="next-name">{terminal_val ? 'Tu primera sesión' : modulo_siguiente.nombre}</strong>
                         </span>
                     </div>
-                    <button className="portal" id="portal" type="button" aria-label={terminal_val ? 'Crear tu cuenta VIRTUS' : `Viajar a ${modulo_siguiente.nombre}`} onClick={() => ref_motor.current?.viajar()}>
+                    <button className="portal" id="portal" type="button" aria-label={terminal_val ? 'Crear tu cuenta VIRTUS' : `Viajar a ${modulo_siguiente.nombre}`} onClick={() => viajar()}>
                         <video id="portal-video" muted playsInline preload="auto" />
                         {/* El motor la dibuja en el canvas; debe ser un <img> real */}
                         {/* eslint-disable-next-line @next/next/no-img-element */}

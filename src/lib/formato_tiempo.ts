@@ -1,8 +1,33 @@
+// IMPORTACIONES
+import { horas_maximas } from '@/datos/running'; // Límite de horas de captura
+
 // FUNCIONES
 // Número entero con dos dígitos (5 → "05"); usa el valor absoluto, como legacy
 export function rellenar_2(numero_val: number)
 {
     return String(Math.abs(Math.round(numero_val))).padStart(2, '0');
+}
+
+// Segundos a los tres campos de texto del tiempo; negativos, NaN e infinito dan cero, y las horas no se cortan en 24
+export function segundos_a_hms(segundos_val: number)
+{
+    const total_seg = Number.isFinite(segundos_val) && segundos_val > 0 ? Math.round(segundos_val) : 0; // Segundos enteros válidos
+
+    return { h: String(Math.floor(total_seg / 3600)), m: String(Math.floor(total_seg % 3600 / 60)), s: String(total_seg % 60) };
+}
+
+// Horas, minutos y segundos del formulario a segundos; NaN si no son válidos (readTime de legacy)
+export function hms_a_segundos(horas_txt: string, minutos_txt: string, segundos_txt: string)
+{
+    const partes_val = [horas_txt, minutos_txt, segundos_txt].map((texto_val) => (texto_val === '' ? 0 : Number(texto_val))); // Horas, minutos, segundos
+    const [horas_val, minutos_val, segundos_val] = partes_val; // Partes del tiempo
+
+    if (partes_val.some((parte_val) => !Number.isInteger(parte_val) || parte_val < 0) || minutos_val > 59 || segundos_val > 59 || horas_val > horas_maximas)
+    {
+        return NaN;
+    }
+
+    return horas_val * 3600 + minutos_val * 60 + segundos_val;
 }
 
 // Segundos a h:mm:ss, o a m:ss si es menos de una hora

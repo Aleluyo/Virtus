@@ -21,6 +21,17 @@ export interface FilaComparacion
 
 // VARIABLES
 const factor_objetivo = 0.9; // El objetivo Sub-1:15h se modela como 10 % más rápido que la referencia
+const split_defecto = 252; // Segundos de un km sin capturar (4:12)
+const roxzone_defecto = 32; // Segundos de una transición sin capturar
+
+// Estrategias de ritmo (patrón Strategy): una por tipo de estación, todas con la misma firma.
+// Al ser un Record, TypeScript obliga a definir la estrategia de cualquier unidad nueva.
+const estrategias_ritmo: Record<EstacionHyrox['unidad'], (estacion_val: EstacionHyrox, segundos_val: number) => string> = {
+    erg: (_estacion_val, segundos_val) => formatear_ritmo(segundos_val / 2) + '/500m',
+    carry: (estacion_val, segundos_val) => formatear_ritmo(segundos_val / (estacion_val.nombre.includes('200') ? 0.2 : 0.1)) + '/100m',
+    body: (estacion_val, segundos_val) => (estacion_val.nombre.includes('Wall') ? Math.round(100 / (segundos_val / 60) * 10) / 10 + ' rep/min' : '—'),
+    sled: () => '—',
+};
 
 // FUNCIONES
 // Suma de un arreglo de números
@@ -52,25 +63,26 @@ export function mejor_simulacro(simulacros_val: Simulacro[])
     return simulacros_val.reduce((mejor_val, simulacro_val) => (tiempo_total(simulacro_val) < tiempo_total(mejor_val) ? simulacro_val : mejor_val));
 }
 
-// Ritmo de una estación según su tipo (paceStr de legacy)
+// Ritmo de una estación según su tipo (paceStr de legacy); elige la estrategia de su unidad
 export function ritmo_estacion(estacion_val: EstacionHyrox, segundos_val: number)
 {
-    if (estacion_val.unidad === 'erg')
+    return estrategias_ritmo[estacion_val.unidad](estacion_val, segundos_val);
+}
+
+// Fábrica de simulacros (patrón Factory): exige las 8 estaciones con tiempo válido y completa los 8 km y las 8 Roxzone
+// que falten con sus valores por defecto. La usan el modal, los datos de ejemplo y las pruebas.
+export function crear_simulacro<TipoDatos extends Omit<Simulacro, 'id'>>(datos_val: TipoDatos): TipoDatos
+{
+    if (datos_val.tiempos_estaciones.length !== estaciones_hyrox.length || datos_val.tiempos_estaciones.some((segundos_val) => !(segundos_val > 0)))
     {
-        return formatear_ritmo(segundos_val / 2) + '/500m';
+        throw new Error('Un simulacro necesita el tiempo de sus 8 estaciones.');
     }
 
-    if (estacion_val.unidad === 'carry')
-    {
-        return formatear_ritmo(segundos_val / (estacion_val.nombre.includes('200') ? 0.2 : 0.1)) + '/100m';
-    }
-
-    if (estacion_val.unidad === 'body' && estacion_val.nombre.includes('Wall'))
-    {
-        return Math.round(100 / (segundos_val / 60) * 10) / 10 + ' rep/min';
-    }
-
-    return '—';
+    return {
+        ...datos_val,
+        splits_carrera: estaciones_hyrox.map((_estacion_val, indice_val) => (datos_val.splits_carrera[indice_val] > 0 ? datos_val.splits_carrera[indice_val] : split_defecto)),
+        tiempos_roxzone: estaciones_hyrox.map((_estacion_val, indice_val) => (datos_val.tiempos_roxzone[indice_val] > 0 ? datos_val.tiempos_roxzone[indice_val] : roxzone_defecto)),
+    };
 }
 
 // Referencia de comparación según el modo elegido

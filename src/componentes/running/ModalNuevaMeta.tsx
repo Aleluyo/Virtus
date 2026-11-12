@@ -8,7 +8,7 @@ import GrupoPildoras from '@/componentes/ui/GrupoPildoras'; // Tipo de meta
 import CampoTiempo from '@/componentes/running/CampoTiempo'; // Tiempo objetivo
 import ModalDashboard from '@/componentes/running/ModalDashboard'; // Modal del dashboard
 import { guardar_meta } from '@/servicios/running'; // Metas
-import { leer_tiempo } from '@/lib/calculos_running'; // Lectura del tiempo
+import { hms_a_segundos, segundos_a_hms } from '@/lib/formato_tiempo'; // Conversión del tiempo
 import { crear_uuid } from '@/lib/numeros'; // Ids
 import { distancias_carrera } from '@/datos/running'; // Distancias de competencia
 import type { ValorTiempo } from '@/componentes/running/CampoTiempo'; // Valor del tiempo
@@ -27,13 +27,6 @@ interface PropsModalNuevaMeta
 // Tipos de meta: [valor, texto]
 const opciones_clase = [['km', 'Kilómetros'], ['carreras', 'Número de carreras'], ['tiempo', 'Tiempo en una distancia']] as const;
 
-// FUNCIONES
-// Segundos a los tres campos del tiempo
-function tiempo_de_segundos(segundos_val: number): ValorTiempo
-{
-    return { h: String(Math.floor(segundos_val / 3600)), m: String(Math.floor(segundos_val % 3600 / 60)), s: String(segundos_val % 60) };
-}
-
 // COMPONENTE PRINCIPAL
 // Nueva meta de km, de carreras o de tiempo; al editar, conserva el id y actualiza la meta (openGoalModal de legacy)
 export default function ModalNuevaMeta({ al_cerrar, meta }: PropsModalNuevaMeta)
@@ -42,7 +35,7 @@ export default function ModalNuevaMeta({ al_cerrar, meta }: PropsModalNuevaMeta)
     const [periodo_val, set_periodo_val] = useState<PeriodoMeta>(meta?.periodo ?? 'semana'); // Semanal o mensual
     const [objetivo_val, set_objetivo_val] = useState(meta && meta.clase !== 'tiempo' ? String(meta.objetivo) : ''); // Km o carreras
     const [distancia_val, set_distancia_val] = useState(String(meta?.distancia ?? distancias_carrera[0][0])); // Distancia de la meta de tiempo
-    const [tiempo_val, set_tiempo_val] = useState<ValorTiempo>(meta?.clase === 'tiempo' ? tiempo_de_segundos(meta.objetivo) : { h: '', m: '', s: '' }); // Tiempo objetivo
+    const [tiempo_val, set_tiempo_val] = useState<ValorTiempo>(meta?.clase === 'tiempo' ? segundos_a_hms(meta.objetivo) : { h: '', m: '', s: '' }); // Tiempo objetivo
     const [error_val, set_error_val] = useState({ campo: '', mensaje: '' }); // Error visible
 
     // Valida y guarda
@@ -51,7 +44,7 @@ export default function ModalNuevaMeta({ al_cerrar, meta }: PropsModalNuevaMeta)
         // Meta de tiempo
         if (clase_val === 'tiempo')
         {
-            const segundos_val = leer_tiempo(tiempo_val.h, tiempo_val.m, tiempo_val.s); // Tiempo objetivo
+            const segundos_val = hms_a_segundos(tiempo_val.h, tiempo_val.m, tiempo_val.s); // Tiempo objetivo
 
             if (!(segundos_val > 0))
             {

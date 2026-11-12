@@ -384,20 +384,6 @@ export function validar_carrera(datos_val: DatosCarreraValidar, clave_hoy: strin
     return null;
 }
 
-// Lee horas, minutos y segundos del formulario; NaN si no son válidos (readTime de legacy)
-export function leer_tiempo(horas_txt: string, minutos_txt: string, segundos_txt: string)
-{
-    const partes_val = [horas_txt, minutos_txt, segundos_txt].map((texto_val) => (texto_val === '' ? 0 : Number(texto_val))); // Horas, minutos, segundos
-    const [horas_val, minutos_val, segundos_val] = partes_val; // Partes del tiempo
-
-    if (partes_val.some((parte_val) => !Number.isInteger(parte_val) || parte_val < 0) || minutos_val > 59 || segundos_val > 59 || horas_val > horas_maximas)
-    {
-        return NaN;
-    }
-
-    return horas_val * 3600 + minutos_val * 60 + segundos_val;
-}
-
 // Sesión del historial que acompaña a una carrera (runHist de legacy)
 export function carrera_a_historial(carrera_val: Carrera): SesionHistorial
 {

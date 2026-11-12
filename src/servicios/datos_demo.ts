@@ -2,6 +2,7 @@
 import { factores_nivel, notas_demo } from '@/datos/plantillas_rutina'; // Plantillas y notas de ejemplo
 import { simulacros_semilla } from '@/datos/estaciones_hyrox'; // Simulacros del dashboard HYROX
 import { fotos_demo } from '@/datos/atletas_demo'; // Fotos de progreso de ejemplo
+import { crear_simulacro } from '@/lib/calculos_hyrox'; // Fábrica de simulacros
 import { dia_plan, ejercicios_para, ultima_vez_inicial } from '@/lib/calculos_entrenamiento'; // Plan y plantillas
 import { calc_calorias, metas_iniciales, tipo_desde_titulo } from '@/lib/calculos_running'; // Running
 import { clave_fecha, dias_entre, fecha_de_clave, sumar_dias } from '@/lib/fechas'; // Fechas
@@ -204,7 +205,7 @@ export function crear_datos_atleta(atleta_val: PerfilAtleta, hoy_val: Date): Dat
     return {
         historial: historial_val,
         carreras: carreras_val,
-        simulacros: simulacros_semilla.map((semilla_val, indice_val) => ({ ...semilla_val, id: crear_id('s'), fecha: clave_fecha(sumar_dias(hoy_val, -3 - 14 * indice_val)), categoria: 'Open' as const })),
+        simulacros: simulacros_semilla.map((semilla_val, indice_val) => crear_simulacro({ ...semilla_val, id: crear_id('s'), fecha: clave_fecha(sumar_dias(hoy_val, -3 - 14 * indice_val)), categoria: 'Open' as const })),
         records: records_val,
         videos: [
             { id: 'v1', fecha: clave_fecha(sumar_dias(hoy_val, -9)), ejercicio: 'Sentadilla trasera', peso: redondear_2_5(110 * factor_val), reps: 5, estado: 'Calificado', calificacion: 4, comentarios: [['0:03', 'Buena profundidad, mantén el pecho arriba.'], ['0:07', 'Rodillas hacia dentro al subir.']], imagen: '/assets/imagenes/foto_10.png', visto: true, coach: 'Coach VIRTUS' },

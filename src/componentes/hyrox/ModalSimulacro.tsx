@@ -43,7 +43,7 @@ export default function ModalSimulacro({ categoria, ultimo, hoy, al_cerrar }: Pr
         set_lista((lista_val) => lista_val.map((item_val, posicion_val) => (posicion_val === indice_val ? valor_val : item_val)));
     }
 
-    // Valida las estaciones y guarda; splits y Roxzone vacíos toman valores por defecto
+    // Valida las estaciones y guarda; la fábrica de simulacros completa los splits y Roxzone vacíos
     function manejar_guardar()
     {
         const tiempos_val = estaciones_val.map(parsear_tiempo); // Segundos por estación
@@ -62,18 +62,8 @@ export default function ModalSimulacro({ categoria, ultimo, hoy, al_cerrar }: Pr
             fecha: fecha_val || clave_fecha(hoy),
             categoria: categoria_val,
             tiempos_estaciones: tiempos_val,
-            splits_carrera: splits_val.map((texto_val) =>
-            {
-                const segundos_val = parsear_tiempo(texto_val); // Split en segundos
-
-                return Number.isNaN(segundos_val) || segundos_val <= 0 ? 252 : segundos_val;
-            }),
-            tiempos_roxzone: roxzone_val.map((texto_val) =>
-            {
-                const segundos_val = parseInt(texto_val); // Transición en segundos
-
-                return Number.isNaN(segundos_val) || segundos_val <= 0 ? 32 : segundos_val;
-            }),
+            splits_carrera: splits_val.map(parsear_tiempo),
+            tiempos_roxzone: roxzone_val.map((texto_val) => parseInt(texto_val)),
             notas: notas_val.trim(),
         });
         al_cerrar();

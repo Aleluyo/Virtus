@@ -110,3 +110,20 @@ export function hace_cuanto(clave_val: string, hoy_val: Date)
 
     return dias_val === 1 ? 'Ayer' : `Hace ${dias_val} d`;
 }
+
+// Clave de fecha más reciente de una lista de registros, en un solo recorrido; undefined si está vacía
+export function fecha_mas_reciente(registros_val: readonly { fecha: string }[])
+{
+    let reciente_val: string | undefined; // Mayor fecha encontrada
+
+    // Las claves "AAAA-MM-DD" se comparan como texto
+    for (const registro_val of registros_val)
+    {
+        if (reciente_val === undefined || registro_val.fecha > reciente_val)
+        {
+            reciente_val = registro_val.fecha;
+        }
+    }
+
+    return reciente_val;
+}

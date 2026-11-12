@@ -1,6 +1,7 @@
 'use client';
 
 // IMPORTACIONES
+import { useMemo } from 'react'; // Cartera memorizada
 import Link from 'next/link'; // Navegación interna
 import { useRouter } from 'next/navigation'; // Volver a la lista al buscar desde la ficha
 import clsx from 'clsx'; // Composición de clases condicionales
@@ -8,7 +9,7 @@ import EncabezadoVista from '@/componentes/ui/EncabezadoVista'; // Encabezado de
 import FichaAtleta from '@/componentes/coaching/FichaAtleta'; // Ficha con pestañas
 import ItemNotificacion from '@/componentes/coaching/ItemNotificacion'; // Notificación
 import { useInterfazCoach } from '@/estado/useInterfazCoach'; // Búsqueda
-import { cumplimiento_atleta, href_ficha, useDatosCoach } from '@/servicios/coach'; // Datos del coach
+import { href_ficha, resumen_cartera, useDatosCoach } from '@/servicios/coach'; // Datos del coach
 import { useHoy } from '@/servicios/fecha_actual'; // Fecha de referencia
 import { etiqueta_cumplimiento } from '@/lib/calculos_entrenamiento'; // Etiqueta de cumplimiento
 import { id_cliente } from '@/lib/cuenta'; // ID "VT-xxxx"
@@ -40,13 +41,16 @@ export default function VistaAtletas({ correo_atleta }: PropsVistaAtletas)
     const datos_val = useDatosCoach(hoy_val); // Coach, clientes y eventos
     const busqueda_val = useInterfazCoach((estado) => estado.busqueda); // Texto buscado
 
+    const clientes_val = datos_val?.clientes; // Cartera del coach
+    const cartera_val = useMemo(() => resumen_cartera(clientes_val ?? [], hoy_val), [clientes_val, hoy_val]); // Datos de las tarjetas; no se recalculan al escribir en la búsqueda
+    const visibles_val = useMemo(() => cartera_val.filter((tarjeta_val) => coincide(tarjeta_val.atleta, busqueda_val)), [cartera_val, busqueda_val]); // Clientes que coinciden
+
     if (!datos_val)
     {
         return null;
     }
 
     const elegido_val = datos_val.clientes.find((atleta_val) => atleta_val.correo === correo_atleta) ?? null; // Atleta de la ficha
-    const visibles_val = datos_val.clientes.filter((atleta_val) => coincide(atleta_val, busqueda_val)); // Clientes que coinciden
 
     // Escribir en la búsqueda desde la ficha vuelve a la lista
     function cambiar_busqueda(texto_val: string)
@@ -92,12 +96,9 @@ export default function VistaAtletas({ correo_atleta }: PropsVistaAtletas)
                             <span className="muted small">{plural(datos_val.clientes.length, 'cliente', 'clientes')}</span>
                         </div>
                         <div className="clients">
-                            {visibles_val.length ? visibles_val.map((atleta_val) =>
+                            {visibles_val.length ? visibles_val.map(({ atleta: atleta_val, pendientes: pendientes_val, porcentaje: porcentaje_val, ultima: ultima_val }) =>
                             {
-                                const pendientes_val = atleta_val.datos.videos.filter((video_val) => video_val.estado === 'Pendiente').length; // Videos sin revisar
-                                const porcentaje_val = cumplimiento_atleta(atleta_val, hoy_val); // Cumplimiento
                                 const [texto_cumplimiento, destacada_val] = etiqueta_cumplimiento(porcentaje_val); // Etiqueta
-                                const ultima_val = atleta_val.datos.historial.map((sesion_val) => sesion_val.fecha).sort().slice(-1)[0]; // Última actividad
 
                                 return (
                                     <Link key={atleta_val.correo} className="client-card" href={href_ficha(atleta_val, 'fotos')}>

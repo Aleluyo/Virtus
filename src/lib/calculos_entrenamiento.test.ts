@@ -1,24 +1,27 @@
 // IMPORTACIONES
 import { describe, expect, it } from 'vitest'; // Pruebas unitarias
 import { calc_cumplimiento, calc_racha, crear_ejercicio_borrador, ejercicios_para, etiqueta_cumplimiento, resultado_ejercicio, resumen_sesion, series_hechas } from './calculos_entrenamiento'; // Funciones a probar
-import type { Borrador, EjercicioRegistrado, SesionHistorial } from '@/tipos/dominio'; // Tipos de dominio
+import { constructor_sesion } from './constructor_sesion'; // Constructor de sesiones de prueba
+import type { Borrador, SesionHistorial } from '@/tipos/dominio'; // Tipos de dominio
 
 // VARIABLES
 const hoy_val = new Date(2026, 9, 15); // Jueves 15 de octubre de 2026
 
 // FUNCIONES
-// Ejercicio registrado de prueba
-function ejercicio_prueba(series_val: [number, number][]): EjercicioRegistrado
+// Sesión de prueba con una sentadilla de 100 kg × 6 asignados y las series [peso, reps] indicadas
+function sesion_prueba(series_val: [number, number][], fecha_val = '2026-10-10')
 {
-    return {
-        nombre: 'Sentadilla trasera',
-        series_hechas: series_val.length,
-        reps: 6,
-        peso: 100,
-        peso_asignado: 100,
-        reps_objetivo: '6',
-        series: series_val.map(([peso_val, reps_val]) => ({ peso_asignado: 100, peso: peso_val, reps: reps_val })),
-    };
+    const constructor_val = constructor_sesion(fecha_val, 'Lower Body').duracion(50).ejercicio('Sentadilla trasera', 100, '6'); // Sesión en armado
+
+    series_val.forEach(([peso_val, reps_val]) => constructor_val.serie(peso_val, reps_val));
+
+    return constructor_val.construir();
+}
+
+// Ejercicio registrado de prueba
+function ejercicio_prueba(series_val: [number, number][])
+{
+    return (sesion_prueba(series_val).ejercicios ?? [])[0];
 }
 
 // COMPONENTE PRINCIPAL
@@ -61,7 +64,7 @@ describe('calculos_entrenamiento', () =>
         expect(logrado_val.logrado).toBe(true);
         expect(resultado_ejercicio(ejercicio_prueba([[90, 6]])).logrado).toBe(false);
 
-        const historial_val: SesionHistorial[] = [{ fecha: '2026-10-10', tipo: 'Fuerza', titulo: 'Lower Body', duracion_min: 50, sensaciones: 8, ejercicios: [ejercicio_prueba([[100, 6], [97.5, 5]])] }]; // Una sesión reciente
+        const historial_val = [sesion_prueba([[100, 6], [97.5, 5]])]; // Una sesión reciente
 
         expect(calc_cumplimiento(historial_val, hoy_val)).toBe(50);
         expect(calc_cumplimiento([], hoy_val)).toBeNull();

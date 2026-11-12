@@ -1,10 +1,20 @@
 // IMPORTACIONES
 import { describe, expect, it } from 'vitest'; // Pruebas unitarias
-import { clave_fecha, dia_semana, dias_entre, fecha_de_clave, hace_cuanto, lunes_de, rango_periodo, sumar_dias } from './fechas'; // Funciones a probar
+import { clave_fecha, dia_semana, dias_entre, fecha_de_clave, fecha_mas_reciente, hace_cuanto, lunes_de, rango_periodo, sumar_dias } from './fechas'; // Funciones a probar
 
 // COMPONENTE PRINCIPAL
 describe('fechas', () =>
 {
+    it('encuentra la fecha más reciente sin ordenar', () =>
+    {
+        const registros_val = [{ fecha: '2026-10-02' }, { fecha: '2026-10-14' }, { fecha: '2025-12-31' }, { fecha: '2026-10-14' }]; // Desordenados y con repetidos
+
+        expect(fecha_mas_reciente(registros_val)).toBe('2026-10-14');
+        expect(fecha_mas_reciente(registros_val)).toBe(registros_val.map((registro_val) => registro_val.fecha).sort().slice(-1)[0]);
+        expect(fecha_mas_reciente([{ fecha: '2026-01-01' }])).toBe('2026-01-01');
+        expect(fecha_mas_reciente([])).toBeUndefined();
+    });
+
     it('convierte entre fecha y clave', () =>
     {
         expect(clave_fecha(new Date(2026, 9, 5))).toBe('2026-10-05');

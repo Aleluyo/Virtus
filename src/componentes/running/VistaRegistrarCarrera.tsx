@@ -15,11 +15,11 @@ import { notificar } from '@/estado/useNotificacion'; // Avisos
 import { useAtletaActivo } from '@/servicios/cuenta'; // Atleta con sesión
 import { useHoy } from '@/servicios/fecha_actual'; // Fecha de referencia
 import { eliminar_carrera, guardar_carrera, mensaje_carrera_guardada } from '@/servicios/running'; // Carreras
-import { calc_calorias, calc_velocidad, leer_tiempo, proyectar_tiempo, tipo_desde_titulo, validar_carrera } from '@/lib/calculos_running'; // Cálculos
+import { calc_calorias, calc_velocidad, proyectar_tiempo, tipo_desde_titulo, validar_carrera } from '@/lib/calculos_running'; // Cálculos
 import { dia_plan } from '@/lib/calculos_entrenamiento'; // Plan del día
 import { clave_fecha, formatear_fecha } from '@/lib/fechas'; // Fechas
 import { formatear_numero } from '@/lib/formato'; // Formato de números
-import { formatear_tiempo } from '@/lib/formato_tiempo'; // Tiempos
+import { formatear_tiempo, hms_a_segundos, segundos_a_hms } from '@/lib/formato_tiempo'; // Tiempos
 import { crear_uuid } from '@/lib/numeros'; // Ids
 import { km_maximos, tipos_carrera } from '@/datos/running'; // Tipos de carrera y límite de distancia
 import type { ValorTiempo } from '@/componentes/running/CampoTiempo'; // Valor del tiempo
@@ -43,7 +43,6 @@ function FormularioCarrera({ atleta, hoy, carrera, fecha_previa }: PropsFormular
     const programada_val = fecha_previa ? atleta.datos.plan_carreras.find((item_val) => item_val.fecha === fecha_previa) ?? null : null; // Carrera programada ese día
     const [tipo_hoy, titulo_hoy] = dia_plan(atleta.disciplina, hoy); // Plan de hoy
     const tipo_inicial: TipoCarrera = carrera ? carrera.tipo : programada_val ? programada_val.tipo : tipo_hoy === 'running' && (!fecha_previa || fecha_previa === clave_hoy) ? tipo_desde_titulo(titulo_hoy) : 'Rodaje'; // Tipo sugerido
-    const tiempo_inicial = carrera?.tiempo_seg ?? 0; // Segundos de la carrera editada
     const [campos_val, set_campos_val] = useState({
         fecha: carrera ? carrera.fecha : fecha_previa || clave_hoy,
         km: carrera ? String(carrera.km) : programada_val?.km ? String(programada_val.km) : '',
@@ -53,11 +52,11 @@ function FormularioCarrera({ atleta, hoy, carrera, fecha_previa }: PropsFormular
         pulso: carrera?.pulso ? String(carrera.pulso) : '',
         notas: carrera?.notas ?? programada_val?.notas ?? '',
     }); // Valores del formulario
-    const [tiempo_val, set_tiempo_val] = useState<ValorTiempo>(carrera ? { h: String(Math.floor(tiempo_inicial / 3600)), m: String(Math.floor(tiempo_inicial % 3600 / 60)), s: String(tiempo_inicial % 60) } : { h: '', m: '', s: '' }); // Tiempo total
+    const [tiempo_val, set_tiempo_val] = useState<ValorTiempo>(carrera ? segundos_a_hms(carrera.tiempo_seg) : { h: '', m: '', s: '' }); // Tiempo total
     const [sensaciones_val, set_sensaciones_val] = useState(String(carrera?.sensaciones ?? 8)); // Sensaciones de 1 a 10
     const [error_val, set_error_val] = useState({ campo: '', mensaje: '' }); // Error visible
     const km_val = parseFloat(campos_val.km); // Distancia
-    const segundos_val = leer_tiempo(tiempo_val.h, tiempo_val.m, tiempo_val.s); // Tiempo en segundos
+    const segundos_val = hms_a_segundos(tiempo_val.h, tiempo_val.m, tiempo_val.s); // Tiempo en segundos
     const valido_val = km_val > 0 && segundos_val > 0; // Hay datos para calcular
     const ritmo_val = valido_val ? segundos_val / km_val : 0; // Segundos por km
 

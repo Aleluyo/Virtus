@@ -1,17 +1,29 @@
 // IMPORTACIONES
 import { describe, expect, it } from 'vitest'; // Pruebas unitarias
 import { estaciones_hyrox, simulacros_semilla } from '@/datos/estaciones_hyrox'; // Datos de ejemplo
-import { datos_categoria, estado_roxzone, filas_comparacion, mejor_simulacro, puntos_fuertes, ritmo_estacion, simulacro_referencia, simulacros_categoria, texto_diferencia, tiempo_total } from './calculos_hyrox'; // Funciones a probar
+import { crear_simulacro, datos_categoria, estado_roxzone, filas_comparacion, mejor_simulacro, puntos_fuertes, ritmo_estacion, simulacro_referencia, simulacros_categoria, texto_diferencia, tiempo_total } from './calculos_hyrox'; // Funciones a probar
 import { clave_fecha, sumar_dias } from './fechas'; // Fechas de ejemplo
 import type { Simulacro } from '@/tipos/dominio'; // Tipo de simulacro
 
 // VARIABLES
 // Simulacros de ejemplo, uno cada 14 días hacia atrás
-const simulacros_val: Simulacro[] = simulacros_semilla.map((semilla_val, indice_val) => ({ ...semilla_val, id: 's' + indice_val, fecha: clave_fecha(sumar_dias(new Date(2026, 9, 12), -14 * indice_val)), categoria: 'Open' }));
+const simulacros_val: Simulacro[] = simulacros_semilla.map((semilla_val, indice_val) => crear_simulacro({ ...semilla_val, id: 's' + indice_val, fecha: clave_fecha(sumar_dias(new Date(2026, 9, 12), -14 * indice_val)), categoria: 'Open' }));
 
 // COMPONENTE PRINCIPAL
 describe('calculos_hyrox', () =>
 {
+    it('fabrica simulacros completos y rechaza estaciones inválidas', () =>
+    {
+        const base_val = { fecha: '2026-10-12', categoria: 'Open' as const, tiempos_estaciones: [268, 135, 142, 225, 275, 88, 192, 290], notas: '' }; // Solo estaciones
+        const creado_val = crear_simulacro({ ...base_val, splits_carrera: [248, NaN, 0, -5], tiempos_roxzone: [] }); // Splits y Roxzone incompletos
+
+        expect(creado_val.splits_carrera).toEqual([248, 252, 252, 252, 252, 252, 252, 252]);
+        expect(creado_val.tiempos_roxzone).toEqual([32, 32, 32, 32, 32, 32, 32, 32]);
+        expect(crear_simulacro(simulacros_val[0])).toEqual(simulacros_val[0]);
+        expect(() => crear_simulacro({ ...base_val, tiempos_estaciones: [268, 135], splits_carrera: [], tiempos_roxzone: [] })).toThrow();
+        expect(() => crear_simulacro({ ...base_val, tiempos_estaciones: [268, 135, 142, 225, 275, 88, 192, NaN], splits_carrera: [], tiempos_roxzone: [] })).toThrow();
+    });
+
     it('suma estaciones, carrera y Roxzone', () =>
     {
         expect(tiempo_total(simulacros_val[0])).toBe(1615 + 2045 + 252);

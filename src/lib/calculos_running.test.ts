@@ -1,6 +1,6 @@
 // IMPORTACIONES
 import { describe, expect, it } from 'vitest'; // Pruebas unitarias
-import { calc_calorias, calc_logros, calc_velocidad, carrera_a_historial, estadisticas_mes, etiqueta_cuando, etiqueta_meta, filtrar_bitacora, km_de_detalle, leer_tiempo, meses_analisis, mejor_tiempo_distancia, metas_iniciales, nombre_distancia, progreso_meta, proyectar_tiempo, proximas_carreras, rachas_semanales, rango_bitacora, ritmo_12_semanas, sumar_carreras, tendencia_4_semanas, texto_ritmo, tipo_desde_titulo, validar_carrera, veredicto } from './calculos_running'; // Funciones a probar
+import { calc_calorias, calc_logros, calc_velocidad, carrera_a_historial, estadisticas_mes, etiqueta_cuando, etiqueta_meta, filtrar_bitacora, km_de_detalle, meses_analisis, mejor_tiempo_distancia, metas_iniciales, nombre_distancia, progreso_meta, proyectar_tiempo, proximas_carreras, rachas_semanales, rango_bitacora, ritmo_12_semanas, sumar_carreras, tendencia_4_semanas, texto_ritmo, tipo_desde_titulo, validar_carrera, veredicto } from './calculos_running'; // Funciones a probar
 import { generar_csv_carreras } from './csv'; // Exportación
 import { clave_fecha, sumar_dias } from './fechas'; // Fechas
 import type { Carrera } from '@/tipos/dominio'; // Tipo de carrera
@@ -38,13 +38,6 @@ describe('calculos_running', () =>
         expect(validar_carrera({ ...base_val, tiempo_seg: 0 }, '2026-10-15')?.campo).toBe('tiempo');
         expect(validar_carrera({ ...base_val, tiempo_seg: 500 }, '2026-10-15')?.mensaje).toMatch('2:00 /km');
         expect(validar_carrera({ ...base_val, pulso: '20' }, '2026-10-15')?.campo).toBe('pulso');
-    });
-
-    it('lee el tiempo de tres campos y rechaza minutos inválidos', () =>
-    {
-        expect(leer_tiempo('1', '02', '05')).toBe(3725);
-        expect(leer_tiempo('', '42', '30')).toBe(2550);
-        expect(leer_tiempo('', '60', '0')).toBeNaN();
     });
 
     it('elige el mejor tiempo estimado en una distancia', () =>
@@ -137,8 +130,6 @@ describe('calculos_running', () =>
         expect(validar_carrera(base_val, '2026-10-15')).toBeNull();
         expect(validar_carrera({ ...base_val, km: 1001 }, '2026-10-15')?.campo).toBe('km');
         expect(validar_carrera({ ...base_val, tiempo_seg: 100 * 3600 }, '2026-10-15')?.campo).toBe('tiempo');
-        expect(leer_tiempo('99', '00', '00')).toBe(99 * 3600);
-        expect(leer_tiempo('100', '00', '00')).toBeNaN();
     });
 
     it('lista próximas salidas sin repetir un día ya corrido', () =>
