@@ -1,10 +1,10 @@
 // IMPORTACIONES
-import { ejercicios_inferior, ejercicios_superior, encabezados_split, factores_nivel, planes_semanales } from '@/datos/plantillas_rutina'; // Plantillas de VIRTUS
+import { ejercicios_inferior, ejercicios_superior, encabezados_split, factores_nivel, planes_semanales, titulo_marca } from '@/datos/plantillas_rutina'; // Plantillas de VIRTUS
 import { maquinas } from '@/datos/maquinas'; // Ejercicios del escáner
 import { clave_fecha, dia_semana, dias_entre, fecha_de_clave, sumar_dias } from './fechas'; // Fechas
 import { formatear_kg, formatear_numero, primer_entero } from './formato'; // Formato de texto
 import { redondear_2_5 } from './numeros'; // Redondeo a discos
-import type { Borrador, DiaPlan, Disciplina, EjercicioBorrador, EjercicioRegistrado, Nivel, SesionHistorial, UltimaVez, UsuarioAtleta } from '@/tipos/dominio'; // Tipos de dominio
+import type { Borrador, DiaPlan, Disciplina, EjercicioBorrador, EjercicioRegistrado, Nivel, RecordPersonal, Rutina, SesionHistorial, TipoSplit, UltimaVez, UsuarioAtleta } from '@/tipos/dominio'; // Tipos de dominio
 
 // TIPOS
 export interface EjercicioPlantilla
@@ -34,6 +34,15 @@ export interface ResultadoEjercicio
     logrado: boolean;
 }
 
+// VARIABLES
+// Plan personalizado: cada día es Upper Body, Lower Body o descanso (null). El atleta arma sus variantes de cada
+// tipo (Upper A, Upper B…) y elige cuál toca cada día; nunca se usa la plantilla de VIRTUS.
+// Un día guarda el id de la variante, o la marca genérica del tipo si aún no elige variante.
+export const dia_upper = 'tipo:upper';
+export const dia_lower = 'tipo:lower';
+export const nombres_split_propio: Record<string, TipoSplit> = { [dia_upper]: 'Upper Body', [dia_lower]: 'Lower Body' };
+export const tipos_split: readonly TipoSplit[] = ['Upper Body', 'Lower Body'];
+
 // FUNCIONES
 // Plan semanal de la disciplina (Hipertrofia si no hay)
 export function plan_de(disciplina_val: Disciplina | undefined)
@@ -45,6 +54,153 @@ export function plan_de(disciplina_val: Disciplina | undefined)
 export function dia_plan(disciplina_val: Disciplina | undefined, fecha_val: Date): DiaPlan
 {
     return plan_de(disciplina_val)[dia_semana(fecha_val)];
+}
+
+// "Pecho · Espalda · 5 ejercicios" de un split
+export function detalle_split(rutina_val: Rutina)
+{
+    const grupos_val = rutina_val.grupos?.length ? rutina_val.grupos.join(' · ') : 'Split propio'; // Grupos musculares
+
+    return `${grupos_val} · ${rutina_val.ejercicios.length} ejercicio${rutina_val.ejercicios.length === 1 ? '' : 's'}`;
+}
+
+// Tipo de un split: el guardado o, en splits anteriores a las variantes, el que sugieren su nombre y sus grupos
+export function tipo_de_split(rutina_val: Rutina): TipoSplit
+{
+    const inferiores_val = ['Cuádriceps', 'Isquios', 'Glúteo', 'Pantorrilla']; // Grupos de tren inferior
+    const grupos_val = rutina_val.grupos ?? []; // Grupos marcados
+
+    if (rutina_val.tipo)
+    {
+        return rutina_val.tipo;
+    }
+
+    if (/lower|pierna|inferior/i.test(rutina_val.nombre))
+    {
+        return 'Lower Body';
+    }
+
+    if (/upper|superior|torso/i.test(rutina_val.nombre))
+    {
+        return 'Upper Body';
+    }
+
+    return grupos_val.filter((grupo_val) => inferiores_val.includes(grupo_val)).length > grupos_val.length / 2 ? 'Lower Body' : 'Upper Body';
+}
+
+// Variantes de un tipo (Upper A, Upper B…), en el orden en que se crearon
+export function splits_de_tipo(rutinas_val: Rutina[], tipo_val: string)
+{
+    return rutinas_val.filter((rutina_val) => tipo_de_split(rutina_val) === tipo_val);
+}
+
+// Nombre de una variante: el tipo fijo y, si hay, la descripción que escribe el atleta → "Upper Body (Pecho y espalda)"
+export function nombre_variante(tipo_val: TipoSplit, descripcion_val: string)
+{
+    const texto_val = descripcion_val.trim(); // Descripción
+
+    return texto_val ? `${tipo_val} (${texto_val})` : tipo_val;
+}
+
+// Descripción de una variante a partir de su nombre; los nombres anteriores ("Upper A") pasan completos como descripción
+export function descripcion_variante(rutina_val: Rutina)
+{
+    const tipo_val = tipo_de_split(rutina_val); // Upper o Lower
+    const coincidencia_val = rutina_val.nombre.match(/^(?:Upper|Lower) Body \((.*)\)$/); // "Upper Body (…)"
+
+    if (rutina_val.nombre === tipo_val)
+    {
+        return '';
+    }
+
+    return coincidencia_val ? coincidencia_val[1] : rutina_val.nombre;
+}
+
+// Nombre para una variante creada sola al registrar: "Upper Body" si está libre, si no "Upper Body (2)", "(3)"…
+export function siguiente_nombre_split(rutinas_val: Rutina[], tipo_val: TipoSplit)
+{
+    const usados_val = new Set(rutinas_val.map((rutina_val) => rutina_val.nombre.toLocaleLowerCase('es'))); // Nombres ocupados
+    let numero_val = 2; // Siguiente número
+
+    if (!usados_val.has(tipo_val.toLocaleLowerCase('es')))
+    {
+        return tipo_val;
+    }
+
+    while (usados_val.has(nombre_variante(tipo_val, String(numero_val)).toLocaleLowerCase('es')))
+    {
+        numero_val = numero_val + 1;
+    }
+
+    return nombre_variante(tipo_val, String(numero_val));
+}
+
+// Día del plan personalizado: una variante concreta, un tipo sin variante elegida o descanso (null)
+function dia_propio(valor_val: string | null | undefined, rutinas_val: Rutina[]): DiaPlan
+{
+    const tipo_val = valor_val ? nombres_split_propio[valor_val] : undefined; // Upper o Lower genérico
+    const rutina_val = rutinas_val.find((rutina_item) => rutina_item.id === valor_val) ?? (tipo_val ? splits_de_tipo(rutinas_val, tipo_val)[0] : undefined); // Variante elegida, o la primera del tipo (la que se registrará)
+
+    if (rutina_val)
+    {
+        return ['fuerza', rutina_val.nombre, `${tipo_de_split(rutina_val)} · ${detalle_split(rutina_val)}`];
+    }
+
+    return tipo_val ? ['fuerza', tipo_val, 'Aún sin ejercicios: ármalo'] : ['descanso', 'Descanso', 'Recuperación'];
+}
+
+// Plan semanal del atleta: la plantilla de su disciplina o el que armó él mismo.
+// Si personaliza y aún no asigna sus días, no se le impone la plantilla: los días quedan sin asignar.
+export function plan_atleta(atleta_val: Pick<UsuarioAtleta, 'disciplina' | 'rutina' | 'datos'>): readonly DiaPlan[]
+{
+    const asignado_val = atleta_val.datos.plan_semanal; // Lo elegido para cada día
+
+    if (atleta_val.rutina !== 'propia')
+    {
+        return plan_de(atleta_val.disciplina);
+    }
+
+    if (!asignado_val)
+    {
+        return Array.from({ length: 7 }, (): DiaPlan => ['fuerza', 'Sin asignar', 'Elige qué entrenar']);
+    }
+
+    return Array.from({ length: 7 }, (_, indice_val) => dia_propio(asignado_val[indice_val], atleta_val.datos.rutinas));
+}
+
+// ¿Eligió personalizar su plan pero aún no arma ningún split? Entonces no hay nada que registrar todavía
+export function sin_splits_propios(atleta_val: Pick<UsuarioAtleta, 'rutina' | 'datos'>)
+{
+    return atleta_val.rutina === 'propia' && !atleta_val.datos.rutinas.length;
+}
+
+// Día del plan del atleta que toca en una fecha
+export function dia_plan_atleta(atleta_val: Pick<UsuarioAtleta, 'disciplina' | 'rutina' | 'datos'>, fecha_val: Date): DiaPlan
+{
+    return plan_atleta(atleta_val)[dia_semana(fecha_val)];
+}
+
+// Tipo personalizado que toca en una fecha ('Upper Body', 'Lower Body' o null si es descanso o no hay plan)
+export function tipo_del_dia(atleta_val: Pick<UsuarioAtleta, 'rutina' | 'datos'>, fecha_val: Date): TipoSplit | null
+{
+    const valor_val = atleta_val.rutina === 'propia' ? atleta_val.datos.plan_semanal?.[dia_semana(fecha_val)] : null; // Lo asignado
+    const rutina_val = atleta_val.datos.rutinas.find((rutina_item) => rutina_item.id === valor_val); // Variante elegida
+
+    if (rutina_val)
+    {
+        return tipo_de_split(rutina_val);
+    }
+
+    return valor_val ? (nombres_split_propio[valor_val] as TipoSplit | undefined) ?? null : null;
+}
+
+// Variante que toca en una fecha: la elegida o la primera de su tipo; null si es descanso o aún no arma ninguna
+export function split_del_dia(atleta_val: Pick<UsuarioAtleta, 'rutina' | 'datos'>, fecha_val: Date): Rutina | null
+{
+    const valor_val = atleta_val.rutina === 'propia' ? atleta_val.datos.plan_semanal?.[dia_semana(fecha_val)] : null; // Lo asignado
+    const tipo_val = tipo_del_dia(atleta_val, fecha_val); // Upper o Lower
+
+    return atleta_val.datos.rutinas.find((rutina_val) => rutina_val.id === valor_val) ?? (tipo_val ? splits_de_tipo(atleta_val.datos.rutinas, tipo_val)[0] ?? null : null);
 }
 
 // "3 × 10 · 80 kg"
@@ -109,15 +265,23 @@ export function resumen_sesion(borrador_val: Borrador): ResumenSesion
     };
 }
 
-// ¿Hay alguna sesión registrada en esa fecha?
+// ¿Hay alguna sesión registrada en esa fecha? Las marcas sueltas de Récords no cuentan como entrenamiento
 export function hizo_sesion(historial_val: SesionHistorial[], clave_val: string)
 {
-    return historial_val.some((sesion_val) => sesion_val.fecha === clave_val);
+    return historial_val.some((sesion_val) => sesion_val.fecha === clave_val && sesion_val.titulo !== titulo_marca);
 }
 
-// Días seguidos con sesión; los descansos del plan no rompen la racha (streak de legacy)
-export function calc_racha(historial_val: SesionHistorial[], disciplina_val: Disciplina, hoy_val: Date)
+// Sesión de fuerza registrada en una fecha (solo se permite una por día; las marcas sueltas no cuentan)
+export function sesion_fuerza_del_dia(historial_val: SesionHistorial[], clave_val: string)
 {
+    return historial_val.find((sesion_val) => sesion_val.tipo === 'Fuerza' && sesion_val.fecha === clave_val && sesion_val.titulo !== titulo_marca);
+}
+
+// Días seguidos con sesión; los descansos del plan no rompen la racha (streak de legacy).
+// Recibe la disciplina (plantilla) o el plan semanal ya resuelto del atleta.
+export function calc_racha(historial_val: SesionHistorial[], plan_o_disciplina: Disciplina | readonly DiaPlan[], hoy_val: Date)
+{
+    const plan_val = typeof plan_o_disciplina === 'string' ? plan_de(plan_o_disciplina) : plan_o_disciplina; // Plan de la semana
     let racha_val = 0; // Días contados
     let fecha_val = new Date(hoy_val); // Día que se revisa
 
@@ -130,7 +294,7 @@ export function calc_racha(historial_val: SesionHistorial[], disciplina_val: Dis
     // Recorre hacia atrás hasta 120 días
     for (let indice_val = 0; indice_val < 120; indice_val++)
     {
-        const descanso_val = dia_plan(disciplina_val, fecha_val)[0] === 'descanso'; // Día de descanso del plan
+        const descanso_val = plan_val[dia_semana(fecha_val)][0] === 'descanso'; // Día de descanso del plan
 
         if (hizo_sesion(historial_val, clave_fecha(fecha_val)))
         {
@@ -147,27 +311,28 @@ export function calc_racha(historial_val: SesionHistorial[], disciplina_val: Dis
     return racha_val;
 }
 
-// Encabezado y etiquetas del split del día (splitInfo de legacy)
-export function info_split(borrador_val: Borrador, disciplina_val: Disciplina, creado_val: string, hoy_val: Date)
+// Encabezado y etiquetas del split del día (splitInfo de legacy); los splits propios muestran sus grupos musculares
+export function info_split(borrador_val: Borrador, atleta_val: UsuarioAtleta, hoy_val: Date)
 {
     const titulo_val = borrador_val.titulo; // Nombre de la sesión
+    const plan_val = plan_atleta(atleta_val); // Plan de la semana
+    const dias_entreno = plan_val.map((dia_val, indice_val) => [dia_val, indice_val] as const).filter(([dia_val]) => dia_val[0] !== 'descanso'); // Días con entrenamiento
+    const posicion_hoy = dias_entreno.findIndex(([, indice_val]) => indice_val === dia_semana(hoy_val)); // Día del plan que es hoy
+    const semana_val = Math.max(1, Math.floor(dias_entre(fecha_de_clave(atleta_val.creado), hoy_val) / 7) + 1); // Semana desde que creó la cuenta
+    const etiquetas_val = [`Semana ${semana_val}`, posicion_hoy >= 0 ? `Día ${posicion_hoy + 1} de ${dias_entreno.length}` : 'Sesión extra']; // Semana y día
+    let encabezado_val = encabezados_split[titulo_val]
+        || (/inferior/i.test(titulo_val) ? encabezados_split['Lower Body'] : /Upper/i.test(titulo_val) ? encabezados_split['Upper Body'] : `${titulo_val.toUpperCase()} — Cuerpo completo`); // Grupos musculares
 
-    // Rutina propia: sin etiquetas
+
+    // Split propio: sus grupos musculares
     if (borrador_val.clave.startsWith('r:'))
     {
-        return { encabezado: `${titulo_val.toUpperCase()} — Rutina propia`, etiquetas: [] as string[] };
+        const grupos_val = atleta_val.datos.rutinas.find((rutina_val) => rutina_val.id === borrador_val.clave.slice(2))?.grupos ?? []; // Grupos del split
+
+        encabezado_val = `${titulo_val.toUpperCase()} — ${grupos_val.length ? grupos_val.join(' · ') : 'Split propio'}`;
     }
 
-    const encabezado_val = encabezados_split[titulo_val]
-        || (/inferior/i.test(titulo_val) ? encabezados_split['Lower Body'] : /Upper/i.test(titulo_val) ? encabezados_split['Upper Body'] : `${titulo_val.toUpperCase()} — Cuerpo completo`); // Grupos musculares
-    const dias_entreno = plan_de(disciplina_val).map((dia_val, indice_val) => [dia_val, indice_val] as const).filter(([dia_val]) => dia_val[0] !== 'descanso'); // Días con entrenamiento
-    const posicion_hoy = dias_entreno.findIndex(([, indice_val]) => indice_val === dia_semana(hoy_val)); // Día del plan que es hoy
-    const semana_val = Math.max(1, Math.floor(dias_entre(fecha_de_clave(creado_val), hoy_val) / 7) + 1); // Semana desde que creó la cuenta
-
-    return {
-        encabezado: encabezado_val,
-        etiquetas: [`Semana ${semana_val}`, posicion_hoy >= 0 ? `Día ${posicion_hoy + 1} de ${dias_entreno.length}` : 'Sesión extra'],
-    };
+    return { encabezado: encabezado_val, etiquetas: etiquetas_val };
 }
 
 // Ejercicio nuevo del borrador con sus series precargadas (mkEx de legacy)
@@ -182,7 +347,7 @@ export function crear_ejercicio_borrador(nombre_val: string, series_val: number,
     };
 }
 
-// Título visible de una clave de sesión ('t:Upper Body' o 'r:<id>')
+// Título visible de una clave de sesión ('t:Upper Body' plantilla, 'r:<id>' split propio o 'l:Upper Body' propio sin armar)
 export function titulo_de_clave(clave_val: string, atleta_val: UsuarioAtleta)
 {
     if (clave_val.startsWith('r:'))
@@ -197,6 +362,13 @@ export function titulo_de_clave(clave_val: string, atleta_val: UsuarioAtleta)
 export function construir_ejercicios(clave_val: string, atleta_val: UsuarioAtleta): EjercicioBorrador[]
 {
     const es_rutina = clave_val.startsWith('r:'); // Rutina propia o plantilla
+
+    // Upper o Lower personalizado que aún no arma: empieza vacío
+    if (clave_val.startsWith('l:'))
+    {
+        return [];
+    }
+
     const base_lista = es_rutina
         ? (atleta_val.datos.rutinas.find((rutina_val) => rutina_val.id === clave_val.slice(2))?.ejercicios ?? []).map((ejercicio_val) => ({ ...ejercicio_val, objetivo: ejercicio_val.reps_objetivo ?? ejercicio_val.reps }))
         : ejercicios_para(clave_val.slice(2), atleta_val.disciplina, atleta_val.nivel).map((ejercicio_val) => ({ ...ejercicio_val, objetivo: ejercicio_val.reps })); // Lista base
@@ -214,19 +386,52 @@ export function construir_ejercicios(clave_val: string, atleta_val: UsuarioAtlet
     });
 }
 
+// Borrador para corregir una sesión ya registrada: sus series tal como se guardaron
+export function borrador_desde_sesion(sesion_val: SesionHistorial, atleta_val: UsuarioAtleta): Borrador
+{
+    const rutina_val = atleta_val.datos.rutinas.find((rutina_item) => rutina_item.nombre === sesion_val.titulo); // Split con ese nombre
+
+    return {
+        fecha: sesion_val.fecha,
+        clave: rutina_val ? 'r:' + rutina_val.id : (atleta_val.rutina === 'propia' ? 'l:' : 't:') + sesion_val.titulo,
+        titulo: sesion_val.titulo,
+        duracion_min: sesion_val.duracion_min,
+        ejercicios: (sesion_val.ejercicios ?? []).map((ejercicio_val) => ({
+            nombre: ejercicio_val.nombre,
+            reps_objetivo: ejercicio_val.reps_objetivo || String(ejercicio_val.reps),
+            peso_asignado: ejercicio_val.peso_asignado,
+            series: ejercicio_val.series.map((serie_val) => ({ peso_asignado: serie_val.peso_asignado, peso: serie_val.peso, reps: serie_val.reps })),
+            pista: 'Registrado · corrige lo que haga falta',
+            ...(ejercicio_val.nota ? { nota: ejercicio_val.nota } : {}),
+        })),
+        notas: sesion_val.notas ?? '',
+        rpe: sesion_val.rpe ?? null,
+        guardado_en: null,
+        id_sesion: sesion_val.id_sesion,
+    };
+}
+
 // Clave de sesión que se propone hoy (defaultKey de legacy)
 export function clave_por_defecto(atleta_val: UsuarioAtleta, hoy_val: Date)
 {
-    const propias_val = atleta_val.rutina === 'propia'; // Usa rutinas propias
-
-    if (propias_val && atleta_val.datos.rutinas.length)
+    // Personalizado: la variante que toca (o la primera si es descanso), nunca la plantilla de VIRTUS
+    if (atleta_val.rutina === 'propia')
     {
-        return 'r:' + atleta_val.datos.rutinas[0].id;
+        const split_hoy = split_del_dia(atleta_val, hoy_val); // Variante del día
+
+        if (split_hoy)
+        {
+            return 'r:' + split_hoy.id;
+        }
+
+        const primera_val = atleta_val.datos.rutinas[0]; // Sin variante para hoy: la primera que armó
+
+        return primera_val ? 'r:' + primera_val.id : 'l:' + (tipo_del_dia(atleta_val, hoy_val) ?? 'Upper Body');
     }
 
     const [tipo_val, titulo_val] = dia_plan(atleta_val.disciplina, hoy_val); // Lo que toca hoy
 
-    return !propias_val && tipo_val === 'fuerza' ? 't:' + titulo_val : 't:Upper Body';
+    return tipo_val === 'fuerza' ? 't:' + titulo_val : 't:Upper Body';
 }
 
 // Opciones del selector de sesión: [clave, texto] (sessionOpts de legacy)
@@ -234,9 +439,24 @@ export function opciones_sesion(atleta_val: UsuarioAtleta, hoy_val: Date)
 {
     const opciones_val: [string, string][] = []; // Plantillas
     const [tipo_val, titulo_val] = dia_plan(atleta_val.disciplina, hoy_val); // Lo que toca hoy
-    const propias_val = atleta_val.rutina === 'propia'; // Usa rutinas propias
 
-    if (!propias_val && tipo_val === 'fuerza')
+    // Personalizado: solo las variantes que ya armó (la de hoy primero); nunca un split que aún no personaliza
+    if (atleta_val.rutina === 'propia')
+    {
+        const split_hoy = split_del_dia(atleta_val, hoy_val); // Variante del día
+        const propias_val: [string, string][] = []; // Opciones
+
+        for (const tipo_val of tipos_split)
+        {
+            const variantes_val = splits_de_tipo(atleta_val.datos.rutinas, tipo_val); // Upper A, Upper B…
+
+            variantes_val.forEach((rutina_val) => propias_val.push(['r:' + rutina_val.id, (rutina_val.nombre.startsWith(tipo_val) ? rutina_val.nombre : `${rutina_val.nombre} · ${tipo_val}`) + (rutina_val.id === split_hoy?.id ? ' · hoy' : '')]));
+        }
+
+        return propias_val.sort((a_val, b_val) => Number(b_val[0] === 'r:' + split_hoy?.id) - Number(a_val[0] === 'r:' + split_hoy?.id));
+    }
+
+    if (tipo_val === 'fuerza')
     {
         opciones_val.push(['t:' + titulo_val, titulo_val]);
     }
@@ -250,15 +470,99 @@ export function opciones_sesion(atleta_val: UsuarioAtleta, hoy_val: Date)
         }
     }
 
-    const mias_val: [string, string][] = atleta_val.datos.rutinas.map((rutina_val) => ['r:' + rutina_val.id, rutina_val.nombre + ' · mía']); // Rutinas propias
-
-    return propias_val ? mias_val.concat(opciones_val) : opciones_val.concat(mias_val);
+    return opciones_val;
 }
 
-// Sesiones de fuerza con detalle de ejercicios, de la más antigua a la más reciente
-export function sesiones_fuerza(historial_val: SesionHistorial[])
+// Sesiones de fuerza con detalle de ejercicios (incluye marcas sueltas), de la más antigua a la más reciente
+function sesiones_con_ejercicios(historial_val: SesionHistorial[])
 {
     return historial_val.filter((sesion_val) => sesion_val.tipo === 'Fuerza' && sesion_val.ejercicios).sort((a_val, b_val) => a_val.fecha.localeCompare(b_val.fecha));
+}
+
+// Sesiones de fuerza con detalle de ejercicios, de la más antigua a la más reciente; sin las marcas sueltas de Récords
+export function sesiones_fuerza(historial_val: SesionHistorial[])
+{
+    return sesiones_con_ejercicios(historial_val).filter((sesion_val) => sesion_val.titulo !== titulo_marca);
+}
+
+// 1RM estimado con la fórmula de Epley, redondeado a 0.5 kg
+export function estimar_1rm(peso_val: number, reps_val: number)
+{
+    if (reps_val <= 1)
+    {
+        return peso_val;
+    }
+
+    return Math.round(peso_val * (1 + reps_val / 30) * 2) / 2;
+}
+
+// Récords por ejercicio a partir del historial: mejor peso (a igual peso, más reps), la fecha y el mejor peso anterior.
+// El historial manda: si se corrige una sesión, el récord baja. Solo se conservan los récords previos
+// de ejercicios que no aparecen en el historial (por ejemplo, los de datos de ejemplo).
+export function calcular_records(historial_val: SesionHistorial[], previos_val: RecordPersonal[]): RecordPersonal[]
+{
+    const marcas_val = new Map<string, { fecha: string; peso: number; reps: number }[]>(); // Mejor serie de cada día por ejercicio
+
+    // Mejor serie de cada ejercicio en cada sesión
+    for (const sesion_val of sesiones_con_ejercicios(historial_val))
+    {
+        for (const ejercicio_val of sesion_val.ejercicios ?? [])
+        {
+            const series_val = ejercicio_val.series.length ? ejercicio_val.series : [{ peso: ejercicio_val.peso, reps: ejercicio_val.reps }]; // Series registradas
+            const mejor_val = series_val.reduce((mejor_item, serie_val) => (serie_val.peso > mejor_item.peso || (serie_val.peso === mejor_item.peso && serie_val.reps > mejor_item.reps) ? serie_val : mejor_item)); // Serie más pesada
+
+            if (mejor_val.peso > 0)
+            {
+                marcas_val.set(ejercicio_val.nombre, [...(marcas_val.get(ejercicio_val.nombre) ?? []), { fecha: sesion_val.fecha, peso: mejor_val.peso, reps: mejor_val.reps }]);
+            }
+        }
+    }
+
+    const calculados_val = new Map<string, RecordPersonal>(); // Récord calculado por ejercicio
+
+    // Récord y marca anterior de cada ejercicio
+    for (const [nombre_val, lista_val] of marcas_val)
+    {
+        const mejor_val = lista_val.reduce((mejor_item, marca_val) => (marca_val.peso > mejor_item.peso || (marca_val.peso === mejor_item.peso && marca_val.reps > mejor_item.reps) ? marca_val : mejor_item)); // Primera vez que logró la mejor marca
+        const anteriores_val = lista_val.filter((marca_val) => marca_val.fecha < mejor_val.fecha).map((marca_val) => marca_val.peso); // Pesos de días anteriores
+
+        calculados_val.set(nombre_val, { nombre: nombre_val, valor: mejor_val.peso, previo: anteriores_val.length ? Math.max(...anteriores_val) : mejor_val.peso, fecha: mejor_val.fecha, reps: mejor_val.reps });
+    }
+
+    const resultado_val = previos_val.map((previo_val) =>
+    {
+        const calculado_val = calculados_val.get(previo_val.nombre); // Récord del historial
+
+        calculados_val.delete(previo_val.nombre);
+
+        return calculado_val ?? previo_val;
+    }); // Récords que ya existían, en su orden
+
+    return [...resultado_val, ...calculados_val.values()];
+}
+
+// "Última vez" de cada ejercicio a partir del historial. Lo previo sin fecha (carga sugerida inicial) se conserva;
+// lo que tenía fecha salió de una sesión y se recalcula, así una corrección o un ejercicio quitado se reflejan.
+// Las marcas sueltas de Récords no cuentan: precargarían una sola serie pesada en la siguiente sesión.
+export function calcular_ultima_vez(historial_val: SesionHistorial[], previa_val: Record<string, UltimaVez>): Record<string, UltimaVez>
+{
+    const resultado_val: Record<string, UltimaVez> = Object.fromEntries(Object.entries(previa_val).filter(([, ultima_item]) => !ultima_item.fecha)); // Ejercicio → última vez
+
+    // Las sesiones van de la más antigua a la más reciente: la última escritura gana
+    for (const sesion_val of sesiones_fuerza(historial_val))
+    {
+        for (const ejercicio_val of sesion_val.ejercicios ?? [])
+        {
+            const actual_val = resultado_val[ejercicio_val.nombre]; // Lo que había
+
+            if (!actual_val?.fecha || sesion_val.fecha >= actual_val.fecha)
+            {
+                resultado_val[ejercicio_val.nombre] = { series: ejercicio_val.series_hechas, reps: ejercicio_val.reps, peso: ejercicio_val.peso, fecha: sesion_val.fecha };
+            }
+        }
+    }
+
+    return resultado_val;
 }
 
 // Cumplimiento de un ejercicio contra lo asignado (exResult de legacy)
@@ -324,10 +628,89 @@ export function texto_peso(kilos_val: number)
     return kilos_val ? formatear_kg(kilos_val) : 'Sin peso';
 }
 
-// Nombres para el autocompletado y el selector: plantillas, máquinas y lo ya registrado (exCatalog de legacy)
+// Nombres para el autocompletado y el selector: plantillas, máquinas con sus ejercicios y lo ya registrado (exCatalog de legacy)
 export function catalogo_ejercicios(atleta_val: UsuarioAtleta)
 {
     const nombres_base = [...ejercicios_superior, ...ejercicios_inferior].map(([nombre_val]) => nombre_val as string); // Plantillas
+    const nombres_maquinas = maquinas.flatMap((maquina_val) => [maquina_val.nombre, ...maquina_val.ejercicios.map((ejercicio_val) => ejercicio_val.nombre)]); // Máquinas del escáner
 
-    return [...new Set(nombres_base.concat(maquinas.map((maquina_val) => maquina_val.nombre), Object.keys(atleta_val.datos.ultima_vez)))].sort();
+    return [...new Set([...nombres_base, ...nombres_maquinas, ...Object.keys(atleta_val.datos.ultima_vez)])].sort((a_val, b_val) => a_val.localeCompare(b_val, 'es'));
+}
+
+// Upper o Lower de un ejercicio: por la plantilla, por el grupo de su máquina o por palabras clave; null si no se sabe
+export function tipo_de_ejercicio(nombre_val: string): TipoSplit | null
+{
+    const musculos_inferiores = /cu[aá]driceps|gl[uú]te|isquio|pantorrilla|femoral/i; // Músculos de tren inferior
+
+    if (ejercicios_superior.some(([nombre_item]) => nombre_item === nombre_val))
+    {
+        return 'Upper Body';
+    }
+
+    if (ejercicios_inferior.some(([nombre_item]) => nombre_item === nombre_val))
+    {
+        return 'Lower Body';
+    }
+
+    // Máquinas del escáner: su grupo, o el músculo del ejercicio en las multiuso
+    for (const maquina_val of maquinas)
+    {
+        const ejercicio_val = maquina_val.ejercicios.find((ejercicio_item) => ejercicio_item.nombre === nombre_val); // Ejercicio de la máquina
+
+        if (maquina_val.nombre !== nombre_val && !ejercicio_val)
+        {
+            continue;
+        }
+
+        if (maquina_val.grupo === 'Multiuso' && ejercicio_val)
+        {
+            return musculos_inferiores.test(ejercicio_val.musculo) ? 'Lower Body' : 'Upper Body';
+        }
+
+        return maquina_val.grupo === 'Tren inferior' ? 'Lower Body' : 'Upper Body';
+    }
+
+    // Ejercicios escritos por el atleta
+    if (/sentadilla|prensa|pierna|femoral|cu[aá]driceps|gl[uú]te|zancada|peso muerto|tal[oó]n|pantorrilla|gemelo|abduc|aduc|hip thrust|isquio|b[uú]lgara|step|squat|leg/i.test(nombre_val))
+    {
+        return 'Lower Body';
+    }
+
+    if (/press|remo|jal[oó]n|dominada|curl|tr[ií]ceps|b[ií]ceps|pecho|hombro|apertura|elevaci[oó]n lateral|fondo|lagartija|pull|push|militar|face pull|pec/i.test(nombre_val))
+    {
+        return 'Upper Body';
+    }
+
+    return null;
+}
+
+// Catálogo de un tipo: solo ejercicios de Upper o de Lower; los que no se pueden clasificar aparecen si el atleta ya los usó en ese tipo
+export function catalogo_por_tipo(atleta_val: UsuarioAtleta, tipo_val: TipoSplit)
+{
+    const usados_tipo = new Set(splits_de_tipo(atleta_val.datos.rutinas, tipo_val).flatMap((rutina_val) => rutina_val.ejercicios.map((ejercicio_val) => ejercicio_val.nombre))); // Ya usados en ese tipo
+
+    return catalogo_ejercicios(atleta_val).filter((nombre_val) =>
+    {
+        const tipo_ejercicio = tipo_de_ejercicio(nombre_val); // Clasificación
+
+        return tipo_ejercicio ? tipo_ejercicio === tipo_val : usados_tipo.has(nombre_val);
+    });
+}
+
+// Tipo de la sesión que se registra: el del split propio o el que dice su título; null si no es Upper ni Lower
+export function tipo_de_sesion(borrador_val: Borrador, atleta_val: UsuarioAtleta): TipoSplit | null
+{
+    const rutina_val = borrador_val.clave.startsWith('r:') ? atleta_val.datos.rutinas.find((rutina_item) => rutina_item.id === borrador_val.clave.slice(2)) : undefined; // Split propio
+
+    if (rutina_val)
+    {
+        return tipo_de_split(rutina_val);
+    }
+
+    if (/lower|inferior/i.test(borrador_val.titulo))
+    {
+        return 'Lower Body';
+    }
+
+    return /upper|superior/i.test(borrador_val.titulo) ? 'Upper Body' : null;
 }

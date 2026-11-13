@@ -316,7 +316,9 @@ async function entrar_con_sesion(usuario_auth: User): Promise<Usuario>
 
     const remoto_val = await cargar_usuario(usuario_auth); // Perfil de Supabase
     const local_val = useCuenta.getState().usuarios[remoto_val.correo]; // Copia previa en el navegador
-    const usuario_val: Usuario = local_val?.rol === remoto_val.rol ? { ...local_val, nombre: remoto_val.nombre, hash: null } as Usuario : remoto_val; // Usuario final
+    // Nombre y, en atletas, el modo de plan (plantilla o personalizado) mandan desde Supabase: una copia vieja del navegador
+    // (por ejemplo, de una cuenta anterior con el mismo correo) no debe imponer la plantilla
+    const usuario_val: Usuario = local_val?.rol === remoto_val.rol ? { ...local_val, nombre: remoto_val.nombre, hash: null, ...(remoto_val.rol === 'atleta' ? { rutina: remoto_val.rutina } : {}) } as Usuario : remoto_val; // Usuario final
 
     useCuenta.setState((estado) => ({ usuarios: { ...estado.usuarios, [usuario_val.correo]: usuario_val } }));
     abrir_sesion(usuario_val);
@@ -403,8 +405,26 @@ export async function verificar_sesion()
     try
     {
         const { data: datos_val } = await obtener_supabase().auth.getSession(); // Sesión guardada
+        const usuario_auth = datos_val.session?.user; // Usuario de Supabase
 
-        return datos_val.session?.user.email === useCuenta.getState().correo_activo;
+        if (!usuario_auth || usuario_auth.email !== useCuenta.getState().correo_activo)
+        {
+            return false;
+        }
+
+        // El modo de plan vive en Supabase: una copia vieja del navegador no debe imponer la plantilla de VIRTUS
+        const rutina_val: ModoRutina = (usuario_auth.user_metadata as MetadatosRegistro).rutina === 'propia' ? 'propia' : 'plantilla'; // Modo guardado en la cuenta
+        const activo_val = useCuenta.getState().usuarios[usuario_auth.email]; // Copia del navegador
+
+        if (activo_val?.rol === 'atleta' && activo_val.rutina !== rutina_val)
+        {
+            modificar_activo<UsuarioAtleta>((copia_val) =>
+            {
+                copia_val.rutina = rutina_val;
+            });
+        }
+
+        return true;
     }
     catch
     {
@@ -456,6 +476,25 @@ export function eliminar_cuenta()
         return { borradores: borradores_val, temporal: null, abiertos: null, enfocado: 0 };
     });
     obtener_supabase().auth.signOut().catch(() => null); // Sin conexión el token vence solo
+}
+
+// Guarda si el atleta usa la plantilla de VIRTUS o personaliza su plan. Vive en los metadatos de Supabase Auth
+// (completar_perfil lo lee al entrar), así que primero se escribe allí y luego en el dispositivo.
+export async function guardar_modo_rutina(modo_val: ModoRutina): Promise<boolean>
+{
+    const { error } = await obtener_supabase().auth.updateUser({ data: { rutina: modo_val } }); // Metadatos de la cuenta
+
+    if (error)
+    {
+        return false;
+    }
+
+    modificar_activo<UsuarioAtleta>((copia_val) =>
+    {
+        copia_val.rutina = modo_val;
+    });
+
+    return true;
 }
 
 // Cambia nombre y, si se pide, la contraseña (en Supabase); los cambios extra van en el mutador

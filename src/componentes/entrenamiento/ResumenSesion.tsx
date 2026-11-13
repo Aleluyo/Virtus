@@ -19,7 +19,7 @@ export default function ResumenSesion({ sesion }: PropsResumenSesion)
     {
         return (
             <>
-                <Kpi etiqueta="Volumen" valor={formatear_numero(sesion.volumen ?? 0)} unidad="kg" />
+                <Kpi etiqueta="Ejercicios" valor={sesion.ejercicios?.length ?? '—'} />
                 <Kpi etiqueta="Series" valor={sesion.series} />
                 <Kpi etiqueta="Sensaciones" valor={sesion.sensaciones} unidad="/10" />
             </>

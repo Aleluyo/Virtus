@@ -6,7 +6,8 @@ import { notificar } from '@/estado/useNotificacion'; // Avisos
 import { modificar_activo, modificar_usuario, useCoachActivo, useUsuarios } from '@/servicios/cuenta'; // Cuentas
 import { calc_cumplimiento, resultado_ejercicio, sesiones_fuerza, texto_peso } from '@/lib/calculos_entrenamiento'; // Cumplimiento
 import { clave_fecha, dias_entre, fecha_de_clave, fecha_mas_reciente, formatear_fecha, sumar_dias } from '@/lib/fechas'; // Fechas
-import { formatear_kg, formatear_numero } from '@/lib/formato'; // Formato de texto
+import { formatear_kg } from '@/lib/formato'; // Formato de texto
+import { crear_id } from '@/lib/numeros'; // Ids de las notas
 import type { PreferenciasCoach, Usuario, UsuarioAtleta, UsuarioCoach, VideoTecnica } from '@/tipos/dominio'; // Tipos de dominio
 
 // TIPOS
@@ -94,7 +95,7 @@ export function eventos_coach(clientes_val: UsuarioAtleta[], preferencias_val: P
         {
             for (const sesion_val of atleta_val.datos.historial.filter((item_val) => item_val.fecha >= desde_7 && item_val.tipo === 'Fuerza').slice(-1))
             {
-                eventos_val.push({ id: `h:${atleta_val.correo}:${sesion_val.fecha}:${sesion_val.titulo}`, tipo: 'entreno', fecha: sesion_val.fecha, atleta: atleta_val, texto: `${nombre_corto} registró ${sesion_val.titulo}`, detalle: `${sesion_val.series} series · ${formatear_numero(sesion_val.volumen ?? 0)} kg`, href: href_ficha(atleta_val, 'rutina') });
+                eventos_val.push({ id: `h:${atleta_val.correo}:${sesion_val.fecha}:${sesion_val.titulo}`, tipo: 'entreno', fecha: sesion_val.fecha, atleta: atleta_val, texto: `${nombre_corto} registró ${sesion_val.titulo}`, detalle: `${sesion_val.series} series · ${sesion_val.duracion_min} min`, href: href_ficha(atleta_val, 'rutina') });
             }
         }
 
@@ -206,6 +207,25 @@ export function enviar_mensaje(correo_atleta: string, nombre_coach: string, text
     modificar_usuario<UsuarioAtleta>(correo_atleta, (copia_val) =>
     {
         copia_val.datos.mensajes.push({ id: 'm' + Date.now(), fecha: clave_fecha(new Date()), de: nombre_coach, texto: texto_val, visto: false });
+    });
+}
+
+// Deja una indicación al atleta para un ejercicio (o general si ejercicio_val es null); la ve al registrar.
+// shortcut: las notas viven con los datos del atleta en este navegador, igual que mensajes y revisiones; pasan a Supabase cuando el coach lea a sus atletas desde la nube.
+export function guardar_nota_coach(correo_atleta: string, nombre_coach: string, ejercicio_val: string | null, texto_val: string)
+{
+    modificar_usuario<UsuarioAtleta>(correo_atleta, (copia_val) =>
+    {
+        copia_val.datos.notas_coach = [...(copia_val.datos.notas_coach ?? []), { id: crear_id('n'), fecha: clave_fecha(new Date()), coach: nombre_coach, ejercicio: ejercicio_val, texto: texto_val }];
+    });
+}
+
+// Borra una indicación del coach
+export function eliminar_nota_coach(correo_atleta: string, id_nota: string)
+{
+    modificar_usuario<UsuarioAtleta>(correo_atleta, (copia_val) =>
+    {
+        copia_val.datos.notas_coach = (copia_val.datos.notas_coach ?? []).filter((nota_val) => nota_val.id !== id_nota);
     });
 }
 

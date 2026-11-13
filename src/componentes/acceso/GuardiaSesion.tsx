@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'; // Navegación del cliente
 import { useCuenta } from '@/estado/useCuenta'; // Store de cuentas
 import { asegurar_atletas_demo, cerrar_sesion, useCuentaHidratada, useUsuarioActivo, verificar_sesion } from '@/servicios/cuenta'; // Sesión activa
 import { sincronizar_running } from '@/servicios/running_sincronizacion'; // Carga de Running desde Supabase
+import { sincronizar_fuerza } from '@/servicios/entrenamiento_sincronizacion'; // Carga de fuerza (sesiones, splits y plan) desde Supabase
 import type { Rol } from '@/tipos/dominio'; // Roles
 
 // TIPOS
@@ -85,7 +86,7 @@ export default function GuardiaSesion({ rol, children }: PropsGuardiaSesion)
             if (valida_val)
             {
                 set_verificada_val(true);
-                await sincronizar_running();
+                await Promise.all([sincronizar_running(), sincronizar_fuerza()]);
 
                 return;
             }

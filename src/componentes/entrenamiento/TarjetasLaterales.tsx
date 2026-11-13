@@ -1,6 +1,6 @@
 // IMPORTACIONES
 import BarrasMini from '@/componentes/graficas/BarrasMini'; // Peso por sesión
-import { texto_ultima_vez } from '@/lib/calculos_entrenamiento'; // "3 × 10 · 80 kg"
+import { estimar_1rm, texto_ultima_vez } from '@/lib/calculos_entrenamiento'; // 1RM y "3 × 10 · 80 kg"
 import { formatear_fecha } from '@/lib/fechas'; // Fecha corta
 import { formatear_kg, formatear_numero, iniciales } from '@/lib/formato'; // Formato de texto
 import type { EjercicioBorrador, UsuarioAtleta } from '@/tipos/dominio'; // Tipos de dominio
@@ -41,11 +41,29 @@ export default function TarjetasLaterales({ atleta, ejercicio }: PropsTarjetasLa
     const record_val = atleta.datos.records.find((record_item) => record_item.nombre === ejercicio.nombre); // Mejor marca
     const ultima_val = atleta.datos.ultima_vez[ejercicio.nombre]; // Última vez
     const recientes_val = historial_val.slice(-3).reverse(); // Últimas 3, recientes primero
-    const nota_val = atleta.datos.videos
-        .filter((video_val) => video_val.estado === 'Calificado' && video_val.ejercicio === ejercicio.nombre)
-        .sort((a_val, b_val) => b_val.fecha.localeCompare(a_val.fecha))[0]; // Revisión más reciente
-    const nombre_coach = nota_val?.coach || 'Coach'; // Quién revisó
-    const comentario_val = nota_val?.comentarios[0] ? `[${nota_val.comentarios[0][0]}] ${nota_val.comentarios[0][1]}` : nota_val?.retroalimentacion ?? ''; // Primer comentario
+    const video_val = atleta.datos.videos
+        .filter((video_item) => video_item.estado === 'Calificado' && video_item.ejercicio === ejercicio.nombre)
+        .sort((a_val, b_val) => b_val.fecha.localeCompare(a_val.fecha))[0]; // Revisión de video más reciente
+    const notas_val = (atleta.datos.notas_coach ?? []).slice().sort((a_val, b_val) => b_val.fecha.localeCompare(a_val.fecha) || b_val.id.localeCompare(a_val.id)); // Indicaciones, recientes primero
+    const nota_ejercicio = notas_val.find((nota_item) => nota_item.ejercicio === ejercicio.nombre); // Indicación de este ejercicio
+    const nota_general = notas_val.find((nota_item) => nota_item.ejercicio === null); // Indicación para todo el entrenamiento
+    const comentario_video = video_val?.comentarios[0] ? `[${video_val.comentarios[0][0]}] ${video_val.comentarios[0][1]}` : video_val?.retroalimentacion ?? ''; // Primer comentario del video
+    const lineas_val: [string, string, string][] = []; // [id, coach, texto] de cada nota
+
+    if (nota_ejercicio)
+    {
+        lineas_val.push([nota_ejercicio.id, nota_ejercicio.coach, nota_ejercicio.texto]);
+    }
+
+    if (video_val && comentario_video)
+    {
+        lineas_val.push([video_val.id, video_val.coach || 'Coach', `Video: ${comentario_video}`]);
+    }
+
+    if (nota_general)
+    {
+        lineas_val.push([nota_general.id, nota_general.coach, `General: ${nota_general.texto}`]);
+    }
 
     return (
         <>
@@ -55,7 +73,7 @@ export default function TarjetasLaterales({ atleta, ejercicio }: PropsTarjetasLa
                     ? <BarrasMini valores={puntos_val.map((punto_val) => punto_val.peso)} etiqueta_aria="Peso por sesión" />
                     : <p className="muted small" style={{ margin: '0 0 8px' }}>Registra al menos dos sesiones con este ejercicio para ver tu curva.</p>}
                 <p className="muted small" style={{ margin: '8px 0 0' }}>
-                    {record_val ? <>Mejor marca: <b style={{ color: 'var(--color-texto)' }}>{formatear_kg(record_val.valor)}</b></> : 'Aún sin marca registrada.'}
+                    {record_val ? <>Mejor marca: <b style={{ color: 'var(--color-texto)' }}>{formatear_kg(record_val.valor)}{record_val.reps ? ` × ${record_val.reps}` : ''}</b>{record_val.reps && record_val.reps > 1 ? ` · 1RM estimado ${formatear_kg(estimar_1rm(record_val.valor, record_val.reps))}` : ''}</> : 'Aún sin marca registrada.'}
                 </p>
             </section>
             <section className="card">
@@ -74,13 +92,17 @@ export default function TarjetasLaterales({ atleta, ejercicio }: PropsTarjetasLa
             </section>
             <section className="card">
                 <p className="card-t">Nota del coach</p>
-                {nota_val ? (
-                    <div className="row" style={{ alignItems: 'flex-start' }}>
-                        <span className="avatar">{iniciales(nombre_coach)}</span>
-                        <div>
-                            <b style={{ fontSize: 14 }}>{nombre_coach}</b>
-                            <p className="muted small" style={{ margin: '4px 0 0', lineHeight: 1.45 }}>{comentario_val}</p>
-                        </div>
+                {lineas_val.length ? (
+                    <div className="stack" style={{ gap: 12 }}>
+                        {lineas_val.map(([id_val, coach_val, texto_val]) => (
+                            <div key={id_val} className="row" style={{ alignItems: 'flex-start' }}>
+                                <span className="avatar">{iniciales(coach_val)}</span>
+                                <div>
+                                    <b style={{ fontSize: 14 }}>{coach_val}</b>
+                                    <p className="muted small" style={{ margin: '4px 0 0', lineHeight: 1.45 }}>{texto_val}</p>
+                                </div>
+                            </div>
+                        ))}
                     </div>
                 ) : <p className="muted small" style={{ margin: 0 }}>Sin notas del coach para este ejercicio.</p>}
             </section>

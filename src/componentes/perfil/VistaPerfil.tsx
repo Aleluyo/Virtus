@@ -11,16 +11,18 @@ import Kpi, { RejillaKpi } from '@/componentes/ui/Kpi'; // Indicadores
 import FormularioCuenta from '@/componentes/perfil/FormularioCuenta'; // Ajustes de cuenta
 import TarjetaPerfil from '@/componentes/perfil/TarjetaPerfil'; // Foto y datos
 import { useAtletaActivo } from '@/servicios/cuenta'; // Atleta con sesión
+import { cambiar_plan_activo } from '@/servicios/entrenamiento'; // Cambio de plan activo
+import { notificar } from '@/estado/useNotificacion'; // Avisos
 import { useHoy } from '@/servicios/fecha_actual'; // Fecha de referencia
 import { quitar_foto_progreso, registrar_medidas, subir_foto_progreso, validar_archivo_imagen } from '@/servicios/perfil'; // Medidas y fotos
-import { calc_racha } from '@/lib/calculos_entrenamiento'; // Racha
+import { calc_racha, plan_atleta } from '@/lib/calculos_entrenamiento'; // Racha y plan semanal
 import { fecha_de_clave, formatear_fecha, sumar_dias } from '@/lib/fechas'; // Fechas
 import { formatear_numero } from '@/lib/formato'; // Formato de números
 import { disciplinas, niveles, objetivos } from '@/datos/plantillas_rutina'; // Opciones del perfil
 import type { AnguloFoto, Disciplina, ModoRutina, Nivel, Objetivo, Usuario } from '@/tipos/dominio'; // Tipos de dominio
 
 // VARIABLES
-const opciones_rutina = [['plantilla', 'Plantillas de VIRTUS'], ['propia', 'Mis propias rutinas']] as const; // Modo de rutinas
+const opciones_rutina = [['plantilla', 'Plantilla de VIRTUS'], ['propia', 'Personalizar mi plan']] as const; // Modo de rutinas
 const angulos_foto: AnguloFoto[] = ['Frontal', 'Lateral', 'Espalda']; // Ángulos de las fotos
 
 // COMPONENTE PRINCIPAL
@@ -44,7 +46,7 @@ export default function VistaPerfil()
     const elecciones_val = perfil_val ?? { disciplina: atleta.disciplina, nivel: atleta.nivel, objetivo: atleta.objetivo, rutina: atleta.rutina }; // Valores de las píldoras
     const historial_val = atleta.datos.historial; // Sesiones
     const ultimo_mes = historial_val.filter((sesion_val) => fecha_de_clave(sesion_val.fecha) >= sumar_dias(hoy_val, -30)); // Últimos 30 días
-    const volumen_val = ultimo_mes.filter((sesion_val) => sesion_val.tipo === 'Fuerza').reduce((suma_val, sesion_val) => suma_val + (sesion_val.volumen ?? 0), 0); // Kilos en 30 días
+    const fuerza_mes = ultimo_mes.filter((sesion_val) => sesion_val.tipo === 'Fuerza').length; // Entrenamientos de fuerza en 30 días
     const km_val = ultimo_mes.reduce((suma_val, sesion_val) => suma_val + (sesion_val.km ?? 0), 0); // Kilómetros en 30 días
     const imc_val = atleta.peso / Math.pow(atleta.estatura / 100, 2); // Índice de masa corporal
     const pesos_val = atleta.datos.pesos.slice().sort((a_val, b_val) => b_val.fecha.localeCompare(a_val.fecha)); // Pesajes recientes primero
@@ -111,6 +113,18 @@ export default function VistaPerfil()
     {
         if (usuario_val.rol === 'atleta')
         {
+            // El modo de rutina también va a Supabase; si no se guarda allá, al volver a entrar regresaría al anterior
+            if (usuario_val.rutina !== elecciones_val.rutina)
+            {
+                cambiar_plan_activo(elecciones_val.rutina).then((correcto_val) =>
+                {
+                    if (!correcto_val)
+                    {
+                        notificar('No se pudo guardar el modo de rutinas en la nube.', 'aviso');
+                    }
+                });
+            }
+
             Object.assign(usuario_val, elecciones_val);
         }
     }
@@ -126,9 +140,9 @@ export default function VistaPerfil()
                     etiquetas={[{ texto: atleta.disciplina, destacada: true }, { texto: atleta.nivel }, { texto: atleta.objetivo }, { texto: atleta.rutina === 'propia' ? 'Rutinas propias' : 'Plantillas VIRTUS' }]}
                 />
                 <RejillaKpi>
-                    <Kpi etiqueta="Racha" valor={calc_racha(historial_val, atleta.disciplina, hoy_val)} unidad="días" nota="Los días de descanso no la rompen." />
+                    <Kpi etiqueta="Racha" valor={calc_racha(historial_val, plan_atleta(atleta), hoy_val)} unidad="días" nota="Los días de descanso no la rompen." />
                     <Kpi etiqueta="Sesiones totales" valor={historial_val.length} nota={`Desde ${formatear_fecha(atleta.creado)}`} />
-                    <Kpi etiqueta="Volumen · 30 días" valor={formatear_numero(volumen_val)} unidad="kg" />
+                    <Kpi etiqueta="Fuerza · 30 días" valor={fuerza_mes} unidad="sesiones" />
                     <Kpi etiqueta="Kilómetros · 30 días" valor={formatear_numero(km_val, 1)} unidad="km" />
                 </RejillaKpi>
                 <div className="two-col">

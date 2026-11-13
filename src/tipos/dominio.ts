@@ -51,6 +51,8 @@ export interface SesionHistorial
     notas?: string;
     ejercicios?: EjercicioRegistrado[];
     id_carrera?: string;
+    id_sesion?: string; // Id de la sesión de fuerza en Supabase
+    pendiente_nube?: boolean; // Guardada en el dispositivo, aún sin subir a Supabase
 }
 
 // Running
@@ -113,6 +115,7 @@ export interface RecordPersonal
     valor: number;
     previo: number;
     fecha: string;
+    reps?: number; // Repeticiones de la serie del récord
 }
 
 export interface UltimaVez
@@ -132,11 +135,30 @@ export interface EjercicioRutina
     peso: number;
 }
 
+// Tipo de split del plan personalizado
+export type TipoSplit = 'Upper Body' | 'Lower Body';
+
+// Split: rutina de un día con sus grupos musculares; puede haber varias variantes del mismo tipo (Upper A, Upper B)
 export interface Rutina
 {
     id: string;
     nombre: string;
+    tipo?: TipoSplit;
+    grupos?: string[];
     ejercicios: EjercicioRutina[];
+}
+
+// Plan semanal propio de lunes a domingo: id del split de cada día, o null si es descanso
+export type PlanSemanalPropio = (string | null)[];
+
+// Indicación del coach para un ejercicio, o para todo el entrenamiento si ejercicio es null
+export interface NotaCoach
+{
+    id: string;
+    fecha: string;
+    coach: string;
+    ejercicio: string | null;
+    texto: string;
 }
 
 // Coaching
@@ -199,6 +221,8 @@ export interface DatosAtleta
     mensajes: Mensaje[];
     ultima_vez: Record<string, UltimaVez>;
     rutinas: Rutina[];
+    plan_semanal?: PlanSemanalPropio;
+    notas_coach?: NotaCoach[];
     plan_carreras: CarreraProgramada[];
     metas_carrera: MetaCarrera[];
 }
@@ -272,4 +296,5 @@ export interface Borrador
     notas: string;
     rpe: number | null;
     guardado_en: string | null;
+    id_sesion?: string; // Sesión ya registrada que se está corrigiendo
 }

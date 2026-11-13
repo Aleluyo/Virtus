@@ -2,6 +2,7 @@
 
 // IMPORTACIONES
 import clsx from 'clsx'; // Composición de clases condicionales
+import CampoFormulario, { ConUnidad } from '@/componentes/ui/CampoFormulario'; // Campos con etiqueta
 import { series_hechas } from '@/lib/calculos_entrenamiento'; // Series con reps
 import { formatear_kg, primer_entero } from '@/lib/formato'; // Formato de texto
 import type { EjercicioBorrador, SerieBorrador } from '@/tipos/dominio'; // Ejercicio del borrador
@@ -73,6 +74,21 @@ export default function AcordeonEjercicio({ ejercicio, indice, abierto, al_alter
         al_cambiar({ ...ejercicio, series: series_val });
     }
 
+    // Cambia el peso asignado del ejercicio; las series sin hacer toman el nuevo peso, las hechas conservan el que usaron
+    function cambiar_asignado(texto_val: string)
+    {
+        const asignado_val = Math.min(500, Math.max(0, parseFloat(texto_val) || 0)); // Kilos asignados
+        const series_val = ejercicio.series.map((serie_val): SerieBorrador =>
+        {
+            const sin_hacer = !(Number(serie_val.reps) > 0); // Aún sin reps
+            const peso_previo = serie_val.peso === '' || Number(serie_val.peso) === serie_val.peso_asignado; // No cambió el peso a mano
+
+            return { ...serie_val, peso_asignado: asignado_val, peso: sin_hacer && peso_previo ? asignado_val : serie_val.peso };
+        }); // Series nuevas
+
+        al_cambiar({ ...ejercicio, peso_asignado: asignado_val, series: series_val });
+    }
+
     // Agrega una serie con el peso de la última
     function agregar_serie()
     {
@@ -103,6 +119,14 @@ export default function AcordeonEjercicio({ ejercicio, indice, abierto, al_alter
                 <i className="acc-chev" aria-hidden="true" />
             </button>
             <div className="acc-b">
+                <div className="grid2" style={{ gridTemplateColumns: 'repeat(2,minmax(0,180px))', marginBottom: 14 }}>
+                    <CampoFormulario etiqueta="Peso asignado">
+                        <ConUnidad unidad="kg"><input className="input" type="number" min="0" max="500" step="0.5" inputMode="decimal" placeholder="0" value={ejercicio.peso_asignado || ''} aria-label={`Peso asignado de ${ejercicio.nombre}`} onChange={(evento_val) => cambiar_asignado(evento_val.target.value)} /></ConUnidad>
+                    </CampoFormulario>
+                    <CampoFormulario etiqueta="Reps objetivo">
+                        <input className="input" type="text" inputMode="numeric" maxLength={7} placeholder="10 u 8–10" value={ejercicio.reps_objetivo} aria-label={`Repeticiones objetivo de ${ejercicio.nombre}`} onChange={(evento_val) => al_cambiar({ ...ejercicio, reps_objetivo: evento_val.target.value.replace(/[^\d–-]/g, '') })} />
+                    </CampoFormulario>
+                </div>
                 <div className="shead" aria-hidden="true"><span>Serie</span><span>Peso asignado</span><span>Peso usado</span><span>Reps obj.</span><span>Reps hechas</span><span>¿Usó peso?</span><span /></div>
                 {ejercicio.series.map((serie_val, indice_serie) =>
                 {

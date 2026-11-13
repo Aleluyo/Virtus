@@ -12,8 +12,8 @@ import ResumenSesion from '@/componentes/entrenamiento/ResumenSesion'; // Indica
 import { FormularioBloque, FormularioSalida } from '@/componentes/entrenamiento/FormulariosRapidos'; // Running y HYROX rápidos
 import { useAtletaActivo } from '@/servicios/cuenta'; // Atleta con sesión
 import { useHoy } from '@/servicios/fecha_actual'; // Fecha de referencia
-import { iniciar_borrador, marcar_mensajes_vistos, useBorradorActual, useBorradorGuardado } from '@/servicios/entrenamiento'; // Sesión de fuerza
-import { calc_racha, clave_por_defecto, dia_plan, hizo_sesion, plan_de, resumen_sesion } from '@/lib/calculos_entrenamiento'; // Lógica de entrenamiento
+import { editar_sesion, iniciar_borrador, marcar_mensajes_vistos, useBorradorActual, useBorradorGuardado } from '@/servicios/entrenamiento'; // Sesión de fuerza
+import { calc_racha, clave_por_defecto, dia_plan_atleta, hizo_sesion, plan_atleta, resumen_sesion, sin_splits_propios } from '@/lib/calculos_entrenamiento'; // Lógica de entrenamiento
 import { clave_fecha, formatear_fecha, formatear_fecha_larga, lunes_de, sumar_dias } from '@/lib/fechas'; // Fechas
 import { formatear_kg, plural } from '@/lib/formato'; // Formato de texto
 import type { Mensaje, UsuarioAtleta, VideoTecnica } from '@/tipos/dominio'; // Tipos de dominio
@@ -58,7 +58,7 @@ function Avisos({ mensajes, videos }: PropsAvisos)
 function SemanaMini({ atleta, hoy }: { atleta: UsuarioAtleta; hoy: Date })
 {
     const lunes_val = lunes_de(hoy); // Inicio de semana
-    const plan_val = plan_de(atleta.disciplina); // Plan semanal
+    const plan_val = plan_atleta(atleta); // Plan semanal (plantilla o splits propios)
     const clave_hoy = clave_fecha(hoy); // Hoy
 
     return (
@@ -109,9 +109,11 @@ export default function VistaHoy()
         return null;
     }
 
-    const [tipo_val, titulo_val, detalle_val] = dia_plan(atleta_val.disciplina, hoy_val); // Lo que toca hoy
+    const [tipo_val, titulo_val, detalle_val] = dia_plan_atleta(atleta_val, hoy_val); // Lo que toca hoy
+    const racha_val = calc_racha(atleta_val.datos.historial, plan_atleta(atleta_val), hoy_val); // Días seguidos
     const antetitulo_val = `Hoy · ${formatear_fecha_larga(hoy_val)}`; // "Hoy · jueves, 15 de octubre"
-    const propias_val = atleta_val.rutina === 'propia'; // Usa rutinas propias
+    const propias_val = atleta_val.rutina === 'propia'; // Usa splits propios
+    const con_plan = !propias_val || Boolean(atleta_val.datos.plan_semanal); // Hay un plan que dice qué toca hoy
     const avisos_nodo = <Avisos mensajes={avisos_val.mensajes} videos={avisos_val.videos} />; // Tarjeta de avisos
     const clave_hoy = clave_fecha(hoy_val); // Hoy
 
@@ -132,38 +134,53 @@ export default function VistaHoy()
 
         return (
             <>
-                <EncabezadoVista antetitulo={antetitulo_val} titulo="Sesión registrada." entradilla={`${sesion_val?.titulo} · ${sesion_val?.duracion_min} min. Racha actual: ${calc_racha(atleta_val.datos.historial, atleta_val.disciplina, hoy_val)} días.`} />
+                <EncabezadoVista antetitulo={antetitulo_val} titulo="Sesión registrada." entradilla={`${sesion_val?.titulo} · ${sesion_val?.duracion_min} min. Racha actual: ${racha_val} días.`} />
                 {avisos_nodo}
                 <div className="card">
                     <p className="card-t">Resumen</p>
                     {sesion_val ? <RejillaKpi columnas={3}><ResumenSesion sesion={sesion_val} /></RejillaKpi> : null}
                     <div className="row wrap" style={{ marginTop: 20 }}>
-                        <Boton variante="contorno" chico onClick={() => nuevo_registro(clave_por_defecto(atleta_val, hoy_val))}>Registrar otra sesión</Boton>
-                        <Boton variante="fantasma" chico href="/atleta/historial">Ver historial</Boton>
-                        <Boton variante="fantasma" chico href="/atleta/plan">{propias_val ? 'Ver mis rutinas' : 'Ver plan de la semana'}</Boton>
+                        {sesion_val?.tipo === 'Fuerza' && sesion_val.ejercicios ? <Boton chico onClick={() => { editar_sesion(sesion_val, atleta_val); router.push('/atleta/registro'); }}>Editar entrenamiento</Boton> : null}
+                        <Boton variante="contorno" chico href="/atleta/historial">Ver detalle en historial</Boton>
+                        <Boton variante="fantasma" chico href="/atleta/plan">Ver plan de la semana</Boton>
                     </div>
                 </div>
             </>
         );
     }
 
+    // Eligió personalizar pero aún no arma ningún split: no hay nada que registrar todavía
+    if (!guardado_val && sin_splits_propios(atleta_val))
+    {
+        return (
+            <>
+                <EncabezadoVista antetitulo={antetitulo_val} titulo="Arma tu plan personalizado." entradilla="Elegiste personalizar tu plan, pero aún no creas tus splits. Cuando los armes, aquí verás lo que toca cada día." />
+                {avisos_nodo}
+                <Tarjeta como="div" titulo="Tu sesión">
+                    <p className="muted" style={{ margin: '0 0 20px', lineHeight: 1.5 }}>Crea tus variantes de Upper Body y Lower Body con sus ejercicios y asígnalas a los días de la semana.</p>
+                    <Boton href="/atleta/plan">Personalizar mi plan</Boton>
+                </Tarjeta>
+            </>
+        );
+    }
+
     // Día de descanso del plan
-    if (!guardado_val && !propias_val && tipo_val === 'descanso')
+    if (!guardado_val && con_plan && tipo_val === 'descanso')
     {
         return (
             <>
                 <EncabezadoVista antetitulo={antetitulo_val} titulo="Hoy toca descanso." entradilla={`${detalle_val}. El músculo crece cuando descansas.`} />
                 {avisos_nodo}
                 <Tarjeta como="div" titulo="¿Entrenaste igual?">
-                    <p className="muted" style={{ margin: '0 0 20px', lineHeight: 1.5 }}>Puedes registrar una sesión extra de Upper Body. No cambia tu plan de la semana.</p>
-                    <Boton variante="contorno" onClick={() => nuevo_registro('t:Upper Body')}>Registrar sesión</Boton>
+                    <p className="muted" style={{ margin: '0 0 20px', lineHeight: 1.5 }}>Puedes registrar una sesión extra. No cambia tu plan de la semana.</p>
+                    <Boton variante="contorno" onClick={() => nuevo_registro(clave_por_defecto(atleta_val, hoy_val))}>Registrar sesión</Boton>
                 </Tarjeta>
             </>
         );
     }
 
     // Día de running del plan
-    if (!guardado_val && !propias_val && tipo_val === 'running')
+    if (!guardado_val && con_plan && tipo_val === 'running')
     {
         return (
             <>
@@ -175,7 +192,7 @@ export default function VistaHoy()
     }
 
     // Día de HYROX del plan
-    if (!guardado_val && !propias_val && tipo_val === 'hyrox')
+    if (!guardado_val && con_plan && tipo_val === 'hyrox')
     {
         return (
             <>
@@ -187,22 +204,26 @@ export default function VistaHoy()
     }
 
     const resumen_val = resumen_sesion(borrador_val); // Contadores del borrador
-    const sin_rutinas = propias_val && !atleta_val.datos.rutinas.length; // Rutinas propias sin crear
+    const sin_rutinas = propias_val && !atleta_val.datos.rutinas.length; // Splits propios sin crear
     const con_previos = Object.keys(atleta_val.datos.ultima_vez).length > 0; // Ya registró alguna sesión de fuerza
-    let entradilla_val = `${propias_val ? '' : detalle_val + ' · '}Registra tu entrenamiento al terminar. Cada ejercicio viene con ${con_previos ? 'tu última vez' : 'la carga sugerida por tu plan'}.`; // Texto bajo el título
+    let entradilla_val = `${con_plan ? detalle_val + ' · ' : ''}Registra tu entrenamiento al terminar. Cada ejercicio viene con ${con_previos ? 'tu última vez' : 'la carga sugerida por tu plan'}.`; // Texto bajo el título
 
     if (guardado_val)
     {
         entradilla_val = `Tienes un borrador del ${formatear_fecha(borrador_val.fecha)}. Sigue donde lo dejaste.`;
     }
+    else if (propias_val && !atleta_val.datos.plan_semanal)
+    {
+        entradilla_val = 'Usas tu plan personalizado, pero aún no eliges qué toca cada día. Arma tu semana en Plan; mientras tanto puedes registrar el que quieras.';
+    }
     else if (sin_rutinas)
     {
-        entradilla_val = 'Aún no tienes rutinas propias. Créalas en la sección Plan o registra una plantilla.';
+        entradilla_val = `${detalle_val}. Aún no armas sus ejercicios: agrégalos al registrar y se guardarán para la próxima vez.`;
     }
 
     return (
         <>
-            <EncabezadoVista antetitulo={antetitulo_val} titulo={propias_val ? 'Tu sesión de hoy.' : borrador_val.titulo} entradilla={entradilla_val} />
+            <EncabezadoVista antetitulo={antetitulo_val} titulo={con_plan || guardado_val ? borrador_val.titulo : 'Tu sesión de hoy.'} entradilla={entradilla_val} />
             <div className="hoy-grid">
                 <section className="card">
                     <p className="card-t">Tu sesión</p>
@@ -219,7 +240,8 @@ export default function VistaHoy()
                     <div className="card">
                         <p className="card-t">Esta semana</p>
                         <SemanaMini atleta={atleta_val} hoy={hoy_val} />
-                        <p className="muted small" style={{ marginTop: 16 }}>Racha actual: <b style={{ color: 'var(--color-texto)' }}>{calc_racha(atleta_val.datos.historial, atleta_val.disciplina, hoy_val)} días</b></p>
+                        <p className="muted small" style={{ marginTop: 16 }}>Racha actual: <b style={{ color: 'var(--color-texto)' }}>{racha_val} días</b></p>
+                        <p className="muted small" style={{ margin: '8px 0 0' }}>Plan activo: <b style={{ color: 'var(--color-texto)' }}>{propias_val ? 'Personalizado' : 'Plantilla de VIRTUS'}</b> · <Link href="/atleta/plan">Cambiar</Link></p>
                     </div>
                 </div>
             </div>

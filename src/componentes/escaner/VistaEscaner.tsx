@@ -233,7 +233,7 @@ export default function VistaEscaner()
                                             <div className="ex-img" aria-hidden="true"><svg viewBox="0 0 32 32" width="34" height="34" fill="none" stroke="#A3A3A3" strokeWidth="1.6" aria-hidden="true"><path d="M5 12v8M9 9v14M23 9v14M27 12v8M9 16h14" /></svg></div>
                                             <h3>{ejercicio_val.nombre}</h3>
                                             <div className="tags"><span className="tag">{ejercicio_val.series} × {ejercicio_val.reps}</span><span className="tag">{ejercicio_val.musculo}</span></div>
-                                            <Boton variante="fantasma" chico ancho_completo onClick={() => agregar_ejercicio_escaner(atleta, borrador, escaneo_val.maquina as number, indice_val)}>+ {atleta.rutina === 'propia' ? 'Agregar a mi rutina' : 'Agregar a mi sesión'}</Boton>
+                                            <Boton variante="fantasma" chico ancho_completo onClick={() => agregar_ejercicio_escaner(atleta, borrador, escaneo_val.maquina as number, indice_val)}>+ Agregar a mi sesión</Boton>
                                         </article>
                                     ))}
                                 </div>

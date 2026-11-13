@@ -24,7 +24,7 @@ type Modo = 'login' | 'registro';
 
 // VARIABLES
 // Opciones de rutinas: [valor, texto]
-const opciones_rutina = [['plantilla', 'Usar plantillas de VIRTUS'], ['propia', 'Armar mis propias rutinas']] as const;
+const opciones_rutina = [['plantilla', 'Usar la plantilla de VIRTUS'], ['propia', 'Personalizar mi plan']] as const;
 
 // COMPONENTE PRINCIPAL
 // Acceso a la cuenta: iniciar sesión o crear cuenta en dos pasos (#auth de legacy)
@@ -347,9 +347,9 @@ export default function FormularioAcceso()
                                                     <GrupoPildoras nombre="objetivo" opciones={objetivos} valor={registro_val.objetivo} al_cambiar={(valor_nuevo) => cambiar_registro('objetivo', valor_nuevo)} />
                                                 </fieldset>
                                                 <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
-                                                    <legend className="legend" style={{ marginBottom: 10 }}>Rutinas</legend>
+                                                    <legend className="legend" style={{ marginBottom: 10 }}>¿Cómo quieres armar tu semana?</legend>
                                                     <GrupoPildoras nombre="rutina" opciones={opciones_rutina} valor={registro_val.rutina} al_cambiar={(valor_nuevo) => cambiar_registro('rutina', valor_nuevo)} />
-                                                    <p className="muted small" style={{ marginTop: 8 }}>Puedes cambiarlo después en tu perfil.</p>
+                                                    <p className="muted small" style={{ marginTop: 8 }}>Con la plantilla, VIRTUS te asigna cada día. Si personalizas, tú creas tus splits y decides qué entrenar cada día. Puedes cambiarlo después en tu Perfil.</p>
                                                 </fieldset>
                                                 <div className="grid2">
                                                     <CampoFormulario etiqueta="Peso">

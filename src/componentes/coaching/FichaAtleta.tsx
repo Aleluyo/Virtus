@@ -9,7 +9,7 @@ import GrupoChips from '@/componentes/ui/GrupoChips'; // Filtro de ángulo
 import FilaVideo from '@/componentes/coaching/FilaVideo'; // Video con retroalimentación
 import { useInterfazCoach } from '@/estado/useInterfazCoach'; // Ángulo elegido
 import { notificar } from '@/estado/useNotificacion'; // Avisos
-import { cumplimiento_atleta, enviar_mensaje, href_ficha } from '@/servicios/coach'; // Datos del coach
+import { cumplimiento_atleta, eliminar_nota_coach, enviar_mensaje, guardar_nota_coach, href_ficha } from '@/servicios/coach'; // Datos del coach
 import { etiqueta_cumplimiento, resultado_ejercicio, sesiones_fuerza } from '@/lib/calculos_entrenamiento'; // Cumplimiento
 import { dias_entre, fecha_de_clave, formatear_fecha } from '@/lib/fechas'; // Fechas
 import { formatear_kg, formatear_numero } from '@/lib/formato'; // Formato de números
@@ -23,8 +23,15 @@ interface PropsPestana
 
 interface PropsPestanaRutina extends PropsPestana
 {
+    coach: UsuarioCoach;
     hoy: Date;
     sesion_elegida: string | null;
+}
+
+interface PropsNotasCoach extends PropsPestana
+{
+    coach: UsuarioCoach;
+    ejercicios: string[];
 }
 
 interface PropsPestanaMensajes extends PropsPestana
@@ -74,14 +81,78 @@ function PestanaFotos({ atleta }: PropsPestana)
     );
 }
 
+// Indicaciones del coach para el atleta: por ejercicio o generales; el atleta las ve al registrar
+function NotasCoach({ atleta, coach, ejercicios }: PropsNotasCoach)
+{
+    const [ejercicio_val, set_ejercicio_val] = useState(''); // '' = general
+    const [texto_val, set_texto_val] = useState(''); // Indicación nueva
+    const [error_val, set_error_val] = useState(''); // Error visible
+    const notas_val = (atleta.datos.notas_coach ?? []).filter((nota_val) => nota_val.coach === coach.nombre).sort((a_val, b_val) => b_val.fecha.localeCompare(a_val.fecha) || b_val.id.localeCompare(a_val.id)); // Notas de este coach
+
+    // Valida y guarda la indicación
+    function manejar_enviar(evento_val: React.FormEvent<HTMLFormElement>)
+    {
+        evento_val.preventDefault();
+
+        if (texto_val.trim().length < 2)
+        {
+            set_error_val('Escribe la indicación.');
+
+            return;
+        }
+
+        guardar_nota_coach(atleta.correo, coach.nombre, ejercicio_val || null, texto_val.trim());
+        set_texto_val('');
+        set_error_val('');
+        notificar(`Nota guardada para ${atleta.nombre.split(' ')[0]}`);
+    }
+
+    return (
+        <section style={{ marginTop: 28 }} aria-labelledby="notas-coach">
+            <p className="card-t" id="notas-coach">Notas para el atleta</p>
+            <p className="muted small" style={{ margin: '0 0 14px' }}>Las ve junto al ejercicio cuando registra su sesión. La general aparece en todos los ejercicios.</p>
+            {notas_val.length ? (
+                <ul className="thread">
+                    {notas_val.map((nota_val) => (
+                        <li key={nota_val.id}>
+                            <span><b>{nota_val.ejercicio ?? 'General'}:</b> {nota_val.texto}</span>
+                            <small>{formatear_fecha(nota_val.fecha)} · <button type="button" className="link-btn small" onClick={() => eliminar_nota_coach(atleta.correo, nota_val.id)} aria-label={`Borrar nota de ${nota_val.ejercicio ?? 'General'}`}>Borrar</button></small>
+                        </li>
+                    ))}
+                </ul>
+            ) : null}
+            <form className="log-form" noValidate onSubmit={manejar_enviar}>
+                <label className="field">
+                    <span>Ejercicio</span>
+                    <span className="select-wrap">
+                        <select className="input" value={ejercicio_val} onChange={(evento_val) => set_ejercicio_val(evento_val.target.value)}>
+                            <option value="">General (todo el entrenamiento)</option>
+                            {ejercicios.map((nombre_val) => <option key={nombre_val} value={nombre_val}>{nombre_val}</option>)}
+                        </select>
+                    </span>
+                </label>
+                <textarea className="input reg-notes" rows={2} maxLength={300} placeholder="Baja 2.5 kg y cuida la profundidad…" aria-label="Indicación" value={texto_val} onChange={(evento) => { set_error_val(''); set_texto_val(evento.target.value); }} />
+                <p className="form-msg" role="status" aria-live="polite">{error_val}</p>
+                <button className="btn btn-primary" type="submit" style={{ width: 'max-content' }}>Guardar nota</button>
+            </form>
+        </section>
+    );
+}
+
 // Rutina de una de las últimas 4 sesiones con el cumplimiento por ejercicio (fichaRutina de legacy)
-function PestanaRutina({ atleta, hoy, sesion_elegida }: PropsPestanaRutina)
+function PestanaRutina({ atleta, coach, hoy, sesion_elegida }: PropsPestanaRutina)
 {
     const sesiones_val = sesiones_fuerza(atleta.datos.historial); // Sesiones con detalle
+    const nombres_val = [...new Set([...sesiones_val.flatMap((sesion_val) => sesion_val.ejercicios?.map((ejercicio_val) => ejercicio_val.nombre) ?? []), ...atleta.datos.rutinas.flatMap((rutina_val) => rutina_val.ejercicios.map((ejercicio_val) => ejercicio_val.nombre))])].sort((a_val, b_val) => a_val.localeCompare(b_val, 'es')); // Ejercicios que hace
 
     if (!sesiones_val.length)
     {
-        return <p className="empty">Aún no hay sesiones con detalle de series.</p>;
+        return (
+            <>
+                <p className="empty">Aún no hay sesiones con detalle de series.</p>
+                <NotasCoach atleta={atleta} coach={coach} ejercicios={nombres_val} />
+            </>
+        );
     }
 
     const recientes_val = sesiones_val.slice(-4).reverse(); // Últimas 4, recientes primero
@@ -141,6 +212,7 @@ function PestanaRutina({ atleta, hoy, sesion_elegida }: PropsPestanaRutina)
                     );
                 })}
             </ul>
+            <NotasCoach atleta={atleta} coach={coach} ejercicios={nombres_val} />
         </>
     );
 }
@@ -225,7 +297,7 @@ export default function FichaAtleta({ atleta, coach, hoy }: PropsFichaAtleta)
             </nav>
             <div className="ficha-body">
                 {pestana_val === 'fotos' ? <PestanaFotos atleta={atleta} /> : null}
-                {pestana_val === 'rutina' ? <PestanaRutina atleta={atleta} hoy={hoy} sesion_elegida={parametros_val.get('s')} /> : null}
+                {pestana_val === 'rutina' ? <PestanaRutina atleta={atleta} coach={coach} hoy={hoy} sesion_elegida={parametros_val.get('s')} /> : null}
                 {pestana_val === 'video' ? <PestanaVideo atleta={atleta} /> : null}
                 {pestana_val === 'mensajes' ? <PestanaMensajes atleta={atleta} coach={coach} /> : null}
             </div>

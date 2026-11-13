@@ -66,6 +66,24 @@ export const encabezados_split: Record<string, string> = {
     'Lower Body': 'LOWER — Cuádriceps · Isquios · Glúteo · Pantorrilla',
 };
 
+// Grupos musculares que se pueden marcar al crear un split
+export const grupos_musculares = ['Pecho', 'Espalda', 'Hombro', 'Bíceps', 'Tríceps', 'Cuádriceps', 'Isquios', 'Glúteo', 'Pantorrilla', 'Core'] as const;
+
+// Grupos musculares que se pueden marcar en cada tipo de split (Core sirve para los dos)
+export const grupos_por_tipo: Record<string, readonly string[]> = {
+    'Upper Body': ['Pecho', 'Espalda', 'Hombro', 'Bíceps', 'Tríceps', 'Core'],
+    'Lower Body': ['Cuádriceps', 'Isquios', 'Glúteo', 'Pantorrilla', 'Core'],
+};
+
+// Grupos musculares con que se crea el Upper Body o Lower Body personalizado del atleta
+export const grupos_split_propio: Record<string, readonly string[]> = {
+    'Upper Body': ['Pecho', 'Espalda', 'Hombro', 'Bíceps', 'Tríceps'],
+    'Lower Body': ['Cuádriceps', 'Isquios', 'Glúteo', 'Pantorrilla'],
+};
+
+// Título de la sesión que guarda una marca registrada a mano en Récords
+export const titulo_marca = 'Marca personal';
+
 // Opciones del onboarding y del perfil
 export const disciplinas: readonly Disciplina[] = ['Hipertrofia', 'Running', 'HYROX'];
 export const niveles: readonly Nivel[] = ['Principiante', 'Intermedio', 'Avanzado'];

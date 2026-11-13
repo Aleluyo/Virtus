@@ -1116,6 +1116,7 @@ export type Database = {
           id: string
           nota: string | null
           orden: number
+          reps_objetivo: string | null
           sesion_id: string
         }
         Insert: {
@@ -1127,6 +1128,7 @@ export type Database = {
           id?: string
           nota?: string | null
           orden: number
+          reps_objetivo?: string | null
           sesion_id: string
         }
         Update: {
@@ -1138,6 +1140,7 @@ export type Database = {
           id?: string
           nota?: string | null
           orden?: number
+          reps_objetivo?: string | null
           sesion_id?: string
         }
         Relationships: [
