@@ -2,7 +2,7 @@
 
 // IMPORTACIONES
 import MarcoApp from '@/componentes/ui/MarcoApp'; // Barra, menú y vista
-import { navegacion_atleta } from '@/datos/navegacion'; // Menú del atleta
+import { navegacion_por_disciplina } from '@/datos/navegacion'; // Menú según la disciplina
 import { useAtletaActivo } from '@/servicios/cuenta'; // Atleta con sesión
 
 // TIPOS
@@ -12,7 +12,7 @@ interface PropsMarcoAtleta
 }
 
 // COMPONENTE PRINCIPAL
-// Marco de la App para el atleta activo
+// Marco de la App para el atleta activo; el menú muestra solo el módulo de su disciplina
 export default function MarcoAtleta({ children }: PropsMarcoAtleta)
 {
     const atleta_val = useAtletaActivo(); // Atleta con sesión
@@ -23,7 +23,7 @@ export default function MarcoAtleta({ children }: PropsMarcoAtleta)
     }
 
     return (
-        <MarcoApp secciones={navegacion_atleta} etiqueta_menu="Secciones de tu cuenta" nombre={atleta_val.nombre} foto={atleta_val.foto} href_perfil="/atleta/perfil">
+        <MarcoApp secciones={navegacion_por_disciplina[atleta_val.disciplina] ?? navegacion_por_disciplina.Hipertrofia} etiqueta_menu="Secciones de tu cuenta" nombre={atleta_val.nombre} foto={atleta_val.foto} href_perfil="/atleta/perfil">
             {children}
         </MarcoApp>
     );

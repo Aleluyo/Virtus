@@ -12,6 +12,7 @@ import { useAtletaActivo } from '@/servicios/cuenta'; // Atleta con sesión
 import { useHoy } from '@/servicios/fecha_actual'; // Fecha de referencia
 import { progreso_meta } from '@/lib/calculos_running'; // Avance de la meta
 import { formatear_numero } from '@/lib/formato'; // Formato de números
+import { cuenta_atleta } from '@/lib/disciplina'; // Destino de "Volver a mi cuenta"
 
 // TIPOS
 interface PropsMarcoRunning
@@ -41,7 +42,7 @@ export default function MarcoRunning({ children }: PropsMarcoRunning)
                 <Marca etiqueta_aria="VIRTUS inicio" />
                 <div className="top-r">
                     <span className="who" id="who">{atleta_val.nombre}</span>
-                    <Link className="btn btn-ghost btn-sm" href="/atleta/hoy">← Volver a mi cuenta</Link>
+                    <Link className="btn btn-ghost btn-sm" href={cuenta_atleta(atleta_val.disciplina)}>← Volver a mi cuenta</Link>
                 </div>
             </header>
             <div className="shell">

@@ -12,8 +12,8 @@ import ResumenSesion from '@/componentes/entrenamiento/ResumenSesion'; // Indica
 import { FormularioBloque, FormularioSalida } from '@/componentes/entrenamiento/FormulariosRapidos'; // Running y HYROX rápidos
 import { useAtletaActivo } from '@/servicios/cuenta'; // Atleta con sesión
 import { useHoy } from '@/servicios/fecha_actual'; // Fecha de referencia
-import { editar_sesion, iniciar_borrador, marcar_mensajes_vistos, useBorradorActual, useBorradorGuardado } from '@/servicios/entrenamiento'; // Sesión de fuerza
-import { calc_racha, clave_por_defecto, dia_plan_atleta, hizo_sesion, plan_atleta, resumen_sesion, sin_splits_propios } from '@/lib/calculos_entrenamiento'; // Lógica de entrenamiento
+import { editar_sesion, marcar_mensajes_vistos, useBorradorActual, useBorradorGuardado } from '@/servicios/entrenamiento'; // Sesión de fuerza
+import { calc_racha, dia_plan_atleta, hizo_sesion, plan_atleta, resumen_sesion, sin_splits_propios } from '@/lib/calculos_entrenamiento'; // Lógica de entrenamiento
 import { clave_fecha, formatear_fecha, formatear_fecha_larga, lunes_de, sumar_dias } from '@/lib/fechas'; // Fechas
 import { formatear_kg, plural } from '@/lib/formato'; // Formato de texto
 import type { Mensaje, UsuarioAtleta, VideoTecnica } from '@/tipos/dominio'; // Tipos de dominio
@@ -117,16 +117,6 @@ export default function VistaHoy()
     const avisos_nodo = <Avisos mensajes={avisos_val.mensajes} videos={avisos_val.videos} />; // Tarjeta de avisos
     const clave_hoy = clave_fecha(hoy_val); // Hoy
 
-    // Empieza un borrador y abre el registro
-    function nuevo_registro(clave_val: string)
-    {
-        if (atleta_val)
-        {
-            iniciar_borrador(clave_val, atleta_val);
-            router.push('/atleta/registro');
-        }
-    }
-
     // Ya registró hoy y no hay borrador
     if (!guardado_val && hizo_sesion(atleta_val.datos.historial, clave_hoy))
     {
@@ -171,10 +161,6 @@ export default function VistaHoy()
             <>
                 <EncabezadoVista antetitulo={antetitulo_val} titulo="Hoy toca descanso." entradilla={`${detalle_val}. El músculo crece cuando descansas.`} />
                 {avisos_nodo}
-                <Tarjeta como="div" titulo="¿Entrenaste igual?">
-                    <p className="muted" style={{ margin: '0 0 20px', lineHeight: 1.5 }}>Puedes registrar una sesión extra. No cambia tu plan de la semana.</p>
-                    <Boton variante="contorno" onClick={() => nuevo_registro(clave_por_defecto(atleta_val, hoy_val))}>Registrar sesión</Boton>
-                </Tarjeta>
             </>
         );
     }

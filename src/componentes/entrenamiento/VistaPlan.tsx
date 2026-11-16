@@ -492,7 +492,7 @@ export default function VistaPlan()
                 titulo={`Semana del ${lunes_val.getDate()} de ${lunes_val.toLocaleDateString('es-MX', { month: 'long' })}`}
                 entradilla={propias_val ? 'Plan personalizado · elige Upper Body, Lower Body o descanso para cada día.' : `Plantilla VIRTUS · ${atleta.disciplina} · ${atleta.nivel} · ${atleta.objetivo}`}
             />
-            {propias_val ? null : <SelectorModo atleta={atleta} />}
+            <SelectorModo atleta={atleta} />
             <Semana atleta={atleta} hoy={hoy_val} />
             {propias_val ? (
                 <p className="muted small" style={{ marginTop: 20 }}>

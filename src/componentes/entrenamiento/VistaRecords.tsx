@@ -17,7 +17,15 @@ import { mejor_tiempo_distancia } from '@/lib/calculos_running'; // Mejor marca 
 import { clave_fecha } from '@/lib/fechas'; // Fechas
 import { formatear_kg, formatear_numero } from '@/lib/formato'; // Formato de números
 import { formatear_tiempo } from '@/lib/formato_tiempo'; // Tiempos
-import type { UsuarioAtleta } from '@/tipos/dominio'; // Atleta
+import type { Disciplina, UsuarioAtleta } from '@/tipos/dominio'; // Atleta y disciplina
+
+// VARIABLES
+// Qué récords ve cada disciplina
+const entradillas_records: Record<Disciplina, string> = {
+    Hipertrofia: 'Se actualizan solas con cada sesión: el mejor peso de cada ejercicio, con sus repeticiones y tu 1RM estimado.',
+    Running: 'Tus mejores tiempos estimados en 5 y 10 km, a partir de tus carreras.',
+    HYROX: 'Tu mejor tiempo total en un simulacro completo.',
+};
 
 // FUNCIONES
 // Número con un decimal solo si lo tiene
@@ -94,7 +102,7 @@ function FormularioMarca({ atleta, hoy }: { atleta: UsuarioAtleta; hoy: Date })
 }
 
 // COMPONENTE PRINCIPAL
-// Récords de fuerza (todos los ejercicios, con reps y 1RM estimado) y de resistencia (VIEWS.records de legacy)
+// Récords de la disciplina del atleta: fuerza (con reps y 1RM estimado), running o HYROX (VIEWS.records de legacy)
 export default function VistaRecords()
 {
     const atleta_val = useAtletaActivo(); // Atleta con sesión
@@ -116,38 +124,47 @@ export default function VistaRecords()
 
     return (
         <>
-            <EncabezadoVista antetitulo="Récords personales" titulo="Tus mejores marcas." entradilla="Se actualizan solas con cada sesión: el mejor peso de cada ejercicio, con sus repeticiones y tu 1RM estimado." />
-            <div className="row between wrap" style={{ marginBottom: 12, gap: 12 }}>
-                <p className="card-t" style={{ margin: 0 }}>Fuerza · {atleta_val.datos.records.length} ejercicios</p>
-                <input className="input" type="search" placeholder="Buscar ejercicio" aria-label="Buscar récord por ejercicio" value={busqueda_val} onChange={(evento_val) => set_busqueda_val(evento_val.target.value)} style={{ maxWidth: 260 }} />
-            </div>
-            {records_val.length ? (
-                <div className="prs">
-                    {records_val.map((record_val) =>
-                    {
-                        const diferencia_val = record_val.valor - record_val.previo; // Mejora contra la anterior
+            <EncabezadoVista antetitulo="Récords personales" titulo="Tus mejores marcas." entradilla={entradillas_records[atleta_val.disciplina]} />
+            {atleta_val.disciplina === 'Hipertrofia' ? (
+                <>
+                    <div className="row between wrap" style={{ marginBottom: 12, gap: 12 }}>
+                        <p className="card-t" style={{ margin: 0 }}>Fuerza · {atleta_val.datos.records.length} ejercicios</p>
+                        <input className="input" type="search" placeholder="Buscar ejercicio" aria-label="Buscar récord por ejercicio" value={busqueda_val} onChange={(evento_val) => set_busqueda_val(evento_val.target.value)} style={{ maxWidth: 260 }} />
+                    </div>
+                    {records_val.length ? (
+                        <div className="prs">
+                            {records_val.map((record_val) =>
+                            {
+                                const diferencia_val = record_val.valor - record_val.previo; // Mejora contra la anterior
 
-                        return (
-                            <TarjetaRecord
-                                key={record_val.nombre}
-                                nombre={record_val.nombre}
-                                valor={kilos(record_val.valor)}
-                                unidad="kg"
-                                detalle={detalle_record(record_val.valor, record_val.reps ?? 0)}
-                                fecha={record_val.fecha}
-                                mejora={diferencia_val > 0 ? `+${kilos(diferencia_val)} kg` : ''}
-                            />
-                        );
-                    })}
+                                return (
+                                    <TarjetaRecord
+                                        key={record_val.nombre}
+                                        nombre={record_val.nombre}
+                                        valor={kilos(record_val.valor)}
+                                        unidad="kg"
+                                        detalle={detalle_record(record_val.valor, record_val.reps ?? 0)}
+                                        fecha={record_val.fecha}
+                                        mejora={diferencia_val > 0 ? `+${kilos(diferencia_val)} kg` : ''}
+                                    />
+                                );
+                            })}
+                        </div>
+                    ) : <div className="card"><EstadoVacio>{texto_busqueda ? 'Ningún récord coincide con tu búsqueda.' : 'Aún no tienes récords. Registra una sesión o una marca.'}</EstadoVacio></div>}
+                    <div style={{ marginTop: 20 }}><FormularioMarca atleta={atleta_val} hoy={hoy_val} /></div>
+                </>
+            ) : null}
+            {atleta_val.disciplina === 'Running' ? (
+                <div className="prs">
+                    <TarjetaRecord nombre="5 km" valor={mejor_5k ? formatear_tiempo(mejor_5k.estimado_seg) : '—'} fecha={mejor_5k?.carrera.fecha} />
+                    <TarjetaRecord nombre="10 km" valor={mejor_10k ? formatear_tiempo(mejor_10k.estimado_seg) : '—'} fecha={mejor_10k?.carrera.fecha} />
                 </div>
-            ) : <div className="card"><EstadoVacio>{texto_busqueda ? 'Ningún récord coincide con tu búsqueda.' : 'Aún no tienes récords. Registra una sesión o una marca.'}</EstadoVacio></div>}
-            <div style={{ marginTop: 20 }}><FormularioMarca atleta={atleta_val} hoy={hoy_val} /></div>
-            <p className="card-t" style={{ marginTop: 32 }}>Resistencia</p>
-            <div className="prs">
-                <TarjetaRecord nombre="5 km" valor={mejor_5k ? formatear_tiempo(mejor_5k.estimado_seg) : '—'} fecha={mejor_5k?.carrera.fecha} />
-                <TarjetaRecord nombre="10 km" valor={mejor_10k ? formatear_tiempo(mejor_10k.estimado_seg) : '—'} fecha={mejor_10k?.carrera.fecha} />
-                <TarjetaRecord nombre="Simulacro HYROX" valor={simulacro_val ? formatear_tiempo(tiempo_total(simulacro_val)) : '—'} fecha={simulacro_val?.fecha} />
-            </div>
+            ) : null}
+            {atleta_val.disciplina === 'HYROX' ? (
+                <div className="prs">
+                    <TarjetaRecord nombre="Simulacro HYROX" valor={simulacro_val ? formatear_tiempo(tiempo_total(simulacro_val)) : '—'} fecha={simulacro_val?.fecha} />
+                </div>
+            ) : null}
         </>
     );
 }
