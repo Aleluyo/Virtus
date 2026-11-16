@@ -40,6 +40,15 @@ export interface ProximaCarrera
     cuando: string;
 }
 
+export interface PuntoTiempo
+{
+    id: string;
+    fecha: string;
+    segundos: number; // Tiempo estimado en la distancia elegida
+    km: number; // Distancia real de la carrera
+    titulo: string;
+}
+
 export interface DatosCarreraValidar
 {
     fecha: string;
@@ -156,6 +165,26 @@ export function mejor_tiempo_distancia(carreras_val: Carrera[], distancia_km: nu
 export function nombre_distancia(distancia_km: number)
 {
     return distancias_carrera.find(([km_val]) => km_val === distancia_km)?.[1] ?? `${formatear_numero(distancia_km, 1)} km`;
+}
+
+// Tiempos estimados de las últimas salidas en una distancia, de la más antigua a la más reciente.
+// Se usan las carreras de al menos el 98 % de la distancia, estimando las más largas a ritmo constante
+// (mismo criterio que mejor_tiempo_distancia); el máximo evita saturar la gráfica.
+export function evolucion_tiempos(carreras_val: Carrera[], distancia_km: number, maximo_val = 12): PuntoTiempo[]
+{
+    const limite_val = Math.max(1, Math.trunc(maximo_val)); // Puntos visibles
+
+    return carreras_val
+        .filter((carrera_val) => carrera_val.km >= distancia_km * 0.98 && carrera_val.tiempo_seg > 0) // Distancia comparable
+        .sort((a_val, b_val) => a_val.fecha.localeCompare(b_val.fecha) || String(a_val.id).localeCompare(String(b_val.id))) // De la más antigua a la más reciente
+        .slice(-limite_val) // Solo las últimas salidas
+        .map((carrera_val) => ({
+            id: carrera_val.id,
+            fecha: carrera_val.fecha,
+            segundos: carrera_val.tiempo_seg / carrera_val.km * distancia_km,
+            km: carrera_val.km,
+            titulo: carrera_val.titulo,
+        }));
 }
 
 // Avance de una meta (goalProgress de legacy)

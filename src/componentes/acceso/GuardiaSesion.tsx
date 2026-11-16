@@ -4,9 +4,10 @@
 import { useEffect, useState } from 'react'; // Redirecciones, sincronía entre pestañas y sesión verificada
 import { useRouter } from 'next/navigation'; // Navegación del cliente
 import { useCuenta } from '@/estado/useCuenta'; // Store de cuentas
-import { asegurar_atletas_demo, cerrar_sesion, useCuentaHidratada, useUsuarioActivo, verificar_sesion } from '@/servicios/cuenta'; // Sesión activa
+import { cerrar_sesion, useCuentaHidratada, useUsuarioActivo, verificar_sesion } from '@/servicios/cuenta'; // Sesión activa
 import { sincronizar_running } from '@/servicios/running_sincronizacion'; // Carga de Running desde Supabase
 import { sincronizar_fuerza } from '@/servicios/entrenamiento_sincronizacion'; // Carga de fuerza (sesiones, splits y plan) desde Supabase
+import { sincronizar_coach } from '@/servicios/coach_sincronizacion'; // Carga de atletas vinculados desde Supabase
 import type { Rol } from '@/tipos/dominio'; // Roles
 
 // TIPOS
@@ -55,14 +56,6 @@ export default function GuardiaSesion({ rol, children }: PropsGuardiaSesion)
         if (usuario_val.rol !== rol)
         {
             router.replace(inicio_rol[usuario_val.rol]);
-
-            return;
-        }
-
-        // Un coach siempre tiene sus clientes de ejemplo
-        if (usuario_val.rol === 'coach')
-        {
-            asegurar_atletas_demo();
         }
     }, [hidratado_val, usuario_val, rol, router]);
 
@@ -86,7 +79,7 @@ export default function GuardiaSesion({ rol, children }: PropsGuardiaSesion)
             if (valida_val)
             {
                 set_verificada_val(true);
-                await Promise.all([sincronizar_running(), sincronizar_fuerza()]);
+                await Promise.all([sincronizar_running(), sincronizar_fuerza(), sincronizar_coach()]);
 
                 return;
             }
