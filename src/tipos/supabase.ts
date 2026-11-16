@@ -14,6 +14,60 @@ export type Database = {
   }
   public: {
     Tables: {
+      borradores_sesion: {
+        Row: {
+          actualizado_en: string
+          atleta_id: string
+          contenido: Json
+          creado_en: string
+        }
+        Insert: {
+          actualizado_en?: string
+          atleta_id: string
+          contenido: Json
+          creado_en?: string
+        }
+        Update: {
+          actualizado_en?: string
+          atleta_id?: string
+          contenido?: Json
+          creado_en?: string
+        }
+        Relationships: []
+      }
+      notas_coach: {
+        Row: {
+          actualizado_en: string
+          atleta_id: string
+          coach_id: string
+          creado_en: string
+          ejercicio: string | null
+          id: string
+          texto: string
+          vinculo_id: string
+        }
+        Insert: {
+          actualizado_en?: string
+          atleta_id: string
+          coach_id: string
+          creado_en?: string
+          ejercicio?: string | null
+          id?: string
+          texto: string
+          vinculo_id: string
+        }
+        Update: {
+          actualizado_en?: string
+          atleta_id?: string
+          coach_id?: string
+          creado_en?: string
+          ejercicio?: string | null
+          id?: string
+          texto?: string
+          vinculo_id?: string
+        }
+        Relationships: []
+      }
       avisos_vistos: {
         Row: {
           actualizado_en: string
@@ -1392,6 +1446,10 @@ export type Database = {
       }
     }
     Functions: {
+      eliminar_mi_cuenta: {
+        Args: never
+        Returns: undefined
+      }
       crear_simulacro: {
         Args: {
           categoria: Database["public"]["Enums"]["categoria_hyrox"]

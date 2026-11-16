@@ -3,6 +3,8 @@
 // IMPORTACIONES
 import { notificar } from '@/estado/useNotificacion'; // Avisos
 import { imagen_a_data_url, modificar_activo } from '@/servicios/cuenta'; // Escritura e imágenes
+import { obtener_supabase } from '@/servicios/supabase'; // Cliente de Supabase
+import { atleta_id_actual } from '@/servicios/running_repositorio'; // Dueño de las filas
 import { clave_fecha, obtener_hoy } from '@/lib/fechas'; // Fechas
 import { formatear_numero } from '@/lib/formato'; // Formato de números
 import type { AnguloFoto, UsuarioAtleta } from '@/tipos/dominio'; // Tipos de dominio
@@ -27,8 +29,27 @@ export function validar_archivo_imagen(archivo_val: File)
     return '';
 }
 
-// Registra peso (opcional) y estatura; el pesaje de hoy se sobrescribe
-export function registrar_medidas(peso_val: number | null, estatura_val: number)
+// Guarda en Supabase el pesaje del día (uno por día: se sobrescribe) y la estatura; devuelve si salió bien
+async function guardar_medidas_bd(peso_val: number | null, estatura_val: number, fecha_val: string)
+{
+    const atleta_id = await atleta_id_actual(); // Dueño de las filas
+    const supabase = obtener_supabase(); // Cliente
+
+    if (!atleta_id)
+    {
+        return false;
+    }
+
+    if (peso_val && (await supabase.from('registros_peso').upsert({ atleta_id, fecha: fecha_val, peso_kg: peso_val }, { onConflict: 'atleta_id,fecha' })).error)
+    {
+        return false;
+    }
+
+    return !(await supabase.from('perfiles_atleta').update({ estatura_cm: estatura_val }).eq('id', atleta_id)).error;
+}
+
+// Registra peso (opcional) y estatura en el dispositivo y en Supabase; el pesaje de hoy se sobrescribe
+export async function registrar_medidas(peso_val: number | null, estatura_val: number)
 {
     const hoy_clave = clave_fecha(obtener_hoy()); // Hoy
 
@@ -53,6 +74,14 @@ export function registrar_medidas(peso_val: number | null, estatura_val: number)
 
         copia_val.estatura = estatura_val;
     });
+
+    if (!(await guardar_medidas_bd(peso_val, estatura_val, hoy_clave)))
+    {
+        notificar('Medidas guardadas en este dispositivo, pero no en la nube. Revisa tu conexión e inténtalo de nuevo.', 'aviso');
+
+        return;
+    }
+
     notificar('Medidas registradas');
 }
 

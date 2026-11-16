@@ -7,9 +7,10 @@ import { useSesionEntrenamiento } from '@/estado/useSesionEntrenamiento'; // Bor
 import { notificar } from '@/estado/useNotificacion'; // Avisos
 import { guardar_modo_rutina, modificar_activo } from '@/servicios/cuenta'; // Escritura del usuario activo y plan activo
 import { atleta_id_actual } from '@/servicios/running_repositorio'; // Dueño de las filas
-import { eliminar_rutina_bd, guardar_plan_bd, guardar_rutina_bd, guardar_sesion_bd } from '@/servicios/entrenamiento_repositorio'; // Supabase
+import { cargar_borrador_bd, eliminar_borrador_bd, eliminar_rutina_bd, guardar_borrador_bd, guardar_plan_bd, guardar_rutina_bd, guardar_sesion_bd } from '@/servicios/entrenamiento_repositorio'; // Supabase
 import { clave_fecha, formatear_fecha, obtener_hoy } from '@/lib/fechas'; // Fechas
-import { crear_uuid } from '@/lib/numeros'; // Ids de Supabase
+import { crear_uuid, es_uuid } from '@/lib/numeros'; // Ids de Supabase
+import { marcar_mensajes_leidos_bd } from '@/servicios/coaching_bd'; // Mensajes leídos en Supabase
 import { maquinas } from '@/datos/maquinas'; // Máquinas del escáner
 import { grupos_split_propio, titulo_marca } from '@/datos/plantillas_rutina'; // Grupos de Upper/Lower y título de las marcas sueltas
 import { nombre_plan } from '@/lib/entrenamiento_bd'; // Nombre reservado del plan semanal
@@ -28,6 +29,8 @@ export interface ErrorFormulario
 const aviso_sesion = 'Tu sesión expiró. Vuelve a entrar para guardar en la nube.';
 const aviso_guardado = 'No se pudo guardar en la nube. Revisa tu conexión e inténtalo de nuevo.';
 const aviso_pendiente = 'Guardado en este dispositivo. Se subirá a la nube cuando vuelva la conexión.';
+const espera_subida_ms = 800; // Pausa sin escribir antes de subir el registro a medias
+let temporizador_subida: ReturnType<typeof setTimeout> | null = null; // Subida pendiente del registro a medias
 
 // FUNCIONES
 // Hora actual "14:05" para el aviso de borrador guardado
@@ -93,7 +96,8 @@ export function guardar_borrador(borrador_val: Borrador)
 
     const guardado_en = hora_actual(); // Hora del guardado
 
-    useSesionEntrenamiento.setState((estado) => ({ borradores: { ...estado.borradores, [correo_val]: { ...borrador_val, guardado_en } }, temporal: null }));
+    useSesionEntrenamiento.setState((estado) => ({ borradores: { ...estado.borradores, [correo_val]: { ...borrador_val, guardado_en, actualizado: Date.now(), en_nube: false } }, temporal: null }));
+    programar_subida_borrador();
 
     return guardado_en;
 }
@@ -124,6 +128,15 @@ export function descartar_borrador()
 {
     const correo_val = useCuenta.getState().correo_activo; // Sesión actual
 
+    // También en la nube, para que no reaparezca en otro dispositivo
+    if (temporizador_subida)
+    {
+        clearTimeout(temporizador_subida);
+        temporizador_subida = null;
+    }
+
+    void atleta_id_actual().then((atleta_id) => (atleta_id ? eliminar_borrador_bd(atleta_id) : false));
+
     useSesionEntrenamiento.setState((estado) =>
     {
         const borradores_val = { ...estado.borradores }; // Copia sin el borrador
@@ -143,6 +156,91 @@ function borrador_en_store(): Borrador | null
     const correo_val = useCuenta.getState().correo_activo; // Sesión actual
 
     return correo_val ? useSesionEntrenamiento.getState().borradores[correo_val] ?? null : null;
+}
+
+// Deja el borrador del atleta activo tal cual, sin pasar por guardar_borrador (no cambia su hora ni lo vuelve a subir)
+function poner_borrador_local(borrador_val: Borrador | null)
+{
+    const correo_val = useCuenta.getState().correo_activo; // Sesión actual
+
+    if (!correo_val)
+    {
+        return;
+    }
+
+    useSesionEntrenamiento.setState((estado) =>
+    {
+        const borradores_val = { ...estado.borradores }; // Copia
+
+        if (borrador_val)
+        {
+            borradores_val[correo_val] = borrador_val;
+        }
+        else
+        {
+            delete borradores_val[correo_val];
+        }
+
+        return { borradores: borradores_val };
+    });
+}
+
+// Sube el borrador actual a la nube; si mientras tanto no cambió, queda marcado como subido
+async function subir_borrador()
+{
+    const borrador_val = borrador_en_store(); // Versión a subir
+    const atleta_id = borrador_val ? await atleta_id_actual() : null; // Dueño
+
+    if (!borrador_val || !atleta_id || !(await guardar_borrador_bd(borrador_val, atleta_id)))
+    {
+        return; // Sin conexión: queda pendiente y se sube en la siguiente edición o al volver a entrar
+    }
+
+    if (borrador_en_store()?.actualizado === borrador_val.actualizado)
+    {
+        poner_borrador_local({ ...borrador_val, en_nube: true });
+    }
+}
+
+// Agrupa las ediciones seguidas: sube un momento después de la última
+function programar_subida_borrador()
+{
+    if (temporizador_subida)
+    {
+        clearTimeout(temporizador_subida);
+    }
+
+    temporizador_subida = setTimeout(() =>
+    {
+        temporizador_subida = null;
+        void subir_borrador();
+    }, espera_subida_ms);
+}
+
+// Al entrar: deja en el dispositivo el registro a medias más reciente entre este y la nube.
+// Si aquí había uno ya subido y en la nube ya no existe, se finalizó o descartó en otro dispositivo.
+export async function sincronizar_borrador(atleta_id: string)
+{
+    const nube_val = await cargar_borrador_bd(atleta_id); // Copia de la nube
+    const local_val = borrador_en_store(); // Copia de este dispositivo
+
+    if (nube_val === undefined)
+    {
+        return; // No se pudo leer: se queda lo local
+    }
+
+    if (nube_val && (!local_val || (nube_val.actualizado ?? 0) > (local_val.actualizado ?? 0)))
+    {
+        poner_borrador_local({ ...nube_val, en_nube: true });
+    }
+    else if (local_val && !local_val.en_nube)
+    {
+        await subir_borrador();
+    }
+    else if (local_val && !nube_val)
+    {
+        poner_borrador_local(null);
+    }
 }
 
 // Series ya capturadas en un registro nuevo sin terminar (las ediciones de sesiones guardadas no cuentan)
@@ -553,6 +651,9 @@ export function guardar_bloque_hyrox(tipo_val: string, tiempo_seg: number, pulso
 // Marca como leídos los mensajes del coach (al abrir Hoy)
 export function marcar_mensajes_vistos()
 {
+    const sin_leer = (atleta_en_store()?.datos.mensajes ?? []).filter((mensaje_val) => !mensaje_val.visto && es_uuid(mensaje_val.id)).map((mensaje_val) => mensaje_val.id); // Recibidos de Supabase sin leer
+
+    void marcar_mensajes_leidos_bd(sin_leer); // "Leído" también en la nube (leido_en)
     modificar_activo<UsuarioAtleta>((copia_val) =>
     {
         copia_val.datos.mensajes.forEach((mensaje_val) =>

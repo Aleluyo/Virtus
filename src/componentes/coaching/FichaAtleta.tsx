@@ -90,7 +90,7 @@ function NotasCoach({ atleta, coach, ejercicios }: PropsNotasCoach)
     const notas_val = (atleta.datos.notas_coach ?? []).filter((nota_val) => nota_val.coach === coach.nombre).sort((a_val, b_val) => b_val.fecha.localeCompare(a_val.fecha) || b_val.id.localeCompare(a_val.id)); // Notas de este coach
 
     // Valida y guarda la indicación
-    function manejar_enviar(evento_val: React.FormEvent<HTMLFormElement>)
+    async function manejar_enviar(evento_val: React.FormEvent<HTMLFormElement>)
     {
         evento_val.preventDefault();
 
@@ -101,7 +101,13 @@ function NotasCoach({ atleta, coach, ejercicios }: PropsNotasCoach)
             return;
         }
 
-        guardar_nota_coach(atleta.correo, coach.nombre, ejercicio_val || null, texto_val.trim());
+        if (!(await guardar_nota_coach(atleta.correo, coach.nombre, ejercicio_val || null, texto_val.trim())))
+        {
+            set_error_val('No se pudo guardar la nota. Revisa tu conexión e inténtalo de nuevo.');
+
+            return;
+        }
+
         set_texto_val('');
         set_error_val('');
         notificar(`Nota guardada para ${atleta.nombre.split(' ')[0]}`);
@@ -116,7 +122,7 @@ function NotasCoach({ atleta, coach, ejercicios }: PropsNotasCoach)
                     {notas_val.map((nota_val) => (
                         <li key={nota_val.id}>
                             <span><b>{nota_val.ejercicio ?? 'General'}:</b> {nota_val.texto}</span>
-                            <small>{formatear_fecha(nota_val.fecha)} · <button type="button" className="link-btn small" onClick={() => eliminar_nota_coach(atleta.correo, nota_val.id)} aria-label={`Borrar nota de ${nota_val.ejercicio ?? 'General'}`}>Borrar</button></small>
+                            <small>{formatear_fecha(nota_val.fecha)} · <button type="button" className="link-btn small" onClick={() => eliminar_nota_coach(atleta.correo, nota_val.id).then((correcto_val) => correcto_val || notificar('No se pudo borrar la nota.', 'aviso'))} aria-label={`Borrar nota de ${nota_val.ejercicio ?? 'General'}`}>Borrar</button></small>
                         </li>
                     ))}
                 </ul>
@@ -240,7 +246,7 @@ function PestanaMensajes({ atleta, coach }: PropsPestanaMensajes)
     const mensajes_val = atleta.datos.mensajes.filter((mensaje_val) => mensaje_val.de === coach.nombre).sort((a_val, b_val) => a_val.id.localeCompare(b_val.id)); // Hilo con este coach
 
     // Valida y envía el mensaje
-    function manejar_enviar(evento_val: React.FormEvent<HTMLFormElement>)
+    async function manejar_enviar(evento_val: React.FormEvent<HTMLFormElement>)
     {
         evento_val.preventDefault();
 
@@ -251,7 +257,13 @@ function PestanaMensajes({ atleta, coach }: PropsPestanaMensajes)
             return;
         }
 
-        enviar_mensaje(atleta.correo, coach.nombre, texto_val.trim());
+        if (!(await enviar_mensaje(atleta.correo, coach.nombre, texto_val.trim())))
+        {
+            set_error_val('No se pudo enviar el mensaje. Revisa tu conexión e inténtalo de nuevo.');
+
+            return;
+        }
+
         set_texto_val('');
         set_error_val('');
         notificar(`Mensaje enviado a ${atleta.nombre.split(' ')[0]}`);

@@ -249,6 +249,8 @@ export interface UsuarioAtleta extends UsuarioBase
 {
     rol: 'atleta';
     demo?: boolean;
+    id_bd?: string; // Id en Supabase de un atleta vinculado que ve el coach
+    vinculo_id?: string; // Vínculo activo con el coach que lo ve
     disciplina: Disciplina;
     nivel: Nivel;
     objetivo: Objetivo;
@@ -297,4 +299,6 @@ export interface Borrador
     rpe: number | null;
     guardado_en: string | null;
     id_sesion?: string; // Sesión ya registrada que se está corrigiendo
+    actualizado?: number; // Última edición (ms); decide qué copia gana entre dispositivos
+    en_nube?: boolean; // Esta versión ya se subió a Supabase
 }

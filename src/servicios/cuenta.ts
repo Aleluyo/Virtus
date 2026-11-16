@@ -320,7 +320,8 @@ function combinar_perfil(local_val: Usuario | undefined, remoto_val: Usuario): U
 
     const base_val = { ...local_val, ...remoto_val, hash: null, foto: local_val.foto ?? remoto_val.foto }; // Perfil remoto con la foto local
 
-    return remoto_val.rol === 'atleta' ? { ...base_val, datos: (local_val as UsuarioAtleta).datos } as UsuarioAtleta : base_val as Usuario;
+    // Los pesajes vienen de registros_peso; el resto de los datos de entrenamiento los sincroniza cada módulo
+    return remoto_val.rol === 'atleta' ? { ...base_val, datos: { ...(local_val as UsuarioAtleta).datos, pesos: remoto_val.datos.pesos } } as UsuarioAtleta : base_val as Usuario;
 }
 
 // Con la sesión de Supabase ya abierta: completa el perfil, lo guarda en el navegador y abre la sesión de la app.
@@ -461,17 +462,47 @@ export async function cerrar_sesion()
     }
 }
 
-// Borra la cuenta activa y todos sus datos de este navegador.
-// ponytail: la cuenta de Supabase Auth no se borra porque necesita una ruta de servidor con la service_role, revisar cuando exista esa ruta
-export function eliminar_cuenta()
+// Elimina la cuenta en Supabase (con todos sus datos, por la cascada de la BD) y lo guardado en este navegador.
+// Pide la contraseña para confirmar que es el dueño quien lo hace. Devuelve el error o null.
+export async function eliminar_cuenta(contrasena_val: string): Promise<ErrorCampo | null>
 {
     const correo_val = useCuenta.getState().correo_activo; // Cuenta a borrar
+    const supabase = obtener_supabase(); // Cliente
 
     if (!correo_val)
     {
-        return;
+        return { campo: '', mensaje: 'No hay una sesión abierta.' };
     }
 
+    if (!contrasena_val)
+    {
+        return { campo: 'confirmar', mensaje: 'Escribe tu contraseña para confirmar.' };
+    }
+
+    try
+    {
+        // Confirma que es el dueño
+        const { error: error_clave } = await supabase.auth.signInWithPassword({ email: correo_val, password: contrasena_val });
+
+        if (error_clave)
+        {
+            return { campo: 'confirmar', mensaje: 'La contraseña no es correcta.' };
+        }
+
+        // Borra el usuario de Supabase Auth; la cascada borra perfil y datos
+        const { error: error_borrar } = await supabase.rpc('eliminar_mi_cuenta');
+
+        if (error_borrar)
+        {
+            return { campo: '', mensaje: 'No se pudo eliminar la cuenta. Inténtalo de nuevo más tarde.' };
+        }
+    }
+    catch
+    {
+        return { campo: '', mensaje: error_conexion.mensaje };
+    }
+
+    // Olvida lo guardado en este navegador
     useCuenta.setState((estado) =>
     {
         const usuarios_val = { ...estado.usuarios }; // Copia sin la cuenta
@@ -488,7 +519,26 @@ export function eliminar_cuenta()
 
         return { borradores: borradores_val, temporal: null, abiertos: null, enfocado: 0 };
     });
-    obtener_supabase().auth.signOut().catch(() => null); // Sin conexión el token vence solo
+
+    // Marcas de "datos locales ya subidos": si alguien vuelve a registrarse con ese correo, empieza de cero
+    for (const clave_val of ['virtus.fuerza.importado', 'virtus.running.importado'])
+    {
+        try
+        {
+            const mapa_val = JSON.parse(window.localStorage.getItem(clave_val) ?? '{}') as Record<string, boolean>; // Correos marcados
+
+            delete mapa_val[correo_val];
+            window.localStorage.setItem(clave_val, JSON.stringify(mapa_val));
+        }
+        catch
+        {
+            // Sin almacenamiento: no hay nada que limpiar
+        }
+    }
+
+    await supabase.auth.signOut().catch(() => null); // El usuario ya no existe; solo limpia la sesión local
+
+    return null;
 }
 
 // Guarda en Supabase la disciplina principal, el nivel y el objetivo que el atleta cambia en Perfil.

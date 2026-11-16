@@ -3,7 +3,8 @@ import { obtener_supabase } from '@/servicios/supabase'; // Cliente de Supabase 
 import { es_fila_plan, nombres_ejercicios, plan_a_bd, plan_desde_bd, rutina_a_bd, rutina_desde_bd, sesion_a_bd, sesion_desde_bd } from '@/lib/entrenamiento_bd'; // Adaptador dominio ↔ tablas
 import { crear_uuid } from '@/lib/numeros'; // Ids de las filas
 import type { FilaRutina, FilaSesion, SesionEjercicioBd } from '@/lib/entrenamiento_bd'; // Filas de Supabase
-import type { PlanSemanalPropio, Rutina, SesionHistorial } from '@/tipos/dominio'; // Tipos de dominio
+import type { Borrador, PlanSemanalPropio, Rutina, SesionHistorial } from '@/tipos/dominio'; // Tipos de dominio
+import type { Json } from '@/tipos/supabase'; // JSON de Postgres
 
 // TIPOS
 export interface RutinasNube
@@ -206,4 +207,34 @@ export async function cargar_rutinas_bd(atleta_id: string): Promise<RutinasNube 
     const fila_plan = filas_val.find(es_fila_plan); // Plan semanal
 
     return { rutinas: rutinas_val, plan: fila_plan ? plan_desde_bd(fila_plan, rutinas_val) : null };
+}
+
+// Guarda el registro a medias del atleta (uno por atleta: se reemplaza)
+export async function guardar_borrador_bd(borrador_val: Borrador, atleta_id: string): Promise<boolean>
+{
+    const contenido_val: Borrador = { ...borrador_val, en_nube: undefined }; // La marca de subida es solo local (JSON omite undefined)
+    const { error } = await obtener_supabase().from('borradores_sesion').upsert({ atleta_id, contenido: contenido_val as unknown as Json }, { onConflict: 'atleta_id' }); // Alta o reemplazo
+
+    return !error;
+}
+
+// Registro a medias guardado en la nube: el borrador, null si no hay, o undefined si falla la lectura
+export async function cargar_borrador_bd(atleta_id: string): Promise<Borrador | null | undefined>
+{
+    const { data, error } = await obtener_supabase().from('borradores_sesion').select('contenido').eq('atleta_id', atleta_id).maybeSingle(); // Fila del atleta
+
+    if (error)
+    {
+        return undefined;
+    }
+
+    return data ? data.contenido as unknown as Borrador : null;
+}
+
+// Borra el registro a medias (al finalizar o descartar)
+export async function eliminar_borrador_bd(atleta_id: string): Promise<boolean>
+{
+    const { error } = await obtener_supabase().from('borradores_sesion').delete().eq('atleta_id', atleta_id); // Fila del atleta
+
+    return !error;
 }

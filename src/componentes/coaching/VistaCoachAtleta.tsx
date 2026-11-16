@@ -7,6 +7,7 @@ import Boton from '@/componentes/ui/Boton'; // Botones de la marca
 import CampoFormulario, { ConUnidad, Selector } from '@/componentes/ui/CampoFormulario'; // Campos
 import EncabezadoVista from '@/componentes/ui/EncabezadoVista'; // Encabezado de la vista
 import MiniaturaVideo from '@/componentes/coaching/MiniaturaVideo'; // Miniatura
+import TarjetaVinculos from '@/componentes/coaching/TarjetaVinculos'; // Vincularse con un coach
 import { useAtletaActivo } from '@/servicios/cuenta'; // Atleta con sesión
 import { enviar_video, marcar_revisiones_vistas, validar_archivo_video } from '@/servicios/revisiones'; // Videos de técnica
 import { catalogo_ejercicios, texto_peso } from '@/lib/calculos_entrenamiento'; // Catálogo y peso
@@ -105,6 +106,7 @@ export default function VistaCoachAtleta()
         <>
             <EncabezadoVista antetitulo="Coach" titulo="Videos enviados." entradilla="Envías tu serie con su contexto y un coach la revisa. VIRTUS te conecta con él; la opinión es suya, no de una IA." />
             <div className="stack">
+                <TarjetaVinculos rol="atleta" />
                 <form className="card log-form" id="video-form" noValidate onSubmit={manejar_envio}>
                     <p className="card-t" style={{ margin: 0 }}>Enviar un video</p>
                     <label className="drop" id="drop">

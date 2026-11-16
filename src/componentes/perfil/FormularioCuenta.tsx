@@ -27,6 +27,9 @@ export default function FormularioCuenta({ usuario, mutador_extra, children }: P
     const [actual_val, set_actual_val] = useState(''); // Contraseña actual
     const [nueva_val, set_nueva_val] = useState(''); // Contraseña nueva
     const [error_val, set_error_val] = useState({ campo: '', mensaje: '' }); // Error visible
+    const [borrando_val, set_borrando_val] = useState<'no' | 'confirmar' | 'en_curso'>('no'); // Panel de eliminar cuenta
+    const [clave_borrar, set_clave_borrar] = useState(''); // Contraseña para confirmar
+    const [error_borrar, set_error_borrar] = useState(''); // Error al eliminar
 
     // Valida y guarda
     async function manejar_envio(evento_val: React.FormEvent)
@@ -54,14 +57,36 @@ export default function FormularioCuenta({ usuario, mutador_extra, children }: P
         router.replace('/acceso');
     }
 
-    // Borra la cuenta tras confirmar
-    function borrar()
+    // Elimina la cuenta en Supabase tras confirmar con la contraseña
+    async function borrar()
     {
-        if (confirm('¿Eliminar tu cuenta y todos tus datos de este navegador?'))
+        if (borrando_val === 'en_curso')
         {
-            eliminar_cuenta();
-            router.replace('/acceso');
+            return;
         }
+
+        set_borrando_val('en_curso');
+
+        const resultado_val = await eliminar_cuenta(clave_borrar); // Error o null
+
+        if (resultado_val)
+        {
+            set_error_borrar(resultado_val.mensaje);
+            set_borrando_val('confirmar');
+
+            return;
+        }
+
+        notificar('Tu cuenta y tus datos se eliminaron');
+        router.replace('/acceso');
+    }
+
+    // Cierra el panel sin borrar
+    function cancelar_borrado()
+    {
+        set_borrando_val('no');
+        set_clave_borrar('');
+        set_error_borrar('');
     }
 
     // Props de un input que puede marcarse con error
@@ -97,9 +122,23 @@ export default function FormularioCuenta({ usuario, mutador_extra, children }: P
                 <Boton type="submit">Guardar cambios</Boton>
                 <div className="row wrap">
                     <Boton variante="fantasma" onClick={salir}>Cerrar sesión</Boton>
-                    <Boton variante="fantasma" className="danger" onClick={borrar}>Eliminar cuenta</Boton>
+                    <Boton variante="fantasma" className="danger" onClick={() => set_borrando_val('confirmar')} disabled={borrando_val !== 'no'}>Eliminar cuenta</Boton>
                 </div>
             </div>
+            {borrando_val !== 'no' ? (
+                <section className="card" aria-labelledby="titulo-borrar" style={{ borderColor: 'var(--color-peligro)', marginTop: 8 }}>
+                    <p className="card-t" id="titulo-borrar" style={{ margin: 0 }}>Eliminar cuenta</p>
+                    <p className="muted small" style={{ margin: '8px 0 14px', lineHeight: 1.5 }}>Se borrarán para siempre tu cuenta y todos tus datos: entrenamientos, splits, plan, récords, carreras, simulacros y pesajes. No se puede deshacer.</p>
+                    <CampoFormulario etiqueta="Escribe tu contraseña para confirmar">
+                        <input className={clsx('input', error_borrar && 'is-invalid')} aria-invalid={Boolean(error_borrar) || undefined} type="password" autoComplete="current-password" value={clave_borrar} onChange={(evento_val) => { set_error_borrar(''); set_clave_borrar(evento_val.target.value); }} onKeyDown={(evento_val) => { if (evento_val.key === 'Enter') { evento_val.preventDefault(); void borrar(); } }} />
+                    </CampoFormulario>
+                    <p className="form-msg" role="status" aria-live="polite">{error_borrar}</p>
+                    <div className="row wrap">
+                        <Boton variante="fantasma" className="danger" onClick={borrar} disabled={borrando_val === 'en_curso'}>{borrando_val === 'en_curso' ? 'Eliminando…' : 'Eliminar definitivamente'}</Boton>
+                        <Boton variante="fantasma" onClick={cancelar_borrado} disabled={borrando_val === 'en_curso'}>Cancelar</Boton>
+                    </div>
+                </section>
+            ) : null}
         </form>
     );
 }

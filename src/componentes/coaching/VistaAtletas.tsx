@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation'; // Volver a la lista al buscar desd
 import clsx from 'clsx'; // Composición de clases condicionales
 import EncabezadoVista from '@/componentes/ui/EncabezadoVista'; // Encabezado de la vista
 import FichaAtleta from '@/componentes/coaching/FichaAtleta'; // Ficha con pestañas
+import TarjetaVinculos from '@/componentes/coaching/TarjetaVinculos'; // Vincular atletas reales
 import ItemNotificacion from '@/componentes/coaching/ItemNotificacion'; // Notificación
 import { useInterfazCoach } from '@/estado/useInterfazCoach'; // Búsqueda
 import { href_ficha, resumen_cartera, useDatosCoach } from '@/servicios/coach'; // Datos del coach
@@ -89,6 +90,7 @@ export default function VistaAtletas({ correo_atleta }: PropsVistaAtletas)
                             : <p className="muted small" style={{ margin: 0 }}>Sin notificaciones por ahora.</p>}
                     </div>
                 </section>
+                {elegido_val ? null : <TarjetaVinculos rol="coach" />}
                 {elegido_val ? <FichaAtleta atleta={elegido_val} coach={datos_val.coach} hoy={hoy_val} /> : (
                     <section className="card">
                         <div className="row between wrap" style={{ marginBottom: 14 }}>
