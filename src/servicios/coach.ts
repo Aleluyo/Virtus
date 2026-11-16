@@ -3,9 +3,9 @@
 // IMPORTACIONES
 import { useMemo } from 'react'; // Listas derivadas
 import { notificar } from '@/estado/useNotificacion'; // Avisos
-import { useCuenta } from '@/estado/useCuenta'; // Cuentas en el dispositivo
-import { eliminar_nota_bd, enviar_mensaje_bd, es_atleta_vinculado, guardar_nota_bd } from '@/servicios/coaching_bd'; // Mensajes y notas en Supabase
+import { useCuenta } from '@/estado/useCuenta'; // Sesión activa
 import { modificar_activo, modificar_usuario, useCoachActivo, useUsuarios } from '@/servicios/cuenta'; // Cuentas
+import { guardar_preferencias_bd, marcar_avisos_bd, usuario_id_actual } from '@/servicios/coach_repositorio'; // Persistencia del coach
 import { calc_cumplimiento, resultado_ejercicio, sesiones_fuerza, texto_peso } from '@/lib/calculos_entrenamiento'; // Cumplimiento
 import { clave_fecha, dias_entre, fecha_de_clave, fecha_mas_reciente, formatear_fecha, sumar_dias } from '@/lib/fechas'; // Fechas
 import { formatear_kg } from '@/lib/formato'; // Formato de texto
@@ -36,6 +36,15 @@ export interface SolicitudRevision
 const preferencias_base: PreferenciasCoach = { videos: true, entrenos: true, alertas: true, fotos: true, inactividad: 5 }; // Valores por defecto
 
 // FUNCIONES
+// Coach con sesión abierta, o null
+function coach_activo(): UsuarioCoach | null
+{
+    const estado_val = useCuenta.getState(); // Estado actual
+    const usuario_val = estado_val.correo_activo ? estado_val.usuarios[estado_val.correo_activo] : undefined; // Usuario activo
+
+    return usuario_val?.rol === 'coach' ? usuario_val : null;
+}
+
 // Preferencias del coach con sus valores por defecto (prefs de legacy)
 export function preferencias_de(coach_val: UsuarioCoach): PreferenciasCoach
 {
@@ -54,12 +63,29 @@ export function href_revision(atleta_val: UsuarioAtleta, video_val: VideoTecnica
     return `/coach/bandeja/${encodeURIComponent(atleta_val.correo + '|' + video_val.id)}`;
 }
 
-// Atletas registrados con datos, por nombre (clients de legacy)
+// Atletas registrados con datos, por nombre (clients de legacy).
+// Un mismo atleta puede estar dos veces en el store (su copia local y la que carga el coach); gana la del coach.
 export function lista_clientes(usuarios_val: Record<string, Usuario>, correo_coach: string)
 {
-    return Object.values(usuarios_val)
-        .filter((usuario_val): usuario_val is UsuarioAtleta => usuario_val.correo !== correo_coach && usuario_val.rol === 'atleta' && Boolean(usuario_val.datos?.historial))
-        .sort((a_val, b_val) => a_val.nombre.localeCompare(b_val.nombre, 'es'));
+    const por_id = new Map<string, UsuarioAtleta>(); // Una entrada por cuenta de Supabase
+
+    for (const usuario_val of Object.values(usuarios_val))
+    {
+        if (usuario_val.correo === correo_coach || usuario_val.rol !== 'atleta' || !usuario_val.datos.historial)
+        {
+            continue;
+        }
+
+        const clave_val = usuario_val.id ?? usuario_val.correo; // El id evita duplicados
+        const previo_val = por_id.get(clave_val); // Entrada ya guardada
+
+        if (!previo_val || (usuario_val.cargado_coach && !previo_val.cargado_coach))
+        {
+            por_id.set(clave_val, usuario_val);
+        }
+    }
+
+    return [...por_id.values()].sort((a_val, b_val) => a_val.nombre.localeCompare(b_val.nombre, 'es'));
 }
 
 // Videos de todos los clientes, del más reciente al más antiguo (requests de legacy)
@@ -175,98 +201,107 @@ export function useDatosCoach(hoy_val: Date)
     }, [coach_val, usuarios_val, hoy_val]);
 }
 
-// Marca una notificación como leída
-export function marcar_evento_visto(id_evento: string)
+// Guarda los avisos leídos en Supabase y, si sale bien, en el dispositivo
+async function marcar_vistos(ids_val: string[]): Promise<boolean>
 {
+    const coach_val = coach_activo(); // Coach con sesión
+
+    if (!coach_val || !ids_val.length)
+    {
+        return false;
+    }
+
+    const coach_id = coach_val.id ?? await usuario_id_actual(); // Dueño de los avisos
+
+    if (!coach_id)
+    {
+        return false;
+    }
+
+    if (!(await marcar_avisos_bd(coach_id, ids_val)))
+    {
+        notificar('No se pudieron guardar las notificaciones leídas.', 'aviso');
+
+        return false;
+    }
+
     modificar_activo<UsuarioCoach>((copia_val) =>
     {
-        copia_val.notificaciones_vistas = [...new Set([...(copia_val.notificaciones_vistas ?? []), id_evento])];
+        copia_val.notificaciones_vistas = [...new Set([...(copia_val.notificaciones_vistas ?? []), ...ids_val])];
     });
+
+    return true;
+}
+
+// Marca una notificación como leída
+export function marcar_evento_visto(id_evento: string): Promise<boolean>
+{
+    return marcar_vistos([id_evento]);
 }
 
 // Marca todas las notificaciones como leídas
-export function marcar_todo_visto(ids_eventos: string[])
+export function marcar_todo_visto(ids_eventos: string[]): Promise<boolean>
 {
-    modificar_activo<UsuarioCoach>((copia_val) =>
-    {
-        copia_val.notificaciones_vistas = ids_eventos;
-    });
+    return marcar_vistos(ids_eventos);
 }
 
-// Guarda las preferencias de notificación
-export function guardar_preferencias(preferencias_val: PreferenciasCoach)
+// Guarda las preferencias de notificación en Supabase y luego en el dispositivo.
+// ponytail: "fotos" no tiene columna en perfiles_coach, así que solo se guarda en este navegador.
+export async function guardar_preferencias(preferencias_val: PreferenciasCoach): Promise<boolean>
 {
+    const coach_val = coach_activo(); // Coach con sesión
+
+    if (!coach_val)
+    {
+        return false;
+    }
+
+    const coach_id = coach_val.id ?? await usuario_id_actual(); // Dueño de las preferencias
+
+    if (!coach_id || !(await guardar_preferencias_bd(coach_id, preferencias_val)))
+    {
+        notificar('No se pudieron guardar los ajustes.', 'aviso');
+
+        return false;
+    }
+
     modificar_activo<UsuarioCoach>((copia_val) =>
     {
         copia_val.preferencias = preferencias_val;
     });
     notificar('Ajustes guardados');
-}
-
-// Envía un mensaje breve a un atleta; lo verá en Hoy (sendMessage de legacy)
-// Con un atleta vinculado se guarda en la tabla mensajes; con uno de ejemplo, solo en este navegador. Devuelve si se guardó.
-export async function enviar_mensaje(correo_atleta: string, nombre_coach: string, texto_val: string): Promise<boolean>
-{
-    const atleta_val = atleta_en_store(correo_atleta); // Destinatario
-    const guardado_val = atleta_val && es_atleta_vinculado(atleta_val) ? await enviar_mensaje_bd(atleta_val.vinculo_id!, texto_val) : { id: 'm' + Date.now(), creado_en: new Date().toISOString() }; // Fila creada
-
-    if (!guardado_val)
-    {
-        return false;
-    }
-
-    modificar_usuario<UsuarioAtleta>(correo_atleta, (copia_val) =>
-    {
-        copia_val.datos.mensajes.push({ id: guardado_val.id, fecha: clave_fecha(new Date(guardado_val.creado_en)), de: nombre_coach, texto: texto_val, visto: false });
-    });
 
     return true;
 }
 
-// Atleta guardado en este dispositivo por su llave
-function atleta_en_store(correo_atleta: string)
+// Envía un mensaje breve a un atleta; lo verá en Hoy (sendMessage de legacy).
+// ponytail: igual que las notas, el hilo vive en este navegador hasta que el módulo del atleta migre.
+export function enviar_mensaje(correo_atleta: string, nombre_coach: string, texto_val: string)
 {
-    const usuario_val = useCuenta.getState().usuarios[correo_atleta]; // Usuario
-
-    return usuario_val?.rol === 'atleta' ? usuario_val : null;
+    modificar_usuario<UsuarioAtleta>(correo_atleta, (copia_val) =>
+    {
+        copia_val.datos.mensajes.push({ id: 'm' + Date.now(), fecha: clave_fecha(new Date()), de: nombre_coach, texto: texto_val, visto: false });
+    });
 }
 
 // Deja una indicación al atleta para un ejercicio (o general si ejercicio_val es null); la ve al registrar.
-// Con un atleta vinculado se guarda en la tabla notas_coach; con uno de ejemplo, solo en este navegador. Devuelve si se guardó.
-export async function guardar_nota_coach(correo_atleta: string, nombre_coach: string, ejercicio_val: string | null, texto_val: string): Promise<boolean>
+// ponytail: notas, mensajes y revisiones siguen en este navegador porque el módulo del atleta aún no los lee de
+// Supabase (videos y fotos necesitan Storage); pasan a la nube cuando ese módulo se migre.
+export function guardar_nota_coach(correo_atleta: string, nombre_coach: string, ejercicio_val: string | null, texto_val: string)
 {
-    const atleta_val = atleta_en_store(correo_atleta); // Destinatario
-    const guardada_val = atleta_val && es_atleta_vinculado(atleta_val) ? await guardar_nota_bd(atleta_val.vinculo_id!, atleta_val.id_bd!, ejercicio_val, texto_val) : { id: crear_id('n'), creado_en: new Date().toISOString() }; // Fila creada
-
-    if (!guardada_val)
-    {
-        return false;
-    }
-
     modificar_usuario<UsuarioAtleta>(correo_atleta, (copia_val) =>
     {
-        copia_val.datos.notas_coach = [...(copia_val.datos.notas_coach ?? []), { id: guardada_val.id, fecha: clave_fecha(new Date(guardada_val.creado_en)), coach: nombre_coach, ejercicio: ejercicio_val, texto: texto_val }];
+        copia_val.datos.notas_coach = [...(copia_val.datos.notas_coach ?? []), { id: crear_id('n'), fecha: clave_fecha(new Date()), coach: nombre_coach, ejercicio: ejercicio_val, texto: texto_val }];
     });
-
-    return true;
 }
 
-// Borra una indicación del coach (también en Supabase si el atleta está vinculado); devuelve si se borró
-export async function eliminar_nota_coach(correo_atleta: string, id_nota: string): Promise<boolean>
+// Borra una indicación del coach
+export function eliminar_nota_coach(correo_atleta: string, id_nota: string)
 {
-    const atleta_val = atleta_en_store(correo_atleta); // Atleta
-
-    if (atleta_val && es_atleta_vinculado(atleta_val) && !(await eliminar_nota_bd(id_nota)))
-    {
-        return false;
-    }
-
     modificar_usuario<UsuarioAtleta>(correo_atleta, (copia_val) =>
     {
         copia_val.datos.notas_coach = (copia_val.datos.notas_coach ?? []).filter((nota_val) => nota_val.id !== id_nota);
     });
-
-    return true;
 }
 
 // Cumplimiento de un atleta en las últimas 4 semanas

@@ -238,6 +238,7 @@ export interface PreferenciasCoach
 
 interface UsuarioBase
 {
+    id?: string; // Id de Supabase Auth; los atletas que carga el coach usan este id como correo
     nombre: string;
     correo: string;
     hash: string | null;
@@ -249,8 +250,7 @@ export interface UsuarioAtleta extends UsuarioBase
 {
     rol: 'atleta';
     demo?: boolean;
-    id_bd?: string; // Id en Supabase de un atleta vinculado que ve el coach
-    vinculo_id?: string; // Vínculo activo con el coach que lo ve
+    cargado_coach?: boolean; // Copia del atleta vinculada al coach, cargada desde Supabase
     disciplina: Disciplina;
     nivel: Nivel;
     objetivo: Objetivo;

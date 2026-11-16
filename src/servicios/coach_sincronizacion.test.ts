@@ -1,0 +1,165 @@
+// IMPORTACIONES
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'; // Pruebas unitarias
+import { useCuenta } from '@/estado/useCuenta'; // Cuentas y sesión
+import { useNotificacion } from '@/estado/useNotificacion'; // Avisos
+import { cargar_atletas_bd, cargar_avisos_bd, cargar_carreras_bd, cargar_preferencias_bd, cargar_rutinas_bd, cargar_sesiones_bd, cargar_vinculos_bd, usuario_id_actual } from '@/servicios/coach_repositorio'; // Persistencia simulada
+import { sincronizar_coach } from './coach_sincronizacion'; // Servicio a probar
+import type { DatosAtleta, UsuarioAtleta, UsuarioCoach } from '@/tipos/dominio'; // Tipos de dominio
+
+// SIMULACIÓN
+// La sincronización solo habla con el repositorio; Supabase no se toca en las pruebas
+vi.mock('@/servicios/coach_repositorio', () => ({
+    usuario_id_actual: vi.fn(),
+    cargar_vinculos_bd: vi.fn(),
+    cargar_atletas_bd: vi.fn(),
+    cargar_sesiones_bd: vi.fn(),
+    cargar_carreras_bd: vi.fn(),
+    cargar_rutinas_bd: vi.fn(),
+    cargar_preferencias_bd: vi.fn(),
+    cargar_avisos_bd: vi.fn(),
+}));
+
+// VARIABLES
+const correo_coach = 'coach@test.virtus'; // Cuenta del coach
+const uuid_coach = '99999999-9999-4999-8999-999999999999'; // Coach de Supabase
+const uuid_atleta = '22222222-2222-4222-8222-222222222222'; // Atleta vinculado
+const uuid_ajeno = '33333333-3333-4333-8333-333333333333'; // Atleta que dejó de estar vinculado
+
+// FUNCIONES
+// Datos vacíos de un atleta
+function datos_vacios(): DatosAtleta
+{
+    return { historial: [], carreras: [], simulacros: [], records: [], videos: [], pesos: [], fotos: [], mensajes: [], ultima_vez: {}, rutinas: [], plan_carreras: [], metas_carrera: [] };
+}
+
+// Atleta de prueba con los datos indicados
+function atleta_prueba(cambios_val: Partial<UsuarioAtleta> = {}, datos_val: Partial<DatosAtleta> = {}): UsuarioAtleta
+{
+    return { id: uuid_atleta, nombre: 'Ana Torres', correo: uuid_atleta, hash: null, foto: null, creado: '2026-01-01', rol: 'atleta', cargado_coach: true, disciplina: 'Hipertrofia', nivel: 'Intermedio', objetivo: 'Volumen', rutina: 'plantilla', peso: 70, estatura: 170, datos: { ...datos_vacios(), ...datos_val }, ...cambios_val };
+}
+
+// Coach de prueba
+function coach_prueba(cambios_val: Partial<UsuarioCoach> = {}): UsuarioCoach
+{
+    return { nombre: 'Coach', correo: correo_coach, hash: null, foto: null, creado: '2026-01-01', rol: 'coach', especialidad: 'Fuerza', ...cambios_val };
+}
+
+// Atleta guardado en el store del coach
+function atleta_guardado(): UsuarioAtleta
+{
+    return useCuenta.getState().usuarios[uuid_atleta] as UsuarioAtleta;
+}
+
+// COMPONENTE PRINCIPAL
+describe('servicios/coach_sincronizacion', () =>
+{
+    beforeEach(() =>
+    {
+        useCuenta.setState({ usuarios: { [correo_coach]: coach_prueba() }, correo_activo: correo_coach, hidratado: true });
+        useNotificacion.setState({ mensaje: null, tipo: 'ok', contador_val: 0 });
+        vi.mocked(usuario_id_actual).mockResolvedValue(uuid_coach);
+        vi.mocked(cargar_vinculos_bd).mockResolvedValue([{ id: 'v1', atleta_id: uuid_atleta }]);
+        vi.mocked(cargar_atletas_bd).mockResolvedValue([atleta_prueba()]);
+        vi.mocked(cargar_sesiones_bd).mockResolvedValue(new Map());
+        vi.mocked(cargar_carreras_bd).mockResolvedValue(new Map());
+        vi.mocked(cargar_rutinas_bd).mockResolvedValue(new Map());
+        vi.mocked(cargar_preferencias_bd).mockResolvedValue({ videos: true, entrenos: true, alertas: true, inactividad: 5 });
+        vi.mocked(cargar_avisos_bd).mockResolvedValue([]);
+    });
+
+    afterEach(() =>
+    {
+        useCuenta.setState({ usuarios: {}, correo_activo: null });
+        useNotificacion.setState({ mensaje: null, tipo: 'ok', contador_val: 0 });
+        vi.clearAllMocks();
+    });
+
+    it('carga los atletas vinculados con su fuerza, running, rutinas y plan', async () =>
+    {
+        const sesion_val = { fecha: '2026-10-01', tipo: 'Fuerza' as const, titulo: 'Fuerza A', duracion_min: 50, sensaciones: 8, series: 3, ejercicios: [{ nombre: 'Sentadilla', series_hechas: 3, reps: 5, peso: 100, peso_asignado: 100, reps_objetivo: '5', series: [{ peso_asignado: 100, peso: 100, reps: 5 }] }] }; // Sesión de la nube
+        const carrera_val = { id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', fecha: '2026-10-10', km: 8, tiempo_seg: 2400, pulso: 150, titulo: 'Rodaje', tipo: 'Rodaje' as const, calorias: 576, calorias_auto: true, notas: '', sensaciones: 8 }; // Carrera de la nube
+        const rutina_val = { id: 'rrrrrrrr-rrrr-4rrr-8rrr-rrrrrrrrrrrr', nombre: 'Upper A', tipo: 'Upper Body' as const, ejercicios: [] }; // Split de la nube
+        const plan_val = [rutina_val.id, null, null, null, null, null, null]; // Plan semanal
+        vi.mocked(cargar_sesiones_bd).mockResolvedValue(new Map([[uuid_atleta, [sesion_val]]]));
+        vi.mocked(cargar_carreras_bd).mockResolvedValue(new Map([[uuid_atleta, [carrera_val]]]));
+        vi.mocked(cargar_rutinas_bd).mockResolvedValue(new Map([[uuid_atleta, { rutinas: [rutina_val], plan: plan_val }]]));
+        vi.mocked(cargar_preferencias_bd).mockResolvedValue({ videos: false, entrenos: true, alertas: false, inactividad: 9 });
+        vi.mocked(cargar_avisos_bd).mockResolvedValue(['v:ana:1']);
+
+        expect(await sincronizar_coach()).toBe(true);
+        const atleta_val = atleta_guardado(); // Atleta nuevo
+        const coach_val = useCuenta.getState().usuarios[correo_coach] as UsuarioCoach; // Coach actualizado
+
+        expect(atleta_val.cargado_coach).toBe(true);
+        expect(atleta_val.datos.carreras).toEqual([carrera_val]);
+        expect(atleta_val.datos.rutinas).toEqual([rutina_val]);
+        expect(atleta_val.datos.plan_semanal).toEqual(plan_val);
+        expect(atleta_val.datos.historial.map((item_val) => item_val.tipo)).toEqual(['Fuerza', 'Running']);
+        expect(atleta_val.datos.records).toEqual([expect.objectContaining({ nombre: 'Sentadilla', valor: 100, reps: 5 })]);
+        expect(atleta_val.datos.ultima_vez['Sentadilla']).toEqual({ series: 3, reps: 5, peso: 100, fecha: '2026-10-01' });
+        expect(coach_val.id).toBe(uuid_coach);
+        expect(coach_val.preferencias).toEqual({ videos: false, entrenos: true, alertas: false, inactividad: 9, fotos: true });
+        expect(coach_val.notificaciones_vistas).toEqual(['v:ana:1']);
+    });
+
+    it('quita los atletas de ejemplo y los que ya no están vinculados', async () =>
+    {
+        const sobrante_val = atleta_prueba({ id: uuid_ajeno, correo: uuid_ajeno, cargado_coach: true, nombre: 'Viejo' }); // Cargado antes y ya sin vínculo
+        const demo_val = atleta_prueba({ id: undefined, correo: 'demo@virtus.app', demo: true, nombre: 'Demo' }); // Atleta de ejemplo
+        useCuenta.setState({ usuarios: { [correo_coach]: coach_prueba(), [uuid_ajeno]: sobrante_val, 'demo@virtus.app': demo_val, [uuid_atleta]: atleta_prueba({ id: uuid_atleta, cargado_coach: true }) } });
+
+        expect(await sincronizar_coach()).toBe(true);
+        const usuarios_val = useCuenta.getState().usuarios; // Store final
+
+        expect(usuarios_val['demo@virtus.app']).toBeUndefined();
+        expect(usuarios_val[uuid_ajeno]).toBeUndefined();
+        expect(usuarios_val[correo_coach]).toBeDefined();
+        expect(usuarios_val[uuid_atleta]).toBeDefined();
+    });
+
+    it('conserva lo que solo vive en este navegador y quita el plan que ya no existe', async () =>
+    {
+        const nota_val = { id: 'n1', fecha: '2026-10-02', coach: 'Coach', ejercicio: null, texto: 'Baja el peso' }; // Nota local
+        const video_val = { id: 'v1', fecha: '2026-10-03', ejercicio: 'Sentadilla', peso: 100, reps: 5, estado: 'Pendiente' as const, calificacion: 0, comentarios: [], imagen: null, visto: false }; // Video local
+        const local_val = atleta_prueba({ id: uuid_atleta, cargado_coach: true }, { videos: [video_val], notas_coach: [nota_val], mensajes: [{ id: 'm1', fecha: '2026-10-03', de: 'Coach', texto: 'Bien', visto: false }], plan_semanal: ['rrrrrrrr-rrrr-4rrr-8rrr-rrrrrrrrrrrr'] }); // Copia anterior
+        useCuenta.setState({ usuarios: { [correo_coach]: coach_prueba(), [uuid_atleta]: local_val } });
+
+        expect(await sincronizar_coach()).toBe(true);
+        const datos_val = atleta_guardado().datos; // Datos nuevos
+
+        expect(datos_val.videos).toEqual([video_val]);
+        expect(datos_val.notas_coach).toEqual([nota_val]);
+        expect(datos_val.mensajes).toHaveLength(1);
+        expect(datos_val.plan_semanal).toBeUndefined();
+    });
+
+    it('deja el store intacto si Supabase no responde', async () =>
+    {
+        const local_val = atleta_prueba(); // Atleta ya cargado
+        useCuenta.setState({ usuarios: { [correo_coach]: coach_prueba(), [uuid_atleta]: local_val } });
+        vi.mocked(cargar_vinculos_bd).mockResolvedValue(null); // Error de lectura
+
+        expect(await sincronizar_coach()).toBe(false);
+        expect(useCuenta.getState().usuarios[uuid_atleta]).toEqual(local_val);
+        expect(useNotificacion.getState().tipo).toBe('aviso');
+
+        vi.mocked(cargar_vinculos_bd).mockResolvedValue([{ id: 'v1', atleta_id: uuid_atleta }]);
+        vi.mocked(cargar_atletas_bd).mockResolvedValue(null); // Error en los perfiles
+
+        expect(await sincronizar_coach()).toBe(false);
+        expect(useCuenta.getState().usuarios[uuid_atleta]).toEqual(local_val);
+    });
+
+    it('no hace nada sin sesión de coach', async () =>
+    {
+        useCuenta.setState({ correo_activo: null }); // Sin sesión
+
+        expect(await sincronizar_coach()).toBe(false);
+        expect(usuario_id_actual).not.toHaveBeenCalled();
+
+        useCuenta.setState({ usuarios: { 'atleta@test.virtus': atleta_prueba({ correo: 'atleta@test.virtus' }) }, correo_activo: 'atleta@test.virtus' }); // Sesión de atleta
+
+        expect(await sincronizar_coach()).toBe(false);
+        expect(cargar_vinculos_bd).not.toHaveBeenCalled();
+    });
+});

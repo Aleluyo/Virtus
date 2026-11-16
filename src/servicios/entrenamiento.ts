@@ -9,8 +9,7 @@ import { guardar_modo_rutina, modificar_activo } from '@/servicios/cuenta'; // E
 import { atleta_id_actual } from '@/servicios/running_repositorio'; // Dueño de las filas
 import { cargar_borrador_bd, eliminar_borrador_bd, eliminar_rutina_bd, guardar_borrador_bd, guardar_plan_bd, guardar_rutina_bd, guardar_sesion_bd } from '@/servicios/entrenamiento_repositorio'; // Supabase
 import { clave_fecha, formatear_fecha, obtener_hoy } from '@/lib/fechas'; // Fechas
-import { crear_uuid, es_uuid } from '@/lib/numeros'; // Ids de Supabase
-import { marcar_mensajes_leidos_bd } from '@/servicios/coaching_bd'; // Mensajes leídos en Supabase
+import { crear_uuid } from '@/lib/numeros'; // Ids de Supabase
 import { maquinas } from '@/datos/maquinas'; // Máquinas del escáner
 import { grupos_split_propio, titulo_marca } from '@/datos/plantillas_rutina'; // Grupos de Upper/Lower y título de las marcas sueltas
 import { nombre_plan } from '@/lib/entrenamiento_bd'; // Nombre reservado del plan semanal
@@ -651,9 +650,6 @@ export function guardar_bloque_hyrox(tipo_val: string, tiempo_seg: number, pulso
 // Marca como leídos los mensajes del coach (al abrir Hoy)
 export function marcar_mensajes_vistos()
 {
-    const sin_leer = (atleta_en_store()?.datos.mensajes ?? []).filter((mensaje_val) => !mensaje_val.visto && es_uuid(mensaje_val.id)).map((mensaje_val) => mensaje_val.id); // Recibidos de Supabase sin leer
-
-    void marcar_mensajes_leidos_bd(sin_leer); // "Leído" también en la nube (leido_en)
     modificar_activo<UsuarioAtleta>((copia_val) =>
     {
         copia_val.datos.mensajes.forEach((mensaje_val) =>

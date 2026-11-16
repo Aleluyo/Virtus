@@ -1,15 +1,17 @@
 'use client';
 
 // IMPORTACIONES
+import { useState } from 'react'; // Distancia de la evolución de tiempos
 import EncabezadoVista from '@/componentes/ui/EncabezadoVista'; // Encabezado de la vista
 import { Selector } from '@/componentes/ui/CampoFormulario'; // Selector de mes
 import Dona from '@/componentes/graficas/Dona'; // Km por tipo
 import GraficaRitmo from '@/componentes/graficas/GraficaRitmo'; // Ritmo por semana
+import GraficaTiempos from '@/componentes/graficas/GraficaTiempos'; // Tiempos por distancia
 import KpiDashboard from '@/componentes/running/KpiDashboard'; // Indicador
 import { useInterfazRunning } from '@/estado/useInterfazRunning'; // Meses comparados
 import { useAtletaActivo } from '@/servicios/cuenta'; // Atleta con sesión
 import { useHoy } from '@/servicios/fecha_actual'; // Fecha de referencia
-import { carreras_entre, estadisticas_mes, mejor_tiempo_distancia, meses_analisis, ritmo_12_semanas, sumar_carreras, tendencia_4_semanas, texto_ritmo } from '@/lib/calculos_running'; // Lógica de running
+import { carreras_entre, estadisticas_mes, evolucion_tiempos, mejor_tiempo_distancia, meses_analisis, nombre_distancia, ritmo_12_semanas, sumar_carreras, tendencia_4_semanas, texto_ritmo } from '@/lib/calculos_running'; // Lógica de running
 import { clave_fecha, dia_semana, fecha_de_clave, formatear_fecha, lunes_de, sumar_dias } from '@/lib/fechas'; // Fechas
 import { capitalizar, formatear_numero } from '@/lib/formato'; // Formato de texto
 import { formatear_duracion, formatear_tiempo } from '@/lib/formato_tiempo'; // Tiempos
@@ -142,6 +144,7 @@ export default function VistaAnalisis()
     const hoy_val = useHoy(); // Fecha de referencia
     const mes_a_elegido = useInterfazRunning((estado) => estado.mes_a); // Mes A elegido
     const mes_b_elegido = useInterfazRunning((estado) => estado.mes_b); // Mes B elegido
+    const [distancia_val, set_distancia_val] = useState<number>(distancias_carrera[0][0]); // Distancia de la evolución de tiempos
 
     if (!atleta_val)
     {
@@ -168,6 +171,8 @@ export default function VistaAnalisis()
     const datos_b = estadisticas_mes(carreras_val, mes_b); // Totales del mes B
     const tendencia_val = tendencia_4_semanas(carreras_val, hoy_val); // Últimas 4 semanas vs. anteriores
     const constancia_val = constancia(carreras_val, hoy_val); // Días y semanas constantes
+    const puntos_tiempo = evolucion_tiempos(carreras_val, distancia_val); // Tiempos de la distancia elegida
+    const hay_estimadas = puntos_tiempo.some((punto_val) => punto_val.km > distancia_val * 1.05); // Carreras más largas estimadas
     const maximo_dia = Math.max(...constancia_val.por_dia); // Más carreras en un día
     const dia_top = constancia_val.por_dia.indexOf(maximo_dia); // Día más constante
     const meses_6 = Array.from({ length: 6 }, (_, indice_val) =>
@@ -258,6 +263,16 @@ export default function VistaAnalisis()
                     <div className="card">
                         <div className="card-head"><p className="card-t">Evolución del ritmo promedio · 12 semanas</p><span className="small muted">Más arriba = más rápido</span></div>
                         <GraficaRitmo puntos={ritmo_12_semanas(carreras_val, hoy_val)} />
+                    </div>
+                    <div className="card">
+                        <div className="card-head">
+                            <p className="card-t">Evolución de tiempos</p>
+                            <Selector aria-label="Distancia de la evolución de tiempos" style={{ width: 170 }} value={distancia_val} onChange={(evento_val) => set_distancia_val(Number(evento_val.target.value))}>
+                                {distancias_carrera.map(([km_val, nombre_val]) => <option key={km_val} value={km_val}>{nombre_val}</option>)}
+                            </Selector>
+                        </div>
+                        <GraficaTiempos puntos={puntos_tiempo} distancia={nombre_distancia(distancia_val)} />
+                        {hay_estimadas ? <p className="small muted" style={{ marginTop: 8 }}>Las carreras más largas se estiman a ritmo constante.</p> : null}
                     </div>
                     <div className="card">
                         <p className="card-t">Constancia · últimas 12 semanas</p>

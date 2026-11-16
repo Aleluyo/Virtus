@@ -3,12 +3,11 @@
 // IMPORTACIONES
 import { useCuenta } from '@/estado/useCuenta'; // Cuentas y sesión
 import { useSesionEntrenamiento } from '@/estado/useSesionEntrenamiento'; // Borradores de fuerza
-import { atletas_demo } from '@/datos/atletas_demo'; // Clientes de ejemplo
 import { disciplinas, especialidades, niveles, objetivos } from '@/datos/plantillas_rutina'; // Opciones del perfil
-import { crear_datos_atleta, crear_datos_vacios } from '@/servicios/datos_demo'; // Datos de ejemplo y datos de una cuenta nueva
+import { crear_datos_vacios } from '@/servicios/datos_demo'; // Datos de una cuenta nueva
 import { obtener_supabase } from '@/servicios/supabase'; // Cliente de Supabase
 import { a_valor_bd, desde_valor_bd, validar_contrasena } from '@/lib/cuenta'; // Reglas y enums de la cuenta
-import { clave_fecha, obtener_hoy, sumar_dias } from '@/lib/fechas'; // Fechas
+import { clave_fecha } from '@/lib/fechas'; // Fechas
 import type { AuthError, User } from '@supabase/supabase-js'; // Error y usuario de Supabase Auth
 import type { Enums } from '@/tipos/supabase'; // Enums generados de la base de datos
 import type { Disciplina, Especialidad, ModoRutina, Nivel, Objetivo, Rol, Usuario, UsuarioAtleta, UsuarioCoach } from '@/tipos/dominio'; // Tipos de dominio
@@ -149,32 +148,6 @@ export function modificar_activo<T extends Usuario>(mutador_val: (usuario_val: T
     }
 }
 
-// Crea los clientes de ejemplo si aún no existen (ensureDemoAthletes de legacy)
-export function asegurar_atletas_demo()
-{
-    const hoy_val = obtener_hoy(); // Fecha de referencia
-    const usuarios_val = useCuenta.getState().usuarios; // Cuentas actuales
-    const nuevos_val: Record<string, UsuarioAtleta> = {}; // Atletas que faltan
-
-    // Solo los que no están registrados
-    for (const demo_val of atletas_demo)
-    {
-        if (usuarios_val[demo_val.correo])
-        {
-            continue;
-        }
-
-        const perfil_val = { ...demo_val, hash: null, rol: 'atleta' as const, demo: true, rutina: 'plantilla' as const, foto: null, creado: clave_fecha(sumar_dias(hoy_val, -60)) }; // Perfil del cliente
-
-        nuevos_val[demo_val.correo] = { ...perfil_val, datos: crear_datos_atleta(perfil_val, hoy_val) };
-    }
-
-    if (Object.keys(nuevos_val).length)
-    {
-        useCuenta.setState((estado) => ({ usuarios: { ...estado.usuarios, ...nuevos_val } }));
-    }
-}
-
 // Traduce un error de Supabase Auth a un mensaje en español y al campo que hay que marcar
 function traducir_error_auth(error_val: AuthError): ErrorCampo
 {
@@ -269,7 +242,7 @@ async function cargar_usuario(usuario_auth: User): Promise<Usuario>
     }
 
     const meta_val = usuario_auth.user_metadata as MetadatosRegistro; // Datos que no viven en tablas (modo de rutina)
-    const base_val = { nombre: fila_val.nombre, correo: usuario_auth.email ?? '', hash: null, foto: null, creado: clave_fecha(new Date(fila_val.creado_en)) }; // Campos comunes
+    const base_val = { id: usuario_auth.id, nombre: fila_val.nombre, correo: usuario_auth.email ?? '', hash: null, foto: null, creado: clave_fecha(new Date(fila_val.creado_en)) }; // Campos comunes
 
     // Coach
     if (fila_val.rol === 'coach')
@@ -297,15 +270,10 @@ async function cargar_usuario(usuario_auth: User): Promise<Usuario>
     return { ...perfil_val, datos: crear_datos_vacios(perfil_val, pesos_val) };
 }
 
-// Abre la sesión; los coaches reciben sus clientes de ejemplo (startSession de legacy)
+// Abre la sesión; los datos del coach y de sus atletas llegan después desde Supabase (startSession de legacy)
 function abrir_sesion(usuario_val: Usuario)
 {
     useCuenta.setState({ correo_activo: usuario_val.correo });
-
-    if (usuario_val.rol === 'coach')
-    {
-        asegurar_atletas_demo();
-    }
 }
 
 // Perfil de Supabase sobre la copia del navegador: disciplina, nivel, objetivo, modo de plan, medidas y nombre mandan
@@ -331,6 +299,8 @@ async function entrar_con_sesion(usuario_auth: User): Promise<Usuario>
     await completar_perfil(usuario_auth);
 
     const remoto_val = await cargar_usuario(usuario_auth); // Perfil de Supabase
+    // Nombre, id, modo de plan (plantilla o personalizado), disciplina, nivel y medidas mandan desde Supabase:
+    // una copia vieja del navegador (por ejemplo, de una cuenta anterior con el mismo correo) no debe imponerlos
     const usuario_val = combinar_perfil(useCuenta.getState().usuarios[remoto_val.correo], remoto_val); // Perfil de la nube con los datos del navegador
 
     useCuenta.setState((estado) => ({ usuarios: { ...estado.usuarios, [usuario_val.correo]: usuario_val } }));

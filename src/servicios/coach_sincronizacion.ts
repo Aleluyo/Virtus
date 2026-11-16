@@ -1,0 +1,172 @@
+'use client';
+
+// IMPORTACIONES
+import { notificar } from '@/estado/useNotificacion'; // Avisos
+import { useCuenta } from '@/estado/useCuenta'; // Cuenta activa
+import { modificar_activo } from '@/servicios/cuenta'; // Escritura del store
+import { cargar_atletas_bd, cargar_avisos_bd, cargar_carreras_bd, cargar_preferencias_bd, cargar_rutinas_bd, cargar_sesiones_bd, cargar_vinculos_bd, usuario_id_actual } from '@/servicios/coach_repositorio'; // Supabase
+import { historial_desde_nube } from '@/lib/coach_bd'; // Historial del atleta
+import { calcular_records, calcular_ultima_vez } from '@/lib/calculos_entrenamiento'; // Récords y última vez
+import type { PreferenciasCoachBd } from '@/servicios/coach_repositorio'; // Preferencias de la nube
+import type { RutinasNube } from '@/servicios/entrenamiento_repositorio'; // Splits y plan
+import type { Carrera, DatosAtleta, SesionHistorial, Usuario, UsuarioAtleta, UsuarioCoach } from '@/tipos/dominio'; // Tipos de dominio
+
+// VARIABLES
+const aviso_carga = 'No se pudieron cargar tus atletas desde la nube.';
+let en_curso: Promise<boolean> | null = null; // Evita dos cargas simultáneas
+
+// FUNCIONES
+// Primer arreglo con contenido; sirve para conservar lo que solo vive en este navegador
+function primero<T>(listas_val: T[][]): T[]
+{
+    return listas_val.find((lista_val) => lista_val.length) ?? [];
+}
+
+// Deja en el store los atletas vinculados al coach con lo que hay en Supabase
+function aplicar_atletas(atletas_val: UsuarioAtleta[], sesiones_val: Map<string, SesionHistorial[]>, carreras_val: Map<string, Carrera[]>, rutinas_val: Map<string, RutinasNube>)
+{
+    const estado_val = useCuenta.getState(); // Estado actual
+    const vinculados_val = new Set(atletas_val.map((atleta_val) => atleta_val.correo)); // Atletas de la nube
+    const usuarios_val: Record<string, Usuario> = {}; // Store nuevo
+
+    // Quita los atletas de ejemplo y los que ya no están vinculados
+    for (const [clave_val, usuario_val] of Object.entries(estado_val.usuarios))
+    {
+        if (usuario_val.rol === 'atleta' && (usuario_val.demo || (usuario_val.cargado_coach && !vinculados_val.has(clave_val))))
+        {
+            continue;
+        }
+
+        usuarios_val[clave_val] = usuario_val;
+    }
+
+    // Cada atleta con su historial, récords, rutinas y lo que solo vive en este navegador
+    for (const atleta_val of atletas_val)
+    {
+        const atleta_id = atleta_val.id; // Id de Supabase
+
+        if (!atleta_id)
+        {
+            continue;
+        }
+
+        const copias_val = Object.values(estado_val.usuarios).filter((usuario_val): usuario_val is UsuarioAtleta => usuario_val.rol === 'atleta' && usuario_val.id === atleta_id); // Copias locales del mismo atleta
+        const datos_previos = copias_val.map((copia_val) => copia_val.datos); // Datos locales
+        const historial_val = historial_desde_nube(copias_val.flatMap((copia_val) => copia_val.datos.historial), sesiones_val.get(atleta_id) ?? [], carreras_val.get(atleta_id) ?? []); // Fuerza y Running
+        const rutinas_nube = rutinas_val.get(atleta_id); // Splits y plan
+        const datos_val: DatosAtleta = {
+            ...atleta_val.datos,
+            historial: historial_val,
+            carreras: carreras_val.get(atleta_id) ?? [],
+            records: calcular_records(historial_val, []),
+            ultima_vez: calcular_ultima_vez(historial_val, datos_previos[0]?.ultima_vez ?? {}),
+            rutinas: rutinas_nube?.rutinas ?? [],
+            videos: primero(datos_previos.map((datos_item) => datos_item.videos)),
+            fotos: primero(datos_previos.map((datos_item) => datos_item.fotos)),
+            mensajes: primero(datos_previos.map((datos_item) => datos_item.mensajes)),
+            notas_coach: primero(datos_previos.map((datos_item) => datos_item.notas_coach ?? [])),
+            plan_carreras: primero(datos_previos.map((datos_item) => datos_item.plan_carreras)),
+            metas_carrera: primero(datos_previos.map((datos_item) => datos_item.metas_carrera)),
+            simulacros: primero(datos_previos.map((datos_item) => datos_item.simulacros)),
+        };
+
+        if (rutinas_nube?.plan)
+        {
+            datos_val.plan_semanal = rutinas_nube.plan;
+        }
+        else
+        {
+            delete datos_val.plan_semanal;
+        }
+
+        usuarios_val[atleta_val.correo] = { ...atleta_val, datos: datos_val };
+    }
+
+    useCuenta.setState({ usuarios: usuarios_val });
+}
+
+// Guarda en el coach lo que vive en Supabase (id, preferencias y avisos leídos)
+function aplicar_coach(coach_id: string, preferencias_val: PreferenciasCoachBd | null, avisos_val: string[] | null)
+{
+    modificar_activo<UsuarioCoach>((copia_val) =>
+    {
+        copia_val.id = coach_id;
+
+        if (preferencias_val)
+        {
+            copia_val.preferencias = { ...preferencias_val, fotos: copia_val.preferencias?.fotos ?? true };
+        }
+
+        if (avisos_val)
+        {
+            copia_val.notificaciones_vistas = avisos_val;
+        }
+    });
+}
+
+// Carga los atletas vinculados y lo propio del coach desde Supabase
+async function sincronizar_interno(): Promise<boolean>
+{
+    const estado_val = useCuenta.getState(); // Estado actual
+    const correo_val = estado_val.correo_activo; // Sesión de la app
+    const coach_val = correo_val ? estado_val.usuarios[correo_val] : undefined; // Usuario activo
+
+    if (!correo_val || coach_val?.rol !== 'coach')
+    {
+        return false;
+    }
+
+    const coach_id = coach_val.id ?? await usuario_id_actual(); // Dueño de los vínculos
+
+    if (!coach_id)
+    {
+        return false;
+    }
+
+    const vinculos_val = await cargar_vinculos_bd(coach_id); // Atletas con vínculo activo
+
+    if (!vinculos_val)
+    {
+        notificar(aviso_carga, 'aviso');
+
+        return false;
+    }
+
+    const ids_val = [...new Set(vinculos_val.map((vinculo_val) => vinculo_val.atleta_id))]; // Atletas sin repetir
+    const [atletas_val, sesiones_val, carreras_val, rutinas_val, preferencias_val, avisos_val] = await Promise.all([
+        cargar_atletas_bd(ids_val),
+        cargar_sesiones_bd(ids_val),
+        cargar_carreras_bd(ids_val),
+        cargar_rutinas_bd(ids_val),
+        cargar_preferencias_bd(coach_id),
+        cargar_avisos_bd(coach_id),
+    ]); // Todo en paralelo
+
+    if (!atletas_val || !sesiones_val || !carreras_val || !rutinas_val)
+    {
+        notificar(aviso_carga, 'aviso');
+
+        return false;
+    }
+
+    aplicar_atletas(atletas_val, sesiones_val, carreras_val, rutinas_val);
+    aplicar_coach(coach_id, preferencias_val, avisos_val);
+
+    return true;
+}
+
+// Punto de entrada: una sola carga a la vez por pestaña
+export function sincronizar_coach(): Promise<boolean>
+{
+    if (en_curso)
+    {
+        return en_curso;
+    }
+
+    en_curso = sincronizar_interno().finally(() =>
+    {
+        en_curso = null;
+    });
+
+    return en_curso;
+}

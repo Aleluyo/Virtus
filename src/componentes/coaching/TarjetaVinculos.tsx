@@ -7,7 +7,7 @@ import Boton from '@/componentes/ui/Boton'; // Botones de la marca
 import CampoFormulario from '@/componentes/ui/CampoFormulario'; // Campos
 import { notificar } from '@/estado/useNotificacion'; // Avisos
 import { cambiar_estado_vinculo, cargar_vinculos, obtener_mi_codigo, solicitar_vinculo } from '@/servicios/vinculos'; // Vínculos en Supabase
-import { sincronizar_atletas_coach, sincronizar_coaching_atleta } from '@/servicios/coaching_bd'; // Recargar datos al cambiar un vínculo
+import { sincronizar_coach } from '@/servicios/coach_sincronizacion'; // Recargar atletas del coach al cambiar un vínculo
 import type { EstadoVinculo, VinculoVista } from '@/servicios/vinculos'; // Tipos de vínculos
 
 // TIPOS
@@ -38,7 +38,11 @@ export default function TarjetaVinculos({ rol }: PropsTarjetaVinculos)
     const recargar = useCallback(async () =>
     {
         set_vinculos_val(await cargar_vinculos() ?? []);
-        await (rol === 'coach' ? sincronizar_atletas_coach() : sincronizar_coaching_atleta());
+
+        if (rol === 'coach')
+        {
+            await sincronizar_coach();
+        }
     }, [rol]);
 
     // Al abrir: código propio y vínculos

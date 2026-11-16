@@ -1,6 +1,6 @@
 // IMPORTACIONES
 import { describe, expect, it } from 'vitest'; // Pruebas unitarias
-import { calc_calorias, calc_logros, calc_velocidad, carrera_a_historial, estadisticas_mes, etiqueta_cuando, etiqueta_meta, filtrar_bitacora, km_de_detalle, meses_analisis, mejor_tiempo_distancia, metas_iniciales, nombre_distancia, progreso_meta, proyectar_tiempo, proximas_carreras, rachas_semanales, rango_bitacora, ritmo_12_semanas, sumar_carreras, tendencia_4_semanas, texto_ritmo, tipo_desde_titulo, validar_carrera, veredicto } from './calculos_running'; // Funciones a probar
+import { calc_calorias, calc_logros, calc_velocidad, carrera_a_historial, estadisticas_mes, etiqueta_cuando, etiqueta_meta, evolucion_tiempos, filtrar_bitacora, km_de_detalle, meses_analisis, mejor_tiempo_distancia, metas_iniciales, nombre_distancia, progreso_meta, proyectar_tiempo, proximas_carreras, rachas_semanales, rango_bitacora, ritmo_12_semanas, sumar_carreras, tendencia_4_semanas, texto_ritmo, tipo_desde_titulo, validar_carrera, veredicto } from './calculos_running'; // Funciones a probar
 import { generar_csv_carreras } from './csv'; // Exportación
 import { clave_fecha, sumar_dias } from './fechas'; // Fechas
 import type { Carrera } from '@/tipos/dominio'; // Tipo de carrera
@@ -48,6 +48,24 @@ describe('calculos_running', () =>
         expect(mejor_tiempo_distancia([], 5)).toBeNull();
         expect(mejor_tiempo_distancia([carrera_prueba({ km: 4.9, tiempo_seg: 1470 })], 5)?.estimado_seg).toBe(1500);
         expect(mejor_tiempo_distancia([carrera_prueba({ km: 4.8, tiempo_seg: 1440 })], 5)).toBeNull();
+    });
+
+    it('arma la evolución de tiempos de una distancia con las últimas salidas', () =>
+    {
+        const carreras_val = [
+            carrera_prueba({ id: 'a', fecha: '2026-10-01', km: 5, tiempo_seg: 1500 }),
+            carrera_prueba({ id: 'b', fecha: '2026-10-08', km: 10, tiempo_seg: 2800 }),
+            carrera_prueba({ id: 'c', fecha: '2026-10-12', km: 3, tiempo_seg: 600 }),
+            carrera_prueba({ id: 'd', fecha: '2026-10-15', km: 6, tiempo_seg: 1950 }),
+        ]; // Mezcla de distancias y fechas
+        const puntos_val = evolucion_tiempos(carreras_val, 5); // Evolución en 5 km
+
+        expect(puntos_val.map((punto_val) => punto_val.id)).toEqual(['a', 'b', 'd']); // Sin la de 3 km ni desordenar
+        expect(puntos_val.map((punto_val) => punto_val.segundos)).toEqual([1500, 1400, 1625]); // Las largas se estiman a ritmo constante
+        expect(puntos_val[1]).toMatchObject({ fecha: '2026-10-08', km: 10, titulo: 'Rodaje' });
+        expect(evolucion_tiempos(carreras_val, 5, 2).map((punto_val) => punto_val.id)).toEqual(['b', 'd']); // Solo las últimas
+        expect(evolucion_tiempos([], 5)).toEqual([]);
+        expect(evolucion_tiempos(carreras_val, 42.195)).toEqual([]); // Ninguna carrera llega a la distancia
     });
 
     it('mide el avance de metas de km y de tiempo', () =>
