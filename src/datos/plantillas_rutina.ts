@@ -10,7 +10,7 @@ export const planes_semanales: Record<Disciplina, readonly DiaPlan[]> = {
         ['descanso', 'Descanso', 'Movilidad 15 min'],
         ['fuerza', 'Upper Body', 'Hipertrofia · 6 ejercicios'],
         ['fuerza', 'Lower Body', 'Hipertrofia · 6 ejercicios'],
-        ['running', 'Rodaje suave', '5 km · zona 2'],
+        ['descanso', 'Descanso activo', 'Movilidad o cardio ligero'],
         ['descanso', 'Descanso', 'Recuperación'],
     ],
     Running: [

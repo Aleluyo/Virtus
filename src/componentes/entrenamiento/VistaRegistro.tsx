@@ -17,7 +17,7 @@ import { notificar } from '@/estado/useNotificacion'; // Avisos
 import { useAtletaActivo } from '@/servicios/cuenta'; // Atleta con sesión
 import { useHoy } from '@/servicios/fecha_actual'; // Fecha de referencia
 import { cambiar_acordeon, descartar_borrador, editar_sesion, finalizar_borrador, guardar_borrador, registrar_dia, useAcordeonRegistro, useBorradorActual, useBorradorGuardado } from '@/servicios/entrenamiento'; // Sesión en curso
-import { catalogo_ejercicios, catalogo_por_tipo, construir_ejercicios, tipo_de_sesion, crear_ejercicio_borrador, info_split, opciones_sesion, resumen_sesion, series_hechas, sesion_fuerza_del_dia, sin_splits_propios, texto_ultima_vez, titulo_de_clave } from '@/lib/calculos_entrenamiento'; // Lógica de la sesión
+import { catalogo_ejercicios, catalogo_por_tipo, construir_ejercicios, dia_plan_atleta, tipo_de_sesion, crear_ejercicio_borrador, info_split, opciones_sesion, resumen_sesion, series_hechas, sesion_fuerza_del_dia, sin_splits_propios, texto_ultima_vez, titulo_de_clave } from '@/lib/calculos_entrenamiento'; // Lógica de la sesión
 import { clave_fecha, fecha_de_clave, formatear_fecha, formatear_fecha_larga, sumar_dias } from '@/lib/fechas'; // Fechas
 import { formatear_hh_mm, parsear_hh_mm } from '@/lib/formato_tiempo'; // Duración
 import type { Borrador, EjercicioBorrador, SesionHistorial, UsuarioAtleta } from '@/tipos/dominio'; // Tipos de dominio
@@ -31,8 +31,8 @@ interface PropsYaRegistrado
 }
 
 // FUNCIONES
-// Ya registró hoy: resumen, corregir el entrenamiento o registrar un día que se le pasó
-function YaRegistrado({ atleta, sesion, hoy }: PropsYaRegistrado)
+// Registrar un día que se le pasó (o editar el de ese día si ya tiene entrenamiento)
+function OtroDia({ atleta, hoy }: { atleta: UsuarioAtleta; hoy: Date })
 {
     const ayer_clave = clave_fecha(sumar_dias(hoy, -1)); // Último día que se puede elegir
     const [fecha_val, set_fecha_val] = useState(ayer_clave); // Día a registrar
@@ -53,6 +53,25 @@ function YaRegistrado({ atleta, sesion, hoy }: PropsYaRegistrado)
     }
 
     return (
+        <div className="card log-form">
+            <p className="card-t" style={{ margin: 0 }}>¿Se te pasó registrar otro día?</p>
+            <div className="row wrap" style={{ alignItems: 'flex-end', gap: 12 }}>
+                <CampoFormulario etiqueta="Día">
+                    <input className="input" type="date" max={ayer_clave} value={fecha_val} onChange={(evento_val) => { set_mensaje_val(''); set_fecha_val(evento_val.target.value); }} />
+                </CampoFormulario>
+                {sesion_elegida
+                    ? <Boton variante="contorno" onClick={() => editar_sesion(sesion_elegida, atleta)}>Editar el de ese día</Boton>
+                    : <Boton variante="contorno" onClick={registrar_elegido}>Registrar ese día</Boton>}
+            </div>
+            <p className="form-msg" role="status" aria-live="polite">{mensaje_val || (sesion_elegida && fecha_val ? `El ${formatear_fecha(fecha_val)} ya tiene registrado «${sesion_elegida.titulo}».` : '')}</p>
+        </div>
+    );
+}
+
+// Ya registró hoy: resumen, corregir el entrenamiento o registrar un día que se le pasó
+function YaRegistrado({ atleta, sesion, hoy }: PropsYaRegistrado)
+{
+    return (
         <>
             <EncabezadoVista antetitulo={`Hoy · ${formatear_fecha_larga(hoy)}`} titulo="Ya registraste tu entrenamiento de hoy." entradilla={`${sesion.titulo} · ${sesion.duracion_min} min. Solo se registra un entrenamiento de fuerza por día; si te equivocaste, puedes editarlo.`} />
             <div className="stack">
@@ -64,19 +83,19 @@ function YaRegistrado({ atleta, sesion, hoy }: PropsYaRegistrado)
                         <Boton variante="contorno" chico href="/atleta/historial">Ver detalle en historial</Boton>
                     </div>
                 </div>
-                <div className="card log-form">
-                    <p className="card-t" style={{ margin: 0 }}>¿Se te pasó registrar otro día?</p>
-                    <div className="row wrap" style={{ alignItems: 'flex-end', gap: 12 }}>
-                        <CampoFormulario etiqueta="Día">
-                            <input className="input" type="date" max={ayer_clave} value={fecha_val} onChange={(evento_val) => { set_mensaje_val(''); set_fecha_val(evento_val.target.value); }} />
-                        </CampoFormulario>
-                        {sesion_elegida
-                            ? <Boton variante="contorno" onClick={() => editar_sesion(sesion_elegida, atleta)}>Editar el de ese día</Boton>
-                            : <Boton variante="contorno" onClick={registrar_elegido}>Registrar ese día</Boton>}
-                    </div>
-                    <p className="form-msg" role="status" aria-live="polite">{mensaje_val || (sesion_elegida && fecha_val ? `El ${formatear_fecha(fecha_val)} ya tiene registrado «${sesion_elegida.titulo}».` : '')}</p>
-                </div>
+                <OtroDia atleta={atleta} hoy={hoy} />
             </div>
+        </>
+    );
+}
+
+// Día de descanso del plan: no se precarga ningún split; solo puede registrar un día que se le pasó
+function DiaDescanso({ atleta, hoy, detalle }: { atleta: UsuarioAtleta; hoy: Date; detalle: string })
+{
+    return (
+        <>
+            <EncabezadoVista antetitulo={`Hoy · ${formatear_fecha_larga(hoy)}`} titulo="Hoy toca descanso." entradilla={`${detalle}. Tu plan no tiene entrenamiento hoy; el músculo crece cuando descansas.`} />
+            <OtroDia atleta={atleta} hoy={hoy} />
         </>
     );
 }
@@ -118,6 +137,14 @@ export default function VistaRegistro()
     if (!guardado_val && sesion_hoy && borrador.fecha === clave_hoy)
     {
         return <YaRegistrado atleta={atleta} sesion={sesion_hoy} hoy={hoy_val} />;
+    }
+
+    const [tipo_hoy, , detalle_hoy] = dia_plan_atleta(atleta, hoy_val); // Lo que toca hoy según el plan activo
+
+    // Día de descanso y nada empezado: no se impone un split
+    if (!guardado_val && borrador.fecha === clave_hoy && tipo_hoy === 'descanso')
+    {
+        return <DiaDescanso atleta={atleta} hoy={hoy_val} detalle={detalle_hoy} />;
     }
 
     // Eligió personalizar pero aún no arma ningún split: no se ofrece uno que no personalizó

@@ -1,5 +1,6 @@
 // IMPORTACIONES
 import type { SeccionNavegacion } from '@/componentes/ui/NavegacionLateral'; // Forma de cada enlace
+import type { Disciplina } from '@/tipos/dominio'; // Disciplinas del atleta
 
 // VARIABLES
 // Menú del atleta (NAV_A de legacy); Running y HYROX abren sus dashboards
@@ -15,6 +16,13 @@ export const navegacion_atleta: SeccionNavegacion[] = [
     { href: '/atleta/coach', etiqueta: 'Coach' },
     { href: '/atleta/perfil', etiqueta: 'Perfil', separador_antes: true },
 ];
+
+// Menú del atleta según su disciplina: solo su módulo más las secciones comunes
+export const navegacion_por_disciplina: Record<Disciplina, SeccionNavegacion[]> = {
+    Hipertrofia: navegacion_atleta.filter((seccion_val) => !seccion_val.href.startsWith('/atleta/running') && !seccion_val.href.startsWith('/atleta/hyrox')),
+    Running: ['/atleta/running/actividad', '/atleta/historial', '/atleta/records', '/atleta/coach', '/atleta/perfil'].map((href_val) => navegacion_atleta.find((seccion_val) => seccion_val.href === href_val)!),
+    HYROX: ['/atleta/hyrox/resumen', '/atleta/historial', '/atleta/records', '/atleta/coach', '/atleta/perfil'].map((href_val) => navegacion_atleta.find((seccion_val) => seccion_val.href === href_val)!),
+};
 
 // Secciones del dashboard Running
 export const navegacion_running: SeccionNavegacion[] = [

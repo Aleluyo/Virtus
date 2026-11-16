@@ -308,6 +308,21 @@ function abrir_sesion(usuario_val: Usuario)
     }
 }
 
+// Perfil de Supabase sobre la copia del navegador: disciplina, nivel, objetivo, modo de plan, medidas y nombre mandan
+// desde la nube (una copia vieja, por ejemplo de una cuenta anterior con el mismo correo, mostraría otro módulo);
+// del navegador solo se conservan la foto y los datos de entrenamiento.
+function combinar_perfil(local_val: Usuario | undefined, remoto_val: Usuario): Usuario
+{
+    if (!local_val || local_val.rol !== remoto_val.rol)
+    {
+        return remoto_val;
+    }
+
+    const base_val = { ...local_val, ...remoto_val, hash: null, foto: local_val.foto ?? remoto_val.foto }; // Perfil remoto con la foto local
+
+    return remoto_val.rol === 'atleta' ? { ...base_val, datos: (local_val as UsuarioAtleta).datos } as UsuarioAtleta : base_val as Usuario;
+}
+
 // Con la sesión de Supabase ya abierta: completa el perfil, lo guarda en el navegador y abre la sesión de la app.
 // Si este navegador ya tenía al usuario, conserva sus datos y solo actualiza el perfil.
 async function entrar_con_sesion(usuario_auth: User): Promise<Usuario>
@@ -315,10 +330,7 @@ async function entrar_con_sesion(usuario_auth: User): Promise<Usuario>
     await completar_perfil(usuario_auth);
 
     const remoto_val = await cargar_usuario(usuario_auth); // Perfil de Supabase
-    const local_val = useCuenta.getState().usuarios[remoto_val.correo]; // Copia previa en el navegador
-    // Nombre y, en atletas, el modo de plan (plantilla o personalizado) mandan desde Supabase: una copia vieja del navegador
-    // (por ejemplo, de una cuenta anterior con el mismo correo) no debe imponer la plantilla
-    const usuario_val: Usuario = local_val?.rol === remoto_val.rol ? { ...local_val, nombre: remoto_val.nombre, hash: null, ...(remoto_val.rol === 'atleta' ? { rutina: remoto_val.rutina } : {}) } as Usuario : remoto_val; // Usuario final
+    const usuario_val = combinar_perfil(useCuenta.getState().usuarios[remoto_val.correo], remoto_val); // Perfil de la nube con los datos del navegador
 
     useCuenta.setState((estado) => ({ usuarios: { ...estado.usuarios, [usuario_val.correo]: usuario_val } }));
     abrir_sesion(usuario_val);
@@ -412,16 +424,17 @@ export async function verificar_sesion()
             return false;
         }
 
-        // El modo de plan vive en Supabase: una copia vieja del navegador no debe imponer la plantilla de VIRTUS
-        const rutina_val: ModoRutina = (usuario_auth.user_metadata as MetadatosRegistro).rutina === 'propia' ? 'propia' : 'plantilla'; // Modo guardado en la cuenta
-        const activo_val = useCuenta.getState().usuarios[usuario_auth.email]; // Copia del navegador
-
-        if (activo_val?.rol === 'atleta' && activo_val.rutina !== rutina_val)
+        // Al recargar también se refresca el perfil desde Supabase (disciplina, modo de plan…); si la lectura falla
+        // se sigue con la copia del navegador en lugar de cerrar la sesión
+        try
         {
-            modificar_activo<UsuarioAtleta>((copia_val) =>
-            {
-                copia_val.rutina = rutina_val;
-            });
+            const remoto_val = await cargar_usuario(usuario_auth); // Perfil de la nube
+
+            useCuenta.setState((estado) => ({ usuarios: { ...estado.usuarios, [remoto_val.correo]: combinar_perfil(estado.usuarios[remoto_val.correo], remoto_val) } }));
+        }
+        catch
+        {
+            // Sin conexión: se usa la copia local
         }
 
         return true;
@@ -476,6 +489,39 @@ export function eliminar_cuenta()
         return { borradores: borradores_val, temporal: null, abiertos: null, enfocado: 0 };
     });
     obtener_supabase().auth.signOut().catch(() => null); // Sin conexión el token vence solo
+}
+
+// Guarda en Supabase la disciplina principal, el nivel y el objetivo que el atleta cambia en Perfil.
+// Sin esto, al volver a entrar se cargaban los del registro (completar_perfil los lee de estas tablas).
+export async function guardar_perfil_entrenamiento(disciplina_val: Disciplina, nivel_val: Nivel, objetivo_val: Objetivo): Promise<boolean>
+{
+    const supabase = obtener_supabase(); // Cliente
+    const { data, error } = await supabase.auth.getUser(); // Dueño de las filas
+
+    if (error || !data.user)
+    {
+        return false;
+    }
+
+    const atleta_id = data.user.id; // Id del atleta
+    const { error: error_perfil } = await supabase.from('perfiles_atleta').update({ nivel: a_valor_bd(nivel_val) as Enums<'nivel'>, objetivo: a_valor_bd(objetivo_val) as Enums<'objetivo'> }).eq('id', atleta_id); // Nivel y objetivo
+
+    if (error_perfil)
+    {
+        return false;
+    }
+
+    // Una sola disciplina principal: se reemplaza la anterior
+    const { error: error_borrar } = await supabase.from('perfiles_disciplinas').delete().eq('atleta_id', atleta_id);
+
+    if (error_borrar)
+    {
+        return false;
+    }
+
+    const { error: error_disciplina } = await supabase.from('perfiles_disciplinas').insert({ atleta_id, disciplina: a_valor_bd(disciplina_val) as Enums<'disciplina'>, es_principal: true }); // Disciplina principal
+
+    return !error_disciplina;
 }
 
 // Guarda si el atleta usa la plantilla de VIRTUS o personaliza su plan. Vive en los metadatos de Supabase Auth

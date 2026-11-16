@@ -8,6 +8,8 @@ import NavegacionLateral from '@/componentes/ui/NavegacionLateral'; // Menú lat
 import Notificacion from '@/componentes/ui/Notificacion'; // Toast
 import VistaAnimada from '@/componentes/ui/VistaAnimada'; // Contenedor de la vista
 import { navegacion_hyrox } from '@/datos/navegacion'; // Secciones del dashboard
+import { useAtletaActivo } from '@/servicios/cuenta'; // Atleta con sesión
+import { cuenta_atleta } from '@/lib/disciplina'; // Destino de "Volver a mi cuenta"
 
 // TIPOS
 interface PropsMarcoHyrox
@@ -19,12 +21,14 @@ interface PropsMarcoHyrox
 // Barra superior, menú y vista del dashboard HYROX (shell de legacy/VIRTUS HYROX.html)
 export default function MarcoHyrox({ children }: PropsMarcoHyrox)
 {
+    const atleta_val = useAtletaActivo(); // Atleta con sesión
+
     return (
         <div className="zona-hyrox">
             <AvisoEscritorio />
             <header className="topbar">
                 <Marca etiqueta_aria="VIRTUS inicio" />
-                <Link className="btn btn-ghost btn-sm" href="/atleta/hoy">← Volver a mi cuenta</Link>
+                <Link className="btn btn-ghost btn-sm" href={atleta_val ? cuenta_atleta(atleta_val.disciplina) : '/atleta/perfil'}>← Volver a mi cuenta</Link>
             </header>
             <div className="shell">
                 <NavegacionLateral secciones={navegacion_hyrox} etiqueta_aria="Navegación HYROX" />
