@@ -5,13 +5,13 @@ import { useState } from 'react'; // Texto del mensaje
 import Link from 'next/link'; // Navegación interna
 import { useSearchParams } from 'next/navigation'; // ?pestana= y ?s=
 import clsx from 'clsx'; // Composición de clases condicionales
-import GrupoChips from '@/componentes/ui/GrupoChips'; // Filtro de ángulo
+import ComparadorFotos from '@/componentes/avance/ComparadorFotos'; // Antes y después
+import LineaTiempoFotos from '@/componentes/avance/LineaTiempoFotos'; // Fotos por día
 import FilaVideo from '@/componentes/coaching/FilaVideo'; // Video con retroalimentación
 import PestanaHyrox from '@/componentes/coaching/PestanaHyrox'; // HYROX del cliente
 import PestanaRunning from '@/componentes/coaching/PestanaRunning'; // Running del cliente
-import { useInterfazCoach } from '@/estado/useInterfazCoach'; // Ángulo elegido
 import { notificar } from '@/estado/useNotificacion'; // Avisos
-import { cumplimiento_atleta, eliminar_nota_coach, enviar_mensaje, guardar_nota_coach, href_ficha } from '@/servicios/coach'; // Datos del coach
+import { cumplimiento_atleta, eliminar_nota_coach, enviar_mensaje, guardar_nota_coach, href_ficha, ordenar_notas_coach } from '@/servicios/coach'; // Datos del coach
 import { etiqueta_cumplimiento, resultado_ejercicio, sesiones_fuerza } from '@/lib/calculos_entrenamiento'; // Cumplimiento
 import { dias_entre, fecha_de_clave, formatear_fecha } from '@/lib/fechas'; // Fechas
 import { formatear_kg, formatear_numero } from '@/lib/formato'; // Formato de números
@@ -53,35 +53,18 @@ interface PropsFichaAtleta
 const pestanas_ficha = [['fotos', 'Fotos de Progreso'], ['rutina', 'Rutina y Pesos'], ['video', 'Vídeo y Feedback'], ['mensajes', 'Mensajes']] as const;
 const pestana_running = ['running', 'Running'] as const; // Solo para quien corre
 const pestana_hyrox = ['hyrox', 'HYROX'] as const; // Solo para quien hace HYROX o ya registró simulacros
-const angulos_filtro = ['Todas', 'Frontal', 'Lateral', 'Espalda']; // Filtro de fotos
 
 // FUNCIONES
-// Fotos de progreso filtradas por ángulo (fichaFotos de legacy)
+// Fotos de avance del atleta: comparador y línea de tiempo, solo lectura
 function PestanaFotos({ atleta }: PropsPestana)
 {
-    const angulo_val = useInterfazCoach((estado) => estado.filtro_angulo); // Ángulo elegido
-    const fotos_val = atleta.datos.fotos
-        .slice()
-        .sort((a_val, b_val) => b_val.fecha.localeCompare(a_val.fecha))
-        .filter((foto_val) => angulo_val === 'Todas' || foto_val.angulo === angulo_val); // Fotos visibles
+    const nombre_corto = atleta.nombre.split(' ')[0]; // Para textos y alt
 
     return (
-        <>
-            <p className="card-t">Progreso (fotos)</p>
-            <div style={{ marginBottom: 16 }}><GrupoChips chico opciones={angulos_filtro} valor={angulo_val} etiqueta_aria="Filtrar por ángulo" al_cambiar={(valor_nuevo) => useInterfazCoach.setState({ filtro_angulo: valor_nuevo })} /></div>
-            {fotos_val.length ? (
-                <div className="photos">
-                    {fotos_val.map((foto_val) => (
-                        <figure key={foto_val.id}>
-                            {/* Data URL local o imagen de ejemplo; next/image no aporta nada aquí */}
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img src={foto_val.src} alt={`Foto ${foto_val.angulo.toLowerCase()} de ${atleta.nombre}`} />
-                            <figcaption>{foto_val.angulo} ({formatear_fecha(foto_val.fecha)})</figcaption>
-                        </figure>
-                    ))}
-                </div>
-            ) : <p className="empty">Este cliente aún no ha subido fotos de progreso.</p>}
-        </>
+        <div className="stack av-ficha">
+            <ComparadorFotos fotos={atleta.datos.fotos} pesos={atleta.datos.pesos} nombre={nombre_corto} />
+            <LineaTiempoFotos fotos={atleta.datos.fotos} pesos={atleta.datos.pesos} nombre={nombre_corto} />
+        </div>
     );
 }
 
@@ -91,10 +74,11 @@ function NotasCoach({ atleta, coach, ejercicios }: PropsNotasCoach)
     const [ejercicio_val, set_ejercicio_val] = useState(''); // '' = general
     const [texto_val, set_texto_val] = useState(''); // Indicación nueva
     const [error_val, set_error_val] = useState(''); // Error visible
-    const notas_val = (atleta.datos.notas_coach ?? []).filter((nota_val) => nota_val.coach === coach.nombre).sort((a_val, b_val) => b_val.fecha.localeCompare(a_val.fecha) || b_val.id.localeCompare(a_val.id)); // Notas de este coach
+    const [guardando_val, set_guardando_val] = useState(false); // Envío en curso
+    const notas_val = ordenar_notas_coach((atleta.datos.notas_coach ?? []).filter((nota_val) => (nota_val.coach_id && coach.id ? nota_val.coach_id === coach.id : nota_val.coach === coach.nombre))); // Notas de este coach
 
     // Valida y guarda la indicación
-    function manejar_enviar(evento_val: React.FormEvent<HTMLFormElement>)
+    async function manejar_enviar(evento_val: React.FormEvent<HTMLFormElement>)
     {
         evento_val.preventDefault();
 
@@ -105,7 +89,17 @@ function NotasCoach({ atleta, coach, ejercicios }: PropsNotasCoach)
             return;
         }
 
-        guardar_nota_coach(atleta.correo, coach.nombre, ejercicio_val || null, texto_val.trim());
+        set_guardando_val(true);
+        const guardada_val = await guardar_nota_coach(atleta.correo, coach.nombre, ejercicio_val || null, texto_val.trim()); // Supabase y store
+        set_guardando_val(false);
+
+        if (!guardada_val)
+        {
+            set_error_val('No se pudo guardar la nota. Inténtalo de nuevo.');
+
+            return;
+        }
+
         set_texto_val('');
         set_error_val('');
         notificar(`Nota guardada para ${atleta.nombre.split(' ')[0]}`);
@@ -120,7 +114,7 @@ function NotasCoach({ atleta, coach, ejercicios }: PropsNotasCoach)
                     {notas_val.map((nota_val) => (
                         <li key={nota_val.id}>
                             <span><b>{nota_val.ejercicio ?? 'General'}:</b> {nota_val.texto}</span>
-                            <small>{formatear_fecha(nota_val.fecha)} · <button type="button" className="link-btn small" onClick={() => eliminar_nota_coach(atleta.correo, nota_val.id)} aria-label={`Borrar nota de ${nota_val.ejercicio ?? 'General'}`}>Borrar</button></small>
+                            <small>{formatear_fecha(nota_val.fecha)} · <button type="button" className="link-btn small" onClick={() => void eliminar_nota_coach(atleta.correo, nota_val)} aria-label={`Borrar nota de ${nota_val.ejercicio ?? 'General'}`}>Borrar</button></small>
                         </li>
                     ))}
                 </ul>
@@ -137,7 +131,7 @@ function NotasCoach({ atleta, coach, ejercicios }: PropsNotasCoach)
                 </label>
                 <textarea className="input reg-notes" rows={2} maxLength={300} placeholder="Baja 2.5 kg y cuida la profundidad…" aria-label="Indicación" value={texto_val} onChange={(evento) => { set_error_val(''); set_texto_val(evento.target.value); }} />
                 <p className="form-msg" role="status" aria-live="polite">{error_val}</p>
-                <button className="btn btn-primary" type="submit" style={{ width: 'max-content' }}>Guardar nota</button>
+                <button className="btn btn-primary" type="submit" disabled={guardando_val} style={{ width: 'max-content' }}>{guardando_val ? 'Guardando…' : 'Guardar nota'}</button>
             </form>
         </section>
     );
@@ -216,6 +210,13 @@ function PestanaRutina({ atleta, coach, hoy, sesion_elegida }: PropsPestanaRutin
                     );
                 })}
             </ul>
+            {actual_val.notas || actual_val.rpe ? (
+                <div className="card" style={{ marginTop: 16, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    <p className="card-t" style={{ margin: 0 }}>Cómo le fue al atleta</p>
+                    {actual_val.rpe ? <p className="small" style={{ margin: 0 }}>Esfuerzo percibido (RPE): <b>{actual_val.rpe}/10</b></p> : null}
+                    {actual_val.notas ? <p className="small" style={{ margin: 0 }}><b>Notas:</b> «{actual_val.notas}»</p> : null}
+                </div>
+            ) : <p className="muted small" style={{ marginTop: 16 }}>El atleta no dejó notas ni esfuerzo percibido en esta sesión.</p>}
             <NotasCoach atleta={atleta} coach={coach} ejercicios={nombres_val} />
         </>
     );

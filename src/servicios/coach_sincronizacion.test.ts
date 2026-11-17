@@ -5,6 +5,8 @@ import { useNotificacion } from '@/estado/useNotificacion'; // Avisos
 import { cargar_atletas_bd, cargar_avisos_bd, cargar_carreras_bd, cargar_preferencias_bd, cargar_rutinas_bd, cargar_sesiones_bd, cargar_vinculos_bd, usuario_id_actual } from '@/servicios/coach_repositorio'; // Persistencia simulada
 import { cargar_simulacros_atletas_bd } from '@/servicios/hyrox_repositorio'; // Simulacros simulados
 import { cargar_revisiones_bd } from '@/servicios/revisiones_repositorio'; // Revisiones simuladas
+import { cargar_fotos_bd } from '@/servicios/fotos_repositorio'; // Fotos simuladas
+import { cargar_notas_coach_bd } from '@/servicios/notas_coach_repositorio'; // Notas simuladas
 import { cargar_codigo_vinculo_bd, cargar_solicitudes_vinculo_bd } from '@/servicios/vinculos_repositorio'; // Vínculos simulados
 import { sincronizar_coach } from './coach_sincronizacion'; // Servicio a probar
 import type { DatosAtleta, UsuarioAtleta, UsuarioCoach } from '@/tipos/dominio'; // Tipos de dominio
@@ -33,6 +35,14 @@ vi.mock('@/servicios/revisiones_repositorio', () => ({
 
 vi.mock('@/servicios/hyrox_repositorio', () => ({
     cargar_simulacros_atletas_bd: vi.fn(),
+}));
+
+vi.mock('@/servicios/fotos_repositorio', () => ({
+    cargar_fotos_bd: vi.fn(),
+}));
+
+vi.mock('@/servicios/notas_coach_repositorio', () => ({
+    cargar_notas_coach_bd: vi.fn(),
 }));
 
 // VARIABLES
@@ -85,6 +95,8 @@ describe('servicios/coach_sincronizacion', () =>
         vi.mocked(cargar_codigo_vinculo_bd).mockResolvedValue('ABC123');
         vi.mocked(cargar_revisiones_bd).mockResolvedValue(new Map());
         vi.mocked(cargar_simulacros_atletas_bd).mockResolvedValue(new Map());
+        vi.mocked(cargar_fotos_bd).mockResolvedValue(new Map());
+        vi.mocked(cargar_notas_coach_bd).mockResolvedValue(new Map());
     });
 
     afterEach(() =>
@@ -149,6 +161,7 @@ describe('servicios/coach_sincronizacion', () =>
         const local_val = atleta_prueba({ id: uuid_atleta, cargado_coach: true }, { videos: [video_val], notas_coach: [nota_val], mensajes: [{ id: 'm1', fecha: '2026-10-03', de: 'Coach', texto: 'Bien', visto: false }], plan_semanal: ['rrrrrrrr-rrrr-4rrr-8rrr-rrrrrrrrrrrr'] }); // Copia anterior
         useCuenta.setState({ usuarios: { [correo_coach]: coach_prueba(), [uuid_atleta]: local_val } });
         vi.mocked(cargar_revisiones_bd).mockResolvedValue(null); // Sin lectura de la nube: se conserva lo local
+        vi.mocked(cargar_notas_coach_bd).mockResolvedValue(null);
 
         expect(await sincronizar_coach()).toBe(true);
         const datos_val = atleta_guardado().datos; // Datos nuevos
@@ -157,6 +170,16 @@ describe('servicios/coach_sincronizacion', () =>
         expect(datos_val.notas_coach).toEqual([nota_val]);
         expect(datos_val.mensajes).toHaveLength(1);
         expect(datos_val.plan_semanal).toBeUndefined();
+    });
+
+    it('toma de la nube las notas del coach y descarta las locales viejas', async () =>
+    {
+        const nota_nube = { id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', fecha: '2026-11-16', creado: '2026-11-16T19:42:26Z', coach: 'Coach', coach_id: uuid_coach, ejercicio: null, texto: 'Hola' }; // Nota en Supabase
+        useCuenta.setState({ usuarios: { [correo_coach]: coach_prueba(), [uuid_atleta]: atleta_prueba({}, { notas_coach: [{ id: 'n1', fecha: '2026-10-02', coach: 'Coach', ejercicio: null, texto: 'Vieja' }] }) } });
+        vi.mocked(cargar_notas_coach_bd).mockResolvedValue(new Map([[uuid_atleta, [nota_nube]]]));
+
+        expect(await sincronizar_coach()).toBe(true);
+        expect(atleta_guardado().datos.notas_coach).toEqual([nota_nube]);
     });
 
     it('deja el store intacto si Supabase no responde', async () =>
@@ -204,5 +227,21 @@ describe('servicios/coach_sincronizacion', () =>
 
         expect(await sincronizar_coach()).toBe(true); // El resto de la ficha se carga igual
         expect(atleta_guardado().datos.simulacros).toEqual([simulacro_nube]);
+    });
+
+    it('trae las fotos de avance de la nube y conserva las que había si la lectura falla', async () =>
+    {
+        const foto_nube = { id: '66666666-6666-4666-8666-666666666666', fecha: '2026-11-02', angulo: 'Perfil izquierdo' as const, ruta: `${uuid_atleta}/66666666-6666-4666-8666-666666666666.jpg` }; // Foto en Storage
+        useCuenta.setState({ usuarios: { [correo_coach]: coach_prueba(), [uuid_atleta]: atleta_prueba({}, { fotos: [{ id: 'p1', fecha: '2026-08-01', angulo: 'Frontal', src: '/vieja.png' }] }) } });
+        vi.mocked(cargar_fotos_bd).mockResolvedValue(new Map([[uuid_atleta, [foto_nube]]]));
+
+        expect(await sincronizar_coach()).toBe(true);
+        expect(cargar_fotos_bd).toHaveBeenCalledWith([uuid_atleta]);
+        expect(atleta_guardado().datos.fotos).toEqual([foto_nube]); // La nube reemplaza la copia vieja
+
+        vi.mocked(cargar_fotos_bd).mockResolvedValue(null); // Error de lectura
+
+        expect(await sincronizar_coach()).toBe(true);
+        expect(atleta_guardado().datos.fotos).toEqual([foto_nube]);
     });
 });

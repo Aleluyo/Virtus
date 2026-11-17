@@ -1527,7 +1527,7 @@ export type Database = {
       solicitar_vinculo: { Args: { codigo: string }; Returns: string }
     }
     Enums: {
-      angulo_foto: "frontal" | "lateral" | "espalda"
+      angulo_foto: "frontal" | "perfil_izquierdo" | "perfil_derecho" | "espalda"
       categoria_hyrox: "open" | "pro" | "doubles" | "relay"
       clase_meta: "km" | "carreras" | "tiempo"
       disciplina: "hipertrofia" | "running" | "hyrox"
@@ -1679,7 +1679,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      angulo_foto: ["frontal", "lateral", "espalda"],
+      angulo_foto: ["frontal", "perfil_izquierdo", "perfil_derecho", "espalda"],
       categoria_hyrox: ["open", "pro", "doubles", "relay"],
       clase_meta: ["km", "carreras", "tiempo"],
       disciplina: ["hipertrofia", "running", "hyrox"],

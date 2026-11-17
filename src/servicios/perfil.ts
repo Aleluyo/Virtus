@@ -2,12 +2,12 @@
 
 // IMPORTACIONES
 import { notificar } from '@/estado/useNotificacion'; // Avisos
-import { imagen_a_data_url, modificar_activo } from '@/servicios/cuenta'; // Escritura e imágenes
+import { modificar_activo } from '@/servicios/cuenta'; // Escritura del store
 import { obtener_supabase } from '@/servicios/supabase'; // Cliente de Supabase
 import { atleta_id_actual } from '@/servicios/running_repositorio'; // Dueño de las filas
 import { clave_fecha, obtener_hoy } from '@/lib/fechas'; // Fechas
 import { formatear_numero } from '@/lib/formato'; // Formato de números
-import type { AnguloFoto, UsuarioAtleta } from '@/tipos/dominio'; // Tipos de dominio
+import type { UsuarioAtleta } from '@/tipos/dominio'; // Tipos de dominio
 
 // VARIABLES
 const tipos_imagen = ['image/jpeg', 'image/png', 'image/webp']; // Formatos aceptados
@@ -83,25 +83,4 @@ export async function registrar_medidas(peso_val: number | null, estatura_val: n
     }
 
     notificar('Medidas registradas');
-}
-
-// Sube una foto de progreso reducida a 480 px de ancho
-export async function subir_foto_progreso(archivo_val: File, angulo_val: AnguloFoto)
-{
-    const src_val = await imagen_a_data_url(archivo_val, 'ancho', 480, 0.72); // Foto procesada
-
-    modificar_activo<UsuarioAtleta>((copia_val) =>
-    {
-        copia_val.datos.fotos.push({ id: 'p' + Date.now(), fecha: clave_fecha(obtener_hoy()), angulo: angulo_val, src: src_val });
-    });
-    notificar('Foto guardada');
-}
-
-// Quita una foto de progreso
-export function quitar_foto_progreso(id_foto: string)
-{
-    modificar_activo<UsuarioAtleta>((copia_val) =>
-    {
-        copia_val.datos.fotos = copia_val.datos.fotos.filter((foto_val) => foto_val.id !== id_foto);
-    });
 }

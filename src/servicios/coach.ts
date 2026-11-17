@@ -6,11 +6,12 @@ import { notificar } from '@/estado/useNotificacion'; // Avisos
 import { useCuenta } from '@/estado/useCuenta'; // Sesión activa
 import { modificar_activo, modificar_usuario, useCoachActivo, useUsuarios } from '@/servicios/cuenta'; // Cuentas
 import { guardar_preferencias_bd, marcar_avisos_bd, usuario_id_actual } from '@/servicios/coach_repositorio'; // Persistencia del coach
+import { borrar_nota_coach_bd, cargar_notas_coach_bd, insertar_nota_coach_bd } from '@/servicios/notas_coach_repositorio'; // Notas en Supabase
 import { calc_cumplimiento, resultado_ejercicio, sesiones_fuerza, texto_peso } from '@/lib/calculos_entrenamiento'; // Cumplimiento
 import { clave_fecha, dias_entre, fecha_de_clave, fecha_mas_reciente, formatear_fecha, sumar_dias } from '@/lib/fechas'; // Fechas
 import { formatear_kg } from '@/lib/formato'; // Formato de texto
 import { crear_id } from '@/lib/numeros'; // Ids de las notas
-import type { PreferenciasCoach, Usuario, UsuarioAtleta, UsuarioCoach, VideoTecnica } from '@/tipos/dominio'; // Tipos de dominio
+import type { NotaCoach, PreferenciasCoach, Usuario, UsuarioAtleta, UsuarioCoach, VideoTecnica } from '@/tipos/dominio'; // Tipos de dominio
 
 // TIPOS
 export type TipoEvento = 'video' | 'entreno' | 'alerta' | 'foto';
@@ -154,12 +155,19 @@ export function eventos_coach(clientes_val: UsuarioAtleta[], preferencias_val: P
             }
         }
 
-        // Fotos de progreso de la semana
+        // Fotos de avance de la semana: un aviso por día, no uno por ángulo
         if (preferencias_val.fotos)
         {
+            const por_dia = new Map<string, string[]>(); // Día → ángulos subidos
+
             for (const foto_val of atleta_val.datos.fotos.filter((item_val) => item_val.fecha >= desde_7))
             {
-                eventos_val.push({ id: `f:${atleta_val.correo}:${foto_val.id}`, tipo: 'foto', fecha: foto_val.fecha, atleta: atleta_val, texto: `${nombre_corto} subió fotos de progreso`, detalle: `${foto_val.angulo} · ${formatear_fecha(foto_val.fecha)}`, href: href_ficha(atleta_val, 'fotos') });
+                por_dia.set(foto_val.fecha, [...(por_dia.get(foto_val.fecha) ?? []), foto_val.angulo]);
+            }
+
+            for (const [fecha_val, angulos_val] of por_dia)
+            {
+                eventos_val.push({ id: `f:${atleta_val.correo}:${fecha_val}`, tipo: 'foto', fecha: fecha_val, atleta: atleta_val, texto: `${nombre_corto} subió fotos de avance`, detalle: `${angulos_val.length === 4 ? 'Los 4 ángulos' : angulos_val.join(', ')} · ${formatear_fecha(fecha_val)}`, href: href_ficha(atleta_val, 'fotos') });
             }
         }
     }
@@ -285,23 +293,86 @@ export function enviar_mensaje(correo_atleta: string, nombre_coach: string, text
 }
 
 // Deja una indicación al atleta para un ejercicio (o general si ejercicio_val es null); la ve al registrar.
-// ponytail: notas, mensajes y revisiones siguen en este navegador porque el módulo del atleta aún no los lee de
-// Supabase (videos y fotos necesitan Storage); pasan a la nube cuando ese módulo se migre.
-export function guardar_nota_coach(correo_atleta: string, nombre_coach: string, ejercicio_val: string | null, texto_val: string)
+// Con atleta real se guarda en Supabase (notas_coach); los atletas de ejemplo solo viven en este navegador.
+export async function guardar_nota_coach(correo_atleta: string, nombre_coach: string, ejercicio_val: string | null, texto_val: string): Promise<boolean>
 {
+    const atleta_val = useCuenta.getState().usuarios[correo_atleta]; // Atleta destino
+    let nota_val: NotaCoach = { id: crear_id('n'), fecha: clave_fecha(new Date()), creado: new Date().toISOString(), coach: nombre_coach, ejercicio: ejercicio_val, texto: texto_val }; // Nota local
+
+    if (atleta_val?.rol === 'atleta' && atleta_val.id && !atleta_val.demo)
+    {
+        const coach_val = coach_activo(); // Autor
+        const coach_id = coach_val?.id ?? await usuario_id_actual(); // Id del coach en Supabase
+        const guardada_val = coach_id ? await insertar_nota_coach_bd(coach_id, atleta_val.id, nombre_coach, ejercicio_val, texto_val) : null; // Fila creada
+
+        if (!guardada_val)
+        {
+            notificar('No se pudo guardar la nota en la nube.', 'aviso');
+
+            return false;
+        }
+
+        nota_val = guardada_val;
+    }
+
     modificar_usuario<UsuarioAtleta>(correo_atleta, (copia_val) =>
     {
-        copia_val.datos.notas_coach = [...(copia_val.datos.notas_coach ?? []), { id: crear_id('n'), fecha: clave_fecha(new Date()), coach: nombre_coach, ejercicio: ejercicio_val, texto: texto_val }];
+        copia_val.datos.notas_coach = [...(copia_val.datos.notas_coach ?? []), nota_val];
     });
+
+    return true;
 }
 
-// Borra una indicación del coach
-export function eliminar_nota_coach(correo_atleta: string, id_nota: string)
+// Borra una indicación del coach (en Supabase si ya está en la nube)
+export async function eliminar_nota_coach(correo_atleta: string, nota_val: NotaCoach): Promise<boolean>
 {
+    if (nota_val.coach_id && !(await borrar_nota_coach_bd(nota_val.id)))
+    {
+        notificar('No se pudo borrar la nota.', 'aviso');
+
+        return false;
+    }
+
     modificar_usuario<UsuarioAtleta>(correo_atleta, (copia_val) =>
     {
-        copia_val.datos.notas_coach = (copia_val.datos.notas_coach ?? []).filter((nota_val) => nota_val.id !== id_nota);
+        copia_val.datos.notas_coach = (copia_val.datos.notas_coach ?? []).filter((nota_item) => nota_item.id !== nota_val.id);
     });
+
+    return true;
+}
+
+// Orden de las notas: recientes primero
+export function ordenar_notas_coach(notas_val: NotaCoach[]): NotaCoach[]
+{
+    return notas_val.slice().sort((a_val, b_val) => b_val.fecha.localeCompare(a_val.fecha) || (b_val.creado ?? b_val.id).localeCompare(a_val.creado ?? a_val.id));
+}
+
+// Atleta: trae de Supabase las notas que le dejaron sus coaches
+export async function sincronizar_notas_atleta(): Promise<boolean>
+{
+    const estado_val = useCuenta.getState(); // Estado actual
+    const correo_val = estado_val.correo_activo; // Sesión de la app
+    const atleta_val = correo_val ? estado_val.usuarios[correo_val] : undefined; // Usuario activo
+
+    if (!correo_val || atleta_val?.rol !== 'atleta' || atleta_val.demo)
+    {
+        return false;
+    }
+
+    const atleta_id = atleta_val.id ?? await usuario_id_actual(); // Dueño de las notas
+    const notas_val = atleta_id ? await cargar_notas_coach_bd([atleta_id]) : null; // Notas de la nube
+
+    if (!atleta_id || !notas_val)
+    {
+        return false;
+    }
+
+    modificar_activo<UsuarioAtleta>((copia_val) =>
+    {
+        copia_val.datos.notas_coach = notas_val.get(atleta_id) ?? [];
+    });
+
+    return true;
 }
 
 // Cumplimiento de un atleta en las últimas 4 semanas

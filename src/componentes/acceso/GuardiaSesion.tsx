@@ -10,6 +10,8 @@ import { sincronizar_hyrox } from '@/servicios/hyrox_sincronizacion'; // Carga d
 import { sincronizar_fuerza } from '@/servicios/entrenamiento_sincronizacion'; // Carga de fuerza (sesiones, splits y plan) desde Supabase
 import { sincronizar_coach } from '@/servicios/coach_sincronizacion'; // Carga de atletas vinculados desde Supabase
 import { sincronizar_revisiones } from '@/servicios/revisiones_sincronizacion'; // Carga de videos revisados desde Supabase
+import { sincronizar_avance } from '@/servicios/avance'; // Carga de fotos de avance desde Supabase
+import { sincronizar_notas_atleta } from '@/servicios/coach'; // Notas que el coach dejó al atleta
 import { inicio_rol } from '@/lib/cuenta'; // Área de inicio de cada rol (la misma que usa proxy)
 import type { Rol } from '@/tipos/dominio'; // Roles
 
@@ -75,7 +77,7 @@ export default function GuardiaSesion({ rol, children }: PropsGuardiaSesion)
             if (valida_val)
             {
                 set_verificada_val(true);
-                await Promise.all([sincronizar_running(), sincronizar_hyrox(), sincronizar_fuerza(),sincronizar_coach(), sincronizar_revisiones()]);
+                await Promise.all([sincronizar_running(), sincronizar_hyrox(), sincronizar_fuerza(), sincronizar_coach(), sincronizar_revisiones(), sincronizar_avance(), sincronizar_notas_atleta()]);
 
                 return;
             }

@@ -6,6 +6,7 @@ import { useSesionEntrenamiento } from '@/estado/useSesionEntrenamiento'; // Bor
 import { disciplinas, especialidades, niveles, objetivos, splits_virtus } from '@/datos/plantillas_rutina'; // Opciones del perfil y catálogo de splits
 import { crear_datos_vacios } from '@/servicios/datos_demo'; // Datos de una cuenta nueva
 import { obtener_supabase } from '@/servicios/supabase'; // Cliente de Supabase
+import { borrar_archivos_fotos_bd, rutas_carpeta_fotos_bd } from '@/servicios/fotos_repositorio'; // Fotos de avance en Storage
 import { a_valor_bd, desde_valor_bd, validar_contrasena } from '@/lib/cuenta'; // Reglas y enums de la cuenta
 import { clave_fecha } from '@/lib/fechas'; // Fechas
 import type { AuthError, User } from '@supabase/supabase-js'; // Error y usuario de Supabase Auth
@@ -454,11 +455,17 @@ export async function eliminar_cuenta(contrasena_val: string): Promise<ErrorCamp
     try
     {
         // Confirma que es el dueño
-        const { error: error_clave } = await supabase.auth.signInWithPassword({ email: correo_val, password: contrasena_val });
+        const { data: datos_clave, error: error_clave } = await supabase.auth.signInWithPassword({ email: correo_val, password: contrasena_val });
 
         if (error_clave)
         {
             return { campo: 'confirmar', mensaje: 'La contraseña no es correcta.' };
+        }
+
+        // La cascada borra las filas, pero no los archivos de Storage: las fotos de avance se quitan antes (best-effort)
+        if (datos_clave?.user?.id)
+        {
+            await borrar_archivos_fotos_bd(await rutas_carpeta_fotos_bd(datos_clave.user.id));
         }
 
         // Borra el usuario de Supabase Auth; la cascada borra perfil y datos

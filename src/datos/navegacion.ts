@@ -11,6 +11,7 @@ export const navegacion_atleta: SeccionNavegacion[] = [
     { href: '/atleta/plan', etiqueta: 'Plan' },
     { href: '/atleta/historial', etiqueta: 'Historial' },
     { href: '/atleta/records', etiqueta: 'Récords' },
+    { href: '/atleta/avance', etiqueta: 'Avance' },
     { href: '/atleta/running/actividad', etiqueta: 'Running', activa_en: '/atleta/running' },
     { href: '/atleta/hyrox/resumen', etiqueta: 'HYROX', activa_en: '/atleta/hyrox' },
     { href: '/atleta/coach', etiqueta: 'Coach' },
@@ -20,8 +21,8 @@ export const navegacion_atleta: SeccionNavegacion[] = [
 // Menú del atleta según su disciplina: solo su módulo más las secciones comunes
 export const navegacion_por_disciplina: Record<Disciplina, SeccionNavegacion[]> = {
     Hipertrofia: navegacion_atleta.filter((seccion_val) => !seccion_val.href.startsWith('/atleta/running') && !seccion_val.href.startsWith('/atleta/hyrox')),
-    Running: ['/atleta/running/actividad', '/atleta/historial', '/atleta/records', '/atleta/coach', '/atleta/perfil'].map((href_val) => navegacion_atleta.find((seccion_val) => seccion_val.href === href_val)!),
-    HYROX: ['/atleta/hyrox/resumen', '/atleta/historial', '/atleta/records', '/atleta/coach', '/atleta/perfil'].map((href_val) => navegacion_atleta.find((seccion_val) => seccion_val.href === href_val)!),
+    Running: ['/atleta/running/actividad', '/atleta/historial', '/atleta/records', '/atleta/avance', '/atleta/coach', '/atleta/perfil'].map((href_val) => navegacion_atleta.find((seccion_val) => seccion_val.href === href_val)!),
+    HYROX: ['/atleta/hyrox/resumen', '/atleta/historial', '/atleta/records', '/atleta/avance', '/atleta/coach', '/atleta/perfil'].map((href_val) => navegacion_atleta.find((seccion_val) => seccion_val.href === href_val)!),
 };
 
 // Secciones del dashboard Running

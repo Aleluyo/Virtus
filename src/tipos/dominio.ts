@@ -193,6 +193,8 @@ export interface NotaCoach
     id: string;
     fecha: string;
     coach: string;
+    coach_id?: string; // Autor en Supabase
+    creado?: string; // Momento exacto, para ordenar las del mismo día
     ejercicio: string | null;
     texto: string;
 }
@@ -232,14 +234,17 @@ export interface Mensaje
 }
 
 // Perfil y progreso
-export type AnguloFoto = 'Frontal' | 'Lateral' | 'Espalda';
+export type AnguloFoto = 'Frontal' | 'Perfil izquierdo' | 'Perfil derecho' | 'Espalda';
 
+// Foto de avance: en la nube vive en Storage (ruta); las de ejemplo o las viejas de este navegador traen src
 export interface FotoProgreso
 {
     id: string;
     fecha: string;
     angulo: AnguloFoto;
-    src: string;
+    ruta?: string; // <atleta_id>/<id>.jpg en el bucket fotos_progreso
+    src?: string; // Imagen de ejemplo o data URL antigua
+    nota?: string;
 }
 
 export interface RegistroPeso

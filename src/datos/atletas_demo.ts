@@ -26,6 +26,6 @@ export const atletas_demo: readonly AtletaDemo[] = [
 // Fotos de progreso de ejemplo: [días atrás, ángulo, archivo]
 export const fotos_demo = [
     [56, 'Frontal', '/assets/imagenes/foto_8.png'],
-    [26, 'Lateral', '/assets/imagenes/foto_10.png'],
+    [26, 'Perfil derecho', '/assets/imagenes/foto_10.png'],
     [3, 'Espalda', '/assets/imagenes/foto_12.png'],
 ] as const;

@@ -32,13 +32,14 @@ describe('disciplina', () =>
         expect(ruta_permitida('HYROX', '/atleta/historial')).toBe(true);
         expect(ruta_permitida('HYROX', '/atleta/hoy')).toBe(false);
         expect(ruta_permitida('Hipertrofia', '/atleta/registrox')).toBe(false); // Prefijo parecido no cuenta
+        expect(['Hipertrofia', 'Running', 'HYROX'].every((disciplina_val) => ruta_permitida(disciplina_val as 'Hipertrofia', '/atleta/avance'))).toBe(true); // Avance es para todas
     });
 
     it('el menú y el historial muestran solo su disciplina', () =>
     {
-        expect(navegacion_por_disciplina.Hipertrofia.map((seccion_val) => seccion_val.etiqueta)).toEqual(['Hoy', 'Registro', 'Escáner IA', 'Plan', 'Historial', 'Récords', 'Coach', 'Perfil']);
-        expect(navegacion_por_disciplina.Running.map((seccion_val) => seccion_val.etiqueta)).toEqual(['Running', 'Historial', 'Récords', 'Coach', 'Perfil']);
-        expect(navegacion_por_disciplina.HYROX.map((seccion_val) => seccion_val.etiqueta)).toEqual(['HYROX', 'Historial', 'Récords', 'Coach', 'Perfil']);
+        expect(navegacion_por_disciplina.Hipertrofia.map((seccion_val) => seccion_val.etiqueta)).toEqual(['Hoy', 'Registro', 'Escáner IA', 'Plan', 'Historial', 'Récords', 'Avance', 'Coach', 'Perfil']);
+        expect(navegacion_por_disciplina.Running.map((seccion_val) => seccion_val.etiqueta)).toEqual(['Running', 'Historial', 'Récords', 'Avance', 'Coach', 'Perfil']);
+        expect(navegacion_por_disciplina.HYROX.map((seccion_val) => seccion_val.etiqueta)).toEqual(['HYROX', 'Historial', 'Récords', 'Avance', 'Coach', 'Perfil']);
         expect(sesiones_de_disciplina(historial_val, 'Hipertrofia').map((sesion_val) => sesion_val.tipo)).toEqual(['Fuerza']);
         expect(sesiones_de_disciplina(historial_val, 'Running').map((sesion_val) => sesion_val.tipo)).toEqual(['Running']);
     });
