@@ -3,7 +3,7 @@
 // IMPORTACIONES
 import { useCuenta } from '@/estado/useCuenta'; // Cuentas y sesión
 import { useSesionEntrenamiento } from '@/estado/useSesionEntrenamiento'; // Borradores de fuerza
-import { disciplinas, especialidades, niveles, objetivos } from '@/datos/plantillas_rutina'; // Opciones del perfil
+import { disciplinas, especialidades, niveles, objetivos, splits_virtus } from '@/datos/plantillas_rutina'; // Opciones del perfil y catálogo de splits
 import { crear_datos_vacios } from '@/servicios/datos_demo'; // Datos de una cuenta nueva
 import { obtener_supabase } from '@/servicios/supabase'; // Cliente de Supabase
 import { a_valor_bd, desde_valor_bd, validar_contrasena } from '@/lib/cuenta'; // Reglas y enums de la cuenta
@@ -57,6 +57,7 @@ interface MetadatosRegistro
     nivel?: string;
     objetivo?: string;
     rutina?: ModoRutina;
+    split?: string; // Split de la plantilla de VIRTUS
     peso?: number;
     estatura?: number;
     especialidad?: string;
@@ -260,6 +261,7 @@ async function cargar_usuario(usuario_auth: User): Promise<Usuario>
         nivel: desde_valor_bd<Nivel>(niveles, atleta_val?.nivel, 'Intermedio'),
         objetivo: desde_valor_bd<Objetivo>(objetivos, atleta_val?.objetivo, 'Volumen'),
         rutina: meta_val.rutina === 'propia' ? 'propia' as const : 'plantilla' as const,
+        split: splits_virtus.some((split_val) => split_val.id === meta_val.split) ? meta_val.split : undefined, // Sin elegir: no hay predeterminado
         peso: ultimo_peso?.peso_kg ?? 0,
         estatura: atleta_val?.estatura_cm ?? 0,
     }; // Perfil sin datos
@@ -558,6 +560,26 @@ export async function guardar_modo_rutina(modo_val: ModoRutina): Promise<boolean
     modificar_activo<UsuarioAtleta>((copia_val) =>
     {
         copia_val.rutina = modo_val;
+    });
+
+    return true;
+}
+
+// Elige un split del catálogo de VIRTUS y activa la plantilla. Igual que el modo, vive en los metadatos de
+// Supabase Auth: se conserva al cerrar la app y al entrar desde otro dispositivo.
+export async function guardar_split_virtus(id_val: string): Promise<boolean>
+{
+    const { error } = await obtener_supabase().auth.updateUser({ data: { rutina: 'plantilla', split: id_val } }); // Metadatos de la cuenta
+
+    if (error)
+    {
+        return false;
+    }
+
+    modificar_activo<UsuarioAtleta>((copia_val) =>
+    {
+        copia_val.rutina = 'plantilla';
+        copia_val.split = id_val;
     });
 
     return true;

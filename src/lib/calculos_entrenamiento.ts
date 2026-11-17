@@ -1,5 +1,5 @@
 // IMPORTACIONES
-import { ejercicios_inferior, ejercicios_superior, encabezados_split, factores_nivel, planes_semanales, titulo_marca } from '@/datos/plantillas_rutina'; // Plantillas de VIRTUS
+import { dias_entrenamiento, grupos_por_tipo, ejercicios_inferior, ejercicios_superior, encabezados_split, factores_nivel, planes_semanales, split_por_defecto, splits_virtus, titulo_marca } from '@/datos/plantillas_rutina'; // Plantillas de VIRTUS y catálogo de splits
 import { maquinas } from '@/datos/maquinas'; // Ejercicios del escáner
 import { clave_fecha, dia_semana, dias_entre, fecha_de_clave, sumar_dias } from './fechas'; // Fechas
 import { formatear_kg, formatear_numero, primer_entero } from './formato'; // Formato de texto
@@ -12,6 +12,7 @@ export interface EjercicioPlantilla
     nombre: string;
     series: number;
     reps: number;
+    objetivo: string; // Reps objetivo como se muestran: "8" o "6–8"
     peso: number;
 }
 
@@ -38,22 +39,83 @@ export interface ResultadoEjercicio
 // Plan personalizado: cada día es Upper Body, Lower Body o descanso (null). El atleta arma sus variantes de cada
 // tipo (Upper A, Upper B…) y elige cuál toca cada día; nunca se usa la plantilla de VIRTUS.
 // Un día guarda el id de la variante, o la marca genérica del tipo si aún no elige variante.
+// Además de Upper y Lower, el atleta puede armar los demás tipos de día de los splits de VIRTUS.
 export const dia_upper = 'tipo:upper';
 export const dia_lower = 'tipo:lower';
-export const nombres_split_propio: Record<string, TipoSplit> = { [dia_upper]: 'Upper Body', [dia_lower]: 'Lower Body' };
-export const tipos_split: readonly TipoSplit[] = ['Upper Body', 'Lower Body'];
+export const tipos_split: readonly TipoSplit[] = ['Upper Body', 'Lower Body', 'Full Body', 'Push', 'Pull', 'Legs', 'Pecho', 'Espalda', 'Hombro', 'Brazos', 'Pierna'];
+export const marca_de_tipo = Object.fromEntries(tipos_split.map((tipo_val) => [tipo_val, tipo_val === 'Upper Body' ? dia_upper : tipo_val === 'Lower Body' ? dia_lower : 'tipo:' + tipo_val.toLowerCase().replace(' ', '_')])) as Record<TipoSplit, string>; // tipo:upper, tipo:push…
+export const nombres_split_propio: Record<string, TipoSplit> = Object.fromEntries(tipos_split.map((tipo_val) => [marca_de_tipo[tipo_val], tipo_val])); // Marca → tipo
 
 // FUNCIONES
-// Plan semanal de la disciplina (Hipertrofia si no hay)
-export function plan_de(disciplina_val: Disciplina | undefined)
+// Split del catálogo por su id; Upper/Lower si no tiene o ya no existe
+export function split_virtus(id_val: string | undefined)
 {
-    return planes_semanales[disciplina_val ?? 'Hipertrofia'] ?? planes_semanales.Hipertrofia;
+    return splits_virtus.find((split_val) => split_val.id === id_val) ?? splits_virtus.find((split_val) => split_val.id === split_por_defecto)!;
+}
+
+// Splits de VIRTUS que puede usar un nivel: los de su nivel y los de niveles más bajos.
+// Principiante ve los de Principiante; Intermedio, también los de Principiante; Avanzado, todos.
+// El nivel mínimo de un split es el primero de su etiqueta ("Principiante-Intermedio" → Principiante).
+const orden_niveles: Nivel[] = ['Principiante', 'Intermedio', 'Avanzado'];
+
+export function splits_de_nivel(nivel_val: Nivel)
+{
+    const tope_val = orden_niveles.indexOf(nivel_val); // Nivel del atleta
+
+    return splits_virtus.filter((split_val) => orden_niveles.indexOf(split_val.nivel.split('-')[0] as Nivel) <= tope_val);
+}
+
+// Split de VIRTUS que eligió el atleta, solo si existe y es de su nivel; null si aún no elige (no hay predeterminado)
+export function split_elegido(atleta_val: Pick<UsuarioAtleta, 'nivel' | 'split'>)
+{
+    return splits_de_nivel(atleta_val.nivel).find((split_val) => split_val.id === atleta_val.split) ?? null;
+}
+
+// ¿Usa la plantilla de Hipertrofia pero aún no elige un split de su nivel? Entonces no hay nada que registrar todavía
+export function falta_split_virtus(atleta_val: Pick<UsuarioAtleta, 'disciplina' | 'rutina' | 'nivel' | 'split'>)
+{
+    return atleta_val.rutina !== 'propia' && atleta_val.disciplina === 'Hipertrofia' && !split_elegido(atleta_val);
+}
+
+// Día de entrenamiento del catálogo por su nombre ("Push", "Upper Body"…)
+export function dia_entrenamiento(nombre_val: string)
+{
+    return dias_entrenamiento.find((dia_val) => dia_val.nombre === nombre_val);
+}
+
+// Semana de un split: sus días de entrenamiento y descanso. Los descansos usan el texto que ya tenía la
+// plantilla en ese día (Movilidad, Descanso activo…), así Upper/Lower queda igual que antes.
+function semana_de_split(id_val: string | undefined): readonly DiaPlan[]
+{
+    return split_virtus(id_val).semana.map((nombre_val, indice_val): DiaPlan =>
+    {
+        const dia_val = nombre_val ? dia_entrenamiento(nombre_val) : undefined; // Día de entrenamiento
+        const base_val = planes_semanales.Hipertrofia[indice_val]; // Lo que tenía la plantilla ese día
+
+        if (dia_val)
+        {
+            return ['fuerza', dia_val.nombre, `Hipertrofia · ${dia_val.ejercicios.length} ejercicios`];
+        }
+
+        return base_val[0] === 'descanso' ? base_val : ['descanso', 'Descanso', 'Recuperación'];
+    });
+}
+
+// Plan semanal de la disciplina (Hipertrofia si no hay); en Hipertrofia, el del split elegido
+export function plan_de(disciplina_val: Disciplina | undefined, split_val?: string)
+{
+    if ((disciplina_val ?? 'Hipertrofia') === 'Hipertrofia')
+    {
+        return semana_de_split(split_val);
+    }
+
+    return planes_semanales[disciplina_val!] ?? planes_semanales.Hipertrofia;
 }
 
 // Día del plan que toca en una fecha
-export function dia_plan(disciplina_val: Disciplina | undefined, fecha_val: Date): DiaPlan
+export function dia_plan(disciplina_val: Disciplina | undefined, fecha_val: Date, split_val?: string): DiaPlan
 {
-    return plan_de(disciplina_val)[dia_semana(fecha_val)];
+    return plan_de(disciplina_val, split_val)[dia_semana(fecha_val)];
 }
 
 // "Pecho · Espalda · 5 ejercicios" de un split
@@ -105,8 +167,8 @@ export function nombre_variante(tipo_val: TipoSplit, descripcion_val: string)
 // Descripción de una variante a partir de su nombre; los nombres anteriores ("Upper A") pasan completos como descripción
 export function descripcion_variante(rutina_val: Rutina)
 {
-    const tipo_val = tipo_de_split(rutina_val); // Upper o Lower
-    const coincidencia_val = rutina_val.nombre.match(/^(?:Upper|Lower) Body \((.*)\)$/); // "Upper Body (…)"
+    const tipo_val = tipo_de_split(rutina_val); // Tipo de la variante
+    const coincidencia_val = rutina_val.nombre.startsWith(tipo_val + ' (') && rutina_val.nombre.endsWith(')') ? [rutina_val.nombre, rutina_val.nombre.slice(tipo_val.length + 2, -1)] : null; // "Push (…)"
 
     if (rutina_val.nombre === tipo_val)
     {
@@ -151,13 +213,19 @@ function dia_propio(valor_val: string | null | undefined, rutinas_val: Rutina[])
 
 // Plan semanal del atleta: la plantilla de su disciplina o el que armó él mismo.
 // Si personaliza y aún no asigna sus días, no se le impone la plantilla: los días quedan sin asignar.
-export function plan_atleta(atleta_val: Pick<UsuarioAtleta, 'disciplina' | 'rutina' | 'datos'>): readonly DiaPlan[]
+export function plan_atleta(atleta_val: Pick<UsuarioAtleta, 'disciplina' | 'rutina' | 'datos' | 'split' | 'nivel'>): readonly DiaPlan[]
 {
     const asignado_val = atleta_val.datos.plan_semanal; // Lo elegido para cada día
 
+    // Plantilla de Hipertrofia sin split elegido: no se impone uno, los días quedan sin asignar
+    if (falta_split_virtus(atleta_val))
+    {
+        return Array.from({ length: 7 }, (): DiaPlan => ['fuerza', 'Sin asignar', 'Elige tu split en Plan']);
+    }
+
     if (atleta_val.rutina !== 'propia')
     {
-        return plan_de(atleta_val.disciplina);
+        return plan_de(atleta_val.disciplina, atleta_val.split);
     }
 
     if (!asignado_val)
@@ -175,7 +243,7 @@ export function sin_splits_propios(atleta_val: Pick<UsuarioAtleta, 'rutina' | 'd
 }
 
 // Día del plan del atleta que toca en una fecha
-export function dia_plan_atleta(atleta_val: Pick<UsuarioAtleta, 'disciplina' | 'rutina' | 'datos'>, fecha_val: Date): DiaPlan
+export function dia_plan_atleta(atleta_val: Pick<UsuarioAtleta, 'disciplina' | 'rutina' | 'datos' | 'split' | 'nivel'>, fecha_val: Date): DiaPlan
 {
     return plan_atleta(atleta_val)[dia_semana(fecha_val)];
 }
@@ -209,9 +277,23 @@ export function texto_ultima_vez(ultima_val: UltimaVez)
     return `${ultima_val.series} × ${ultima_val.reps} · ${formatear_numero(ultima_val.peso, ultima_val.peso % 1 ? 1 : 0)} kg`;
 }
 
-// Ejercicios de la plantilla para un título de sesión, con cargas según el nivel (workoutFor de legacy)
+// Ejercicios de la plantilla para un título de sesión, con cargas según el nivel (workoutFor de legacy).
+// En Hipertrofia salen del día del catálogo con ese nombre (Upper Body, Push, Pecho…).
 export function ejercicios_para(titulo_val: string, disciplina_val: Disciplina, nivel_val: Nivel): EjercicioPlantilla[]
 {
+    const dia_val = disciplina_val === 'Hipertrofia' ? dia_entrenamiento(titulo_val) : undefined; // Día del catálogo
+
+    if (dia_val)
+    {
+        return dia_val.ejercicios.map((ejercicio_val) => ({
+            nombre: ejercicio_val.nombre,
+            series: ejercicio_val.series,
+            reps: primer_entero(ejercicio_val.reps),
+            objetivo: ejercicio_val.reps,
+            peso: Math.max(0, redondear_2_5(ejercicio_val.peso * (factores_nivel[nivel_val] || 1))),
+        }));
+    }
+
     const base_lista = /Upper/.test(titulo_val) ? ejercicios_superior : ejercicios_inferior; // Tren superior o inferior
     const factor_val = factores_nivel[nivel_val] || 1; // Multiplicador del nivel
     const cantidad_val = titulo_val === 'Fuerza + estaciones' ? 6 : 5; // Fuera de Hipertrofia se recorta la lista
@@ -221,6 +303,7 @@ export function ejercicios_para(titulo_val: string, disciplina_val: Disciplina, 
         nombre: nombre_val,
         series: series_val,
         reps: reps_val,
+        objetivo: String(reps_val),
         peso: Math.max(0, redondear_2_5(peso_val * factor_val)),
     }));
 }
@@ -320,7 +403,9 @@ export function info_split(borrador_val: Borrador, atleta_val: UsuarioAtleta, ho
     const posicion_hoy = dias_entreno.findIndex(([, indice_val]) => indice_val === dia_semana(hoy_val)); // Día del plan que es hoy
     const semana_val = Math.max(1, Math.floor(dias_entre(fecha_de_clave(atleta_val.creado), hoy_val) / 7) + 1); // Semana desde que creó la cuenta
     const etiquetas_val = [`Semana ${semana_val}`, posicion_hoy >= 0 ? `Día ${posicion_hoy + 1} de ${dias_entreno.length}` : 'Sesión extra']; // Semana y día
+    const dia_val = dia_entrenamiento(titulo_val); // Día del catálogo
     let encabezado_val = encabezados_split[titulo_val]
+        || (dia_val ? `${titulo_val.toUpperCase()} — ${dia_val.musculos.join(' · ')}` : '')
         || (/inferior/i.test(titulo_val) ? encabezados_split['Lower Body'] : /Upper/i.test(titulo_val) ? encabezados_split['Upper Body'] : `${titulo_val.toUpperCase()} — Cuerpo completo`); // Grupos musculares
 
 
@@ -371,7 +456,7 @@ export function construir_ejercicios(clave_val: string, atleta_val: UsuarioAtlet
 
     const base_lista = es_rutina
         ? (atleta_val.datos.rutinas.find((rutina_val) => rutina_val.id === clave_val.slice(2))?.ejercicios ?? []).map((ejercicio_val) => ({ ...ejercicio_val, objetivo: ejercicio_val.reps_objetivo ?? ejercicio_val.reps }))
-        : ejercicios_para(clave_val.slice(2), atleta_val.disciplina, atleta_val.nivel).map((ejercicio_val) => ({ ...ejercicio_val, objetivo: ejercicio_val.reps })); // Lista base
+        : ejercicios_para(clave_val.slice(2), atleta_val.disciplina, atleta_val.nivel); // Lista base
 
     return base_lista.map((ejercicio_val) =>
     {
@@ -429,16 +514,22 @@ export function clave_por_defecto(atleta_val: UsuarioAtleta, hoy_val: Date)
         return primera_val ? 'r:' + primera_val.id : 'l:' + (tipo_del_dia(atleta_val, hoy_val) ?? 'Upper Body');
     }
 
-    const [tipo_val, titulo_val] = dia_plan(atleta_val.disciplina, hoy_val); // Lo que toca hoy
+    const [tipo_val, titulo_val] = dia_plan(atleta_val.disciplina, hoy_val, atleta_val.split); // Lo que toca hoy
+    const primero_val = split_elegido(atleta_val)?.semana.find(Boolean); // Primer día de entrenamiento del split
 
-    return tipo_val === 'fuerza' ? 't:' + titulo_val : 't:Upper Body';
+    if (tipo_val === 'fuerza')
+    {
+        return 't:' + titulo_val;
+    }
+
+    return atleta_val.disciplina === 'Hipertrofia' && primero_val ? 't:' + primero_val : 't:Upper Body';
 }
 
 // Opciones del selector de sesión: [clave, texto] (sessionOpts de legacy)
 export function opciones_sesion(atleta_val: UsuarioAtleta, hoy_val: Date)
 {
     const opciones_val: [string, string][] = []; // Plantillas
-    const [tipo_val, titulo_val] = dia_plan(atleta_val.disciplina, hoy_val); // Lo que toca hoy
+    const [tipo_val, titulo_val] = dia_plan(atleta_val.disciplina, hoy_val, atleta_val.split); // Lo que toca hoy
 
     // Personalizado: solo las variantes que ya armó (la de hoy primero); nunca un split que aún no personaliza
     if (atleta_val.rutina === 'propia')
@@ -454,6 +545,25 @@ export function opciones_sesion(atleta_val: UsuarioAtleta, hoy_val: Date)
         }
 
         return propias_val.sort((a_val, b_val) => Number(b_val[0] === 'r:' + split_hoy?.id) - Number(a_val[0] === 'r:' + split_hoy?.id));
+    }
+
+    // Plantilla de Hipertrofia: lo de hoy primero, luego los demás días del split y al final los de otros splits de su nivel
+    if (atleta_val.disciplina === 'Hipertrofia')
+    {
+        const elegido_val = split_elegido(atleta_val); // Split de su nivel
+        const del_split = (elegido_val?.semana ?? []).filter((nombre_val): nombre_val is string => Boolean(nombre_val)); // Días del split
+        const del_nivel = splits_de_nivel(atleta_val.nivel).flatMap((split_val) => split_val.semana).filter((nombre_val): nombre_val is string => Boolean(nombre_val)); // Días de los splits de su nivel
+        const nombres_val = [...new Set([...(elegido_val && tipo_val === 'fuerza' ? [titulo_val] : []), ...del_split])]; // Sin repetidos
+
+        if (!elegido_val)
+        {
+            return [];
+        }
+
+        return [
+            ...nombres_val.map((nombre_val): [string, string] => ['t:' + nombre_val, nombre_val + (tipo_val === 'fuerza' && nombre_val === titulo_val ? ' · hoy' : '')]),
+            ...[...new Set(del_nivel)].filter((nombre_val) => !nombres_val.includes(nombre_val)).map((nombre_val): [string, string] => ['t:' + nombre_val, `${nombre_val} · otro split`]),
+        ];
     }
 
     if (tipo_val === 'fuerza')
@@ -631,7 +741,7 @@ export function texto_peso(kilos_val: number)
 // Nombres para el autocompletado y el selector: plantillas, máquinas con sus ejercicios y lo ya registrado (exCatalog de legacy)
 export function catalogo_ejercicios(atleta_val: UsuarioAtleta)
 {
-    const nombres_base = [...ejercicios_superior, ...ejercicios_inferior].map(([nombre_val]) => nombre_val as string); // Plantillas
+    const nombres_base = dias_entrenamiento.flatMap((dia_val) => dia_val.ejercicios.map((ejercicio_val) => ejercicio_val.nombre)); // Plantillas y catálogo de splits
     const nombres_maquinas = maquinas.flatMap((maquina_val) => [maquina_val.nombre, ...maquina_val.ejercicios.map((ejercicio_val) => ejercicio_val.nombre)]); // Máquinas del escáner
 
     return [...new Set([...nombres_base, ...nombres_maquinas, ...Object.keys(atleta_val.datos.ultima_vez)])].sort((a_val, b_val) => a_val.localeCompare(b_val, 'es'));
@@ -650,6 +760,14 @@ export function tipo_de_ejercicio(nombre_val: string): TipoSplit | null
     if (ejercicios_inferior.some(([nombre_item]) => nombre_item === nombre_val))
     {
         return 'Lower Body';
+    }
+
+    // Catálogo de splits: por su músculo principal (Core sirve para los dos)
+    const del_catalogo = dias_entrenamiento.flatMap((dia_val) => dia_val.ejercicios).find((ejercicio_item) => ejercicio_item.nombre === nombre_val); // Ejercicio del catálogo
+
+    if (del_catalogo)
+    {
+        return del_catalogo.musculo === 'Core' ? null : musculos_inferiores.test(del_catalogo.musculo) ? 'Lower Body' : 'Upper Body';
     }
 
     // Máquinas del escáner: su grupo, o el músculo del ejercicio en las multiuso
@@ -684,16 +802,41 @@ export function tipo_de_ejercicio(nombre_val: string): TipoSplit | null
     return null;
 }
 
-// Catálogo de un tipo: solo ejercicios de Upper o de Lower; los que no se pueden clasificar aparecen si el atleta ya los usó en ese tipo
+// Reglas para saber el grupo muscular de un texto (músculo o nombre de ejercicio); el orden importa
+const reglas_grupo: [RegExp, string][] = [
+    [/femoral|isquio|peso muerto/i, 'Isquios'],
+    [/pantorrilla|gemelo|tal[oó]n/i, 'Pantorrilla'],
+    [/gl[uú]te|hip thrust|abduc|b[uú]lgara/i, 'Glúteo'],
+    [/cu[aá]driceps|sentadilla|prensa|zancada|desplante|squat|leg/i, 'Cuádriceps'],
+    [/tr[ií]ceps|franc[eé]s|fondo/i, 'Tríceps'],
+    [/b[ií]ceps|curl/i, 'Bíceps'],
+    [/deltoid|hombro|militar|lateral|face pull|arnold|p[aá]jaro|posterior/i, 'Hombro'],
+    [/dorsal|romboide|espalda|remo|jal[oó]n|dominada|pullover|encogimiento|trapecio/i, 'Espalda'],
+    [/pect|pecho|banca|apertura|cruce|contractora|press/i, 'Pecho'],
+    [/core|abdom|crunch|plancha/i, 'Core'],
+];
+
+// Grupo muscular de un ejercicio: el del catálogo de splits, el de su máquina o el que sugiere su nombre
+export function grupo_de_ejercicio(nombre_val: string): string | null
+{
+    const del_catalogo = dias_entrenamiento.flatMap((dia_val) => dia_val.ejercicios).find((ejercicio_val) => ejercicio_val.nombre === nombre_val); // Catálogo de splits
+    const de_maquina = maquinas.flatMap((maquina_val) => maquina_val.ejercicios.map((ejercicio_val) => ({ ...ejercicio_val, maquina: maquina_val.nombre }))).find((ejercicio_val) => ejercicio_val.nombre === nombre_val || ejercicio_val.maquina === nombre_val); // Máquina del escáner
+    const texto_val = del_catalogo?.musculo ?? de_maquina?.musculo ?? nombre_val; // Lo que se clasifica
+
+    return reglas_grupo.find(([regla_val]) => regla_val.test(texto_val))?.[1] ?? null;
+}
+
+// Catálogo de un tipo: solo ejercicios de sus grupos musculares; los que no se pueden clasificar aparecen si el atleta ya los usó en ese tipo
 export function catalogo_por_tipo(atleta_val: UsuarioAtleta, tipo_val: TipoSplit)
 {
     const usados_tipo = new Set(splits_de_tipo(atleta_val.datos.rutinas, tipo_val).flatMap((rutina_val) => rutina_val.ejercicios.map((ejercicio_val) => ejercicio_val.nombre))); // Ya usados en ese tipo
+    const grupos_val = grupos_por_tipo[tipo_val] ?? []; // Grupos del tipo
 
     return catalogo_ejercicios(atleta_val).filter((nombre_val) =>
     {
-        const tipo_ejercicio = tipo_de_ejercicio(nombre_val); // Clasificación
+        const grupo_val = grupo_de_ejercicio(nombre_val); // Clasificación
 
-        return tipo_ejercicio ? tipo_ejercicio === tipo_val : usados_tipo.has(nombre_val);
+        return grupo_val ? grupos_val.includes(grupo_val) : usados_tipo.has(nombre_val);
     });
 }
 
@@ -705,6 +848,12 @@ export function tipo_de_sesion(borrador_val: Borrador, atleta_val: UsuarioAtleta
     if (rutina_val)
     {
         return tipo_de_split(rutina_val);
+    }
+
+    // Tipo propio sin armar ('l:Push') o día de VIRTUS con el mismo nombre que un tipo
+    if (tipos_split.includes(borrador_val.titulo as TipoSplit))
+    {
+        return borrador_val.titulo as TipoSplit;
     }
 
     if (/lower|inferior/i.test(borrador_val.titulo))

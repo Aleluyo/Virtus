@@ -5,7 +5,7 @@ import { useMemo } from 'react'; // Borrador calculado sin efectos
 import { useCuenta } from '@/estado/useCuenta'; // Cuentas y sesión
 import { useSesionEntrenamiento } from '@/estado/useSesionEntrenamiento'; // Borradores de fuerza
 import { notificar } from '@/estado/useNotificacion'; // Avisos
-import { guardar_modo_rutina, modificar_activo } from '@/servicios/cuenta'; // Escritura del usuario activo y plan activo
+import { guardar_modo_rutina, guardar_split_virtus, modificar_activo } from '@/servicios/cuenta'; // Escritura del usuario activo, plan activo y split
 import { atleta_id_actual } from '@/servicios/running_repositorio'; // Dueño de las filas
 import { cargar_borrador_bd, eliminar_borrador_bd, eliminar_rutina_bd, guardar_borrador_bd, guardar_plan_bd, guardar_rutina_bd, guardar_sesion_bd } from '@/servicios/entrenamiento_repositorio'; // Supabase
 import { clave_fecha, formatear_fecha, obtener_hoy } from '@/lib/fechas'; // Fechas
@@ -13,7 +13,7 @@ import { crear_uuid } from '@/lib/numeros'; // Ids de Supabase
 import { maquinas } from '@/datos/maquinas'; // Máquinas del escáner
 import { grupos_split_propio, titulo_marca } from '@/datos/plantillas_rutina'; // Grupos de Upper/Lower y título de las marcas sueltas
 import { nombre_plan } from '@/lib/entrenamiento_bd'; // Nombre reservado del plan semanal
-import { borrador_desde_sesion, calcular_records, resumen_sesion, dia_lower, dia_upper, siguiente_nombre_split, tipo_de_split, calcular_ultima_vez, clave_por_defecto, sesion_fuerza_del_dia, construir_ejercicios, crear_ejercicio_borrador, texto_ultima_vez, titulo_de_clave } from '@/lib/calculos_entrenamiento'; // Lógica de la sesión
+import { borrador_desde_sesion, calcular_records, resumen_sesion, marca_de_tipo, siguiente_nombre_split, tipo_de_split, calcular_ultima_vez, clave_por_defecto, sesion_fuerza_del_dia, construir_ejercicios, crear_ejercicio_borrador, texto_ultima_vez, titulo_de_clave } from '@/lib/calculos_entrenamiento'; // Lógica de la sesión
 import { constructor_sesion } from '@/lib/constructor_sesion'; // Armado y validación de la sesión
 import type { Borrador, EjercicioRutina, ModoRutina, PlanSemanalPropio, Rutina, SesionHistorial, TipoSplit, UsuarioAtleta } from '@/tipos/dominio'; // Tipos de dominio
 
@@ -257,6 +257,25 @@ export async function cambiar_plan_activo(modo_val: ModoRutina): Promise<boolean
     const borrador_val = borrador_en_store(); // Registro en curso
 
     if (!(await guardar_modo_rutina(modo_val)))
+    {
+        return false;
+    }
+
+    if (borrador_val && !borrador_val.id_sesion)
+    {
+        descartar_borrador();
+    }
+
+    return true;
+}
+
+// Cambia el split de la plantilla de VIRTUS (y activa la plantilla). La semana se regenera sola con el split
+// nuevo; el registro nuevo sin terminar se armó con el split anterior, así que se descarta.
+export async function cambiar_split_virtus(id_val: string): Promise<boolean>
+{
+    const borrador_val = borrador_en_store(); // Registro en curso
+
+    if (!(await guardar_split_virtus(id_val)))
     {
         return false;
     }
@@ -618,10 +637,10 @@ export async function eliminar_rutina(id_rutina: string)
         copia_val.datos.rutinas = copia_val.datos.rutinas.filter((rutina_val) => rutina_val.id !== id_rutina);
     });
 
-    // Los días que usaban esa variante siguen siendo de su tipo (Upper o Lower) y toman otra variante
+    // Los días que usaban esa variante siguen siendo de su tipo (Upper, Push…) y toman otra variante
     if (borrada_val && atleta_val.datos.plan_semanal?.includes(id_rutina))
     {
-        const marca_val = tipo_de_split(borrada_val) === 'Lower Body' ? dia_lower : dia_upper; // Marca del tipo
+        const marca_val = marca_de_tipo[tipo_de_split(borrada_val)]; // Marca del tipo
 
         await guardar_plan_semanal(atleta_val.datos.plan_semanal.map((valor_val) => (valor_val === id_rutina ? marca_val : valor_val)));
     }

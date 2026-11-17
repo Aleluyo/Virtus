@@ -11,12 +11,12 @@ import EncabezadoVista from '@/componentes/ui/EncabezadoVista'; // Encabezado de
 import { notificar } from '@/estado/useNotificacion'; // Avisos
 import { useAtletaActivo } from '@/servicios/cuenta'; // Atleta con sesión
 import { useHoy } from '@/servicios/fecha_actual'; // Fecha de referencia
-import { cambiar_plan_activo, eliminar_rutina, guardar_plan_semanal, guardar_rutina, iniciar_borrador, series_en_borrador } from '@/servicios/entrenamiento'; // Splits, plan y borrador
-import { catalogo_por_tipo, descripcion_variante, dia_lower, dia_upper, hizo_sesion, nombre_variante, plan_atleta, sin_splits_propios, splits_de_tipo, tipo_de_split, tipos_split } from '@/lib/calculos_entrenamiento'; // Plan semanal y variantes
+import { cambiar_plan_activo, cambiar_split_virtus, eliminar_rutina, guardar_plan_semanal, guardar_rutina, iniciar_borrador, series_en_borrador } from '@/servicios/entrenamiento'; // Splits, plan y borrador
+import { catalogo_por_tipo, descripcion_variante, dia_entrenamiento, falta_split_virtus, hizo_sesion, marca_de_tipo, nombre_variante, plan_atleta, sin_splits_propios, split_elegido, splits_de_nivel, splits_de_tipo, tipo_de_split, tipos_split } from '@/lib/calculos_entrenamiento'; // Plan semanal y variantes
 import { clave_fecha, lunes_de, sumar_dias } from '@/lib/fechas'; // Fechas
 import { formatear_kg, formatear_numero } from '@/lib/formato'; // Formato de números
 import { grupos_musculares, grupos_por_tipo, grupos_split_propio } from '@/datos/plantillas_rutina'; // Grupos para marcar
-import type { ModoRutina, PlanSemanalPropio, Rutina, TipoDia, TipoSplit, UsuarioAtleta } from '@/tipos/dominio'; // Tipos de dominio
+import type { ModoRutina, Nivel, PlanSemanalPropio, Rutina, SplitVirtus, TipoDia, TipoSplit, UsuarioAtleta } from '@/tipos/dominio'; // Tipos de dominio
 
 // TIPOS
 interface FilaSplit
@@ -59,9 +59,13 @@ const nombres_dias = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']; // Dí
 const nombres_largos = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo']; // Días para lectores de pantalla
 const etiquetas_tipo: Record<TipoDia, string> = { fuerza: 'Fuerza', running: 'Running', hyrox: 'HYROX', descanso: 'Descanso' }; // Etiqueta de cada tipo de día
 const sin_elegir = 'sin-elegir'; // Valor del selector mientras el plan está vacío
-const marca_tipo: Record<TipoSplit, string> = { 'Upper Body': dia_upper, 'Lower Body': dia_lower }; // Tipo sin variante elegida
 const fila_vacia: FilaSplit = { nombre: '', otro: false, series: '3', reps: '10', peso: '' }; // Fila nueva del formulario
 const opcion_otro = '__otro__'; // Opción del selector para escribir un ejercicio
+const textos_nivel: Record<Nivel, string> = {
+    Principiante: 'Se muestran los splits para Principiante.',
+    Intermedio: 'Se muestran los splits para Intermedio y para Principiante.',
+    Avanzado: 'Como eres Avanzado, se muestran todos los splits.',
+}; // Qué splits ve cada nivel
 
 // FUNCIONES
 // Palomita de "Registrado"
@@ -112,12 +116,12 @@ function revisar_filas(filas_val: FilaSplit[]): [string, string] | null
     return null;
 }
 
-// Formulario para crear o editar una variante de Upper o Lower: descripción, grupos musculares y ejercicios completos
+// Formulario para crear o editar una variante de un tipo (Upper, Push, Pecho…): descripción, grupos musculares y ejercicios completos
 function FormularioSplit({ atleta, edicion, al_terminar }: PropsFormularioSplit)
 {
     const { tipo, rutina } = edicion; // Lo que se edita
-    const catalogo_val = catalogo_por_tipo(atleta, tipo); // Solo ejercicios de Upper o de Lower
-    const grupos_tipo = grupos_por_tipo[tipo] ?? grupos_musculares; // Solo grupos de Upper o de Lower
+    const catalogo_val = catalogo_por_tipo(atleta, tipo); // Solo ejercicios de los músculos del tipo
+    const grupos_tipo = grupos_por_tipo[tipo] ?? grupos_musculares; // Solo grupos del tipo
     const [descripcion_val, set_descripcion_val] = useState(rutina ? descripcion_variante(rutina) : ''); // Lo que el atleta agrega al nombre
     const [grupos_val, set_grupos_val] = useState<string[]>((rutina?.grupos ?? [...(grupos_split_propio[tipo] ?? [])]).filter((grupo_val) => (grupos_por_tipo[tipo] ?? grupos_musculares).includes(grupo_val))); // Grupos marcados (solo los del tipo)
     const [filas_val, set_filas_val] = useState<FilaSplit[]>(() => filas_de(rutina, catalogo_val)); // Ejercicios
@@ -254,10 +258,13 @@ function FormularioSplit({ atleta, edicion, al_terminar }: PropsFormularioSplit)
     );
 }
 
-// Variantes de Upper y Lower: cada tipo con sus variantes (Upper A, Upper B…) y el formulario para crear o editar
+// Tus splits: cada tipo con sus variantes (Upper A, Push B…) y el formulario para crear o editar.
+// Solo aparecen los tipos que ya tienen variantes (o el que se está creando); los vacíos no se muestran.
 function MisSplits({ atleta, al_registrar }: PropsMisSplits)
 {
     const [edicion_val, set_edicion_val] = useState<Edicion | null>(null); // Variante en edición
+    const [tipo_nuevo, set_tipo_nuevo] = useState<TipoSplit>('Push'); // Tipo del split a crear
+    const tipos_visibles = tipos_split.filter((tipo_val) => splits_de_tipo(atleta.datos.rutinas, tipo_val).length || edicion_val?.tipo === tipo_val); // Tipos con sección
 
     // Pide confirmación y elimina la variante
     function confirmar_eliminar(rutina_val: Rutina)
@@ -278,13 +285,21 @@ function MisSplits({ atleta, al_registrar }: PropsMisSplits)
             <div className="view-head">
                 <div>
                     <p className="eyebrow">Tus entrenamientos</p>
-                    <h2 className="h1" id="mis-splits">Arma tus Upper y Lower.</h2>
-                    <p className="lead">Puedes tener varias variantes de cada uno, como Upper Body (Pecho y espalda) y Upper Body (Hombro y brazos), y elegir en tu semana cuál toca cada día.</p>
+                    <h2 className="h1" id="mis-splits">Arma tus splits.</h2>
+                    <p className="lead">Upper, Lower, Full Body, Push, Pull, Legs, Pecho, Espalda, Hombro, Brazos o Pierna. Puedes tener varias variantes de cada uno, como Push (Pecho y tríceps) y Push (Hombro), y elegir en tu semana cuál toca cada día.</p>
                 </div>
+            </div>
+            <div className="row wrap" style={{ gap: 10, marginBottom: 20, alignItems: 'center' }}>
+                <span className="card-t" style={{ margin: 0 }}>Crear un split de</span>
+                <Selector aria-label="Tipo del split nuevo" value={tipo_nuevo} onChange={(evento_val) => set_tipo_nuevo(evento_val.target.value as TipoSplit)} style={{ width: 'auto', minWidth: 160 }}>
+                    {tipos_split.map((tipo_val) => <option key={tipo_val} value={tipo_val}>{tipo_val}</option>)}
+                </Selector>
+                <Boton chico onClick={() => set_edicion_val({ tipo: tipo_nuevo, rutina: null })}>+ Nuevo split</Boton>
             </div>
             <div className="two-col">
                 <div className="stack">
-                    {tipos_split.map((tipo_val) =>
+                    {tipos_visibles.length ? null : <div className="card"><p className="muted small" style={{ margin: 0 }}>Aún no tienes splits. Elige un tipo arriba y presiona <b>+ Nuevo split</b>.</p></div>}
+                    {tipos_visibles.map((tipo_val) =>
                     {
                         const variantes_val = splits_de_tipo(atleta.datos.rutinas, tipo_val); // Upper A, Upper B…
 
@@ -317,18 +332,19 @@ function MisSplits({ atleta, al_registrar }: PropsMisSplits)
                 {edicion_val ? (
                     <FormularioSplit key={`${edicion_val.tipo}:${edicion_val.rutina?.id ?? 'nueva'}`} atleta={atleta} edicion={edicion_val} al_terminar={() => set_edicion_val(null)} />
                 ) : (
-                    <div className="card"><p className="muted small" style={{ margin: 0 }}>Elige <b>+ Nueva variante</b> o <b>Editar</b> para armar los ejercicios.</p></div>
+                    <div className="card"><p className="muted small" style={{ margin: 0 }}>Elige <b>+ Nuevo split</b>, <b>+ Nueva variante</b> o <b>Editar</b> para armar los ejercicios.</p></div>
                 )}
             </div>
         </section>
     );
 }
 
-// Selector de un día del plan personalizado: una variante de Upper, una de Lower o Descanso
+// Selector de un día del plan personalizado: una variante de cualquier tipo, un tipo aún sin armar o Descanso
 function SelectorDia({ atleta, indice }: { atleta: UsuarioAtleta; indice: number })
 {
     const [guardando_val, set_guardando_val] = useState(false); // Guardado en curso
     const plan_val: PlanSemanalPropio = atleta.datos.plan_semanal ?? Array.from({ length: 7 }, () => null); // Plan actual
+    const armados_val = tipos_split.filter((tipo_val) => splits_de_tipo(atleta.datos.rutinas, tipo_val).length); // Tipos con variantes
 
     // Asigna lo elegido al día y guarda el plan
     async function cambiar(valor_val: string)
@@ -341,19 +357,20 @@ function SelectorDia({ atleta, indice }: { atleta: UsuarioAtleta; indice: number
     return (
         <Selector aria-label={`Qué entrenas el ${nombres_largos[indice]}`} value={atleta.datos.plan_semanal ? plan_val[indice] ?? '' : sin_elegir} disabled={guardando_val} onChange={(evento_val) => cambiar(evento_val.target.value)} style={{ height: 38, fontSize: 13, padding: '0 28px 0 10px' }}>
             {atleta.datos.plan_semanal ? null : <option value={sin_elegir} disabled hidden>Elegir…</option>}
-            {tipos_split.map((tipo_val) =>
+            {armados_val.map((tipo_val) =>
             {
                 const variantes_val = splits_de_tipo(atleta.datos.rutinas, tipo_val); // Variantes del tipo
 
                 return (
                     <optgroup key={tipo_val} label={tipo_val}>
-                        {variantes_val.length
-                            ? variantes_val.map((rutina_val) => <option key={rutina_val.id} value={rutina_val.id}>{rutina_val.nombre}</option>)
-                            : <option value={marca_tipo[tipo_val]}>{tipo_val} (sin armar)</option>}
-                        {variantes_val.length && plan_val[indice] === marca_tipo[tipo_val] ? <option value={marca_tipo[tipo_val]}>{tipo_val} (primera variante)</option> : null}
+                        {variantes_val.map((rutina_val) => <option key={rutina_val.id} value={rutina_val.id}>{rutina_val.nombre}</option>)}
+                        {plan_val[indice] === marca_de_tipo[tipo_val] ? <option value={marca_de_tipo[tipo_val]}>{tipo_val} (primera variante)</option> : null}
                     </optgroup>
                 );
             })}
+            <optgroup label="Sin armar">
+                {tipos_split.filter((tipo_val) => !armados_val.includes(tipo_val)).map((tipo_val) => <option key={tipo_val} value={marca_de_tipo[tipo_val]}>{tipo_val} (sin armar)</option>)}
+            </optgroup>
             <option value="">Descanso</option>
         </Selector>
     );
@@ -366,8 +383,8 @@ function SelectorModo({ atleta }: { atleta: UsuarioAtleta })
     const [guardando_val, set_guardando_val] = useState(false); // Guardado en curso
     const dias_asignados = (atleta.datos.plan_semanal ?? []).filter(Boolean).length; // Días con Upper o Lower
     const opciones_val: { modo: ModoRutina; titulo: string; texto: string; resumen: string }[] = [
-        { modo: 'plantilla', titulo: 'Plantilla de VIRTUS', texto: 'VIRTUS te asigna qué entrenar cada día y los ejercicios con sus cargas.', resumen: `${atleta.disciplina} · ${atleta.nivel} · ${atleta.objetivo}` },
-        { modo: 'propia', titulo: 'Plan personalizado', texto: 'Tú decides qué día toca Upper Body, Lower Body o descanso, con tus propias variantes y ejercicios.', resumen: `${atleta.datos.rutinas.length} variante${atleta.datos.rutinas.length === 1 ? '' : 's'} · ${dias_asignados} día${dias_asignados === 1 ? '' : 's'} de entrenamiento` },
+        { modo: 'plantilla', titulo: 'Plantilla de VIRTUS', texto: 'Eliges un split de VIRTUS y te asigna qué entrenar cada día y los ejercicios con sus cargas.', resumen: `${split_elegido(atleta)?.nombre ?? 'Sin split elegido'} · ${atleta.nivel} · ${atleta.objetivo}` },
+        { modo: 'propia', titulo: 'Plan personalizado', texto: 'Tú decides qué entrenas cada día (Upper, Lower, Push, Pull, Legs, Full Body…) o si descansas, con tus propias variantes y ejercicios.', resumen: `${atleta.datos.rutinas.length} variante${atleta.datos.rutinas.length === 1 ? '' : 's'} · ${dias_asignados} día${dias_asignados === 1 ? '' : 's'} de entrenamiento` },
     ]; // Los dos planes
 
     // Activa el otro plan después de confirmar
@@ -424,13 +441,156 @@ function SelectorModo({ atleta }: { atleta: UsuarioAtleta })
     );
 }
 
+// "2 min" o "60 s"
+function texto_descanso(segundos_val: number)
+{
+    return segundos_val >= 120 ? `${segundos_val / 60} min` : `${segundos_val} s`;
+}
+
+// Vista previa de un split: su semana y los ejercicios de cada día, antes de confirmarlo
+function VistaPreviaSplit({ split, activo, guardando, al_usar, al_cerrar }: { split: SplitVirtus; activo: boolean; guardando: boolean; al_usar: () => void; al_cerrar: () => void })
+{
+    const dias_val = [...new Set(split.semana.filter((nombre_val): nombre_val is string => Boolean(nombre_val)))]; // Días de entrenamiento sin repetir
+
+    return (
+        <section className="card" aria-labelledby="vista-previa-split" style={{ marginTop: 16, display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <div className="row between wrap" style={{ gap: 8 }}>
+                <div>
+                    <h3 id="vista-previa-split" style={{ margin: 0, fontSize: 20 }}>{split.nombre}</h3>
+                    <p className="muted small" style={{ margin: '4px 0 0' }}>{split.dias_semana} días · {split.nivel} · {split.frecuencia}</p>
+                </div>
+                {activo ? <span className="tag neon">Split activo</span> : null}
+            </div>
+            <div className="week">
+                {split.semana.map((nombre_val, indice_val) =>
+                {
+                    const dia_val = nombre_val ? dia_entrenamiento(nombre_val) : undefined; // Día de entrenamiento
+
+                    return (
+                        <article key={indice_val} className="day" aria-label={`${nombres_largos[indice_val]}: ${dia_val ? dia_val.nombre : 'descanso'}`}>
+                            <div className="day-top"><b>{nombres_dias[indice_val]}</b></div>
+                            <span className="tag">{dia_val ? 'Fuerza' : 'Descanso'}</span>
+                            <h3>{dia_val ? dia_val.nombre : 'Descanso'}</h3>
+                            <p>{dia_val ? dia_val.musculos.join(' · ') : 'Recuperación'}</p>
+                        </article>
+                    );
+                })}
+            </div>
+            {dias_val.map((nombre_val) =>
+            {
+                const dia_val = dia_entrenamiento(nombre_val); // Día de entrenamiento
+
+                return dia_val ? (
+                    <details key={nombre_val}>
+                        <summary><b>{dia_val.nombre}</b> <span className="muted small">· {dia_val.ejercicios.length} ejercicios</span></summary>
+                        <ol className="small" style={{ margin: '8px 0 0', paddingLeft: 20, lineHeight: 1.6 }}>
+                            {dia_val.ejercicios.map((ejercicio_val) => (
+                                <li key={ejercicio_val.nombre}>{ejercicio_val.nombre} · {ejercicio_val.series} × {ejercicio_val.reps} <span className="muted">· descanso {texto_descanso(ejercicio_val.descanso_seg)}</span></li>
+                            ))}
+                        </ol>
+                    </details>
+                ) : null;
+            })}
+            <div className="row wrap" style={{ gap: 8 }}>
+                {activo ? null : <Boton chico disabled={guardando} onClick={al_usar}>{guardando ? 'Guardando…' : 'Usar este split'}</Boton>}
+                <Boton variante="fantasma" chico onClick={al_cerrar}>Cerrar</Boton>
+            </div>
+        </section>
+    );
+}
+
+// Catálogo de splits de la plantilla de VIRTUS: solo los del nivel del atleta, agrupados por días por semana.
+// No hay split predeterminado: el atleta elige uno; al tocarlo ve su semana antes de confirmar.
+function CatalogoSplits({ atleta }: { atleta: UsuarioAtleta })
+{
+    const activo_val = split_elegido(atleta); // Split en uso (null si aún no elige)
+    const disponibles_val = splits_de_nivel(atleta.nivel); // Splits de su nivel
+    const [vista_val, set_vista_val] = useState<string | null>(null); // Split en vista previa
+    const [guardando_val, set_guardando_val] = useState(false); // Guardado en curso
+    const previa_val = disponibles_val.find((split_val) => split_val.id === vista_val); // Split abierto
+
+    // Reemplaza el split activo después de confirmar
+    async function usar(split_val: SplitVirtus)
+    {
+        const series_val = series_en_borrador(); // Registro sin terminar
+        const aviso_val = series_val ? `\n\nTienes un registro sin terminar con ${series_val} serie${series_val === 1 ? '' : 's'}; se descartará.` : ''; // Advertencia
+
+        const pregunta_val = activo_val
+            ? `¿Reemplazar tu split «${activo_val.nombre}» por «${split_val.nombre}»? Tu semana, Hoy y el registro seguirán el split nuevo; tu historial y tus récords se conservan.`
+            : `¿Usar «${split_val.nombre}»? Tu semana, Hoy y el registro seguirán este split.`; // Confirmación
+
+        if (guardando_val || !confirm(pregunta_val + aviso_val))
+        {
+            return;
+        }
+
+        set_guardando_val(true);
+
+        const correcto_val = await cambiar_split_virtus(split_val.id); // Supabase, dispositivo y registro en curso
+
+        set_guardando_val(false);
+
+        if (!correcto_val)
+        {
+            notificar('No se pudo cambiar de split. Revisa tu conexión e inténtalo de nuevo.', 'aviso');
+
+            return;
+        }
+
+        set_vista_val(null);
+        notificar(`Ahora entrenas con ${split_val.nombre}`);
+    }
+
+    return (
+        <section aria-labelledby="catalogo-splits" aria-busy={guardando_val} style={{ marginTop: 24 }}>
+            <p className="card-t" id="catalogo-splits">Elige tu split</p>
+            <p className="muted small" style={{ margin: '0 0 12px' }}>
+                {activo_val ? <>Tu split actual es <b>{activo_val.nombre}</b>. Toca otro para ver su semana antes de cambiar.</> : <>Aún no eliges un split. Toca uno para ver su semana y elige el que quieras usar.</>}
+                {' '}{textos_nivel[atleta.nivel]} Puedes cambiar tu nivel en Perfil.
+            </p>
+            {[3, 4, 5, 6].filter((dias_val) => disponibles_val.some((split_val) => split_val.dias_semana === dias_val)).map((dias_val) => (
+                <div key={dias_val} style={{ marginBottom: 16 }}>
+                    <p className="small" style={{ margin: '0 0 8px' }}><b>{dias_val} días por semana</b></p>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', gap: 12 }}>
+                        {disponibles_val.filter((split_val) => split_val.dias_semana === dias_val).map((split_val) =>
+                        {
+                            const es_activo = split_val.id === activo_val?.id; // Split en uso
+                            const borde_val = es_activo ? 'var(--color-acento)' : split_val.id === vista_val ? 'var(--color-texto)' : undefined; // Verde solo el activo; blanco el que se está viendo
+
+                            return (
+                                <button
+                                    key={split_val.id}
+                                    type="button"
+                                    className="card"
+                                    aria-pressed={split_val.id === vista_val}
+                                    aria-current={es_activo || undefined}
+                                    onClick={() => set_vista_val(split_val.id === vista_val ? null : split_val.id)}
+                                    style={{ textAlign: 'left', cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: 6, font: 'inherit', color: 'inherit', borderColor: borde_val }}
+                                >
+                                    <span className="row between wrap" style={{ gap: 6 }}>
+                                        <b style={{ fontSize: 17 }}>{split_val.nombre}</b>
+                                        {es_activo ? <span className="tag neon">Activo</span> : null}
+                                    </span>
+                                    <span className="small">{split_val.dias_semana} días · {split_val.nivel}</span>
+                                    <span className="muted small" style={{ lineHeight: 1.45 }}>{split_val.descripcion}</span>
+                                </button>
+                            );
+                        })}
+                    </div>
+                </div>
+            ))}
+            {previa_val ? <VistaPreviaSplit split={previa_val} activo={previa_val.id === activo_val?.id} guardando={guardando_val} al_usar={() => usar(previa_val)} al_cerrar={() => set_vista_val(null)} /> : null}
+        </section>
+    );
+}
+
 // Semana de lunes a domingo: qué se trabaja cada día, lo registrado y, con splits propios, el selector de cada día
 function Semana({ atleta, hoy }: PropsSemana)
 {
     const lunes_val = lunes_de(hoy); // Inicio de semana
     const clave_hoy = clave_fecha(hoy); // Hoy
     const propias_val = atleta.rutina === 'propia'; // Usa splits propios
-    const sin_plan = propias_val && !atleta.datos.plan_semanal; // Aún no asigna días
+    const sin_plan = (propias_val && !atleta.datos.plan_semanal) || falta_split_virtus(atleta); // Aún no asigna días o no elige split
 
     return (
         <div className="week">
@@ -453,7 +613,7 @@ function Semana({ atleta, hoy }: PropsSemana)
                             <Link className="sched-mark" href="/atleta/running/actividad"><b>Programada</b>{programada_val.titulo}{programada_val.km ? ` · ${formatear_numero(programada_val.km, 1)} km` : ''}</Link>
                         ) : null}
                         {hecho_val ? <span className="done-mark"><IconoCheck />Registrado</span> : null}
-                        {!hecho_val && es_hoy && tipo_plan !== 'descanso' && !sin_splits_propios(atleta) ? <Link className="btn btn-primary btn-sm" href="/atleta/hoy" style={{ width: '100%' }}>Registrar</Link> : null}
+                        {!hecho_val && es_hoy && tipo_plan !== 'descanso' && !sin_splits_propios(atleta) && !sin_plan ? <Link className="btn btn-primary btn-sm" href="/atleta/hoy" style={{ width: '100%' }}>Registrar</Link> : null}
                     </article>
                 );
             })}
@@ -490,7 +650,7 @@ export default function VistaPlan()
             <EncabezadoVista
                 antetitulo="Plan de la semana"
                 titulo={`Semana del ${lunes_val.getDate()} de ${lunes_val.toLocaleDateString('es-MX', { month: 'long' })}`}
-                entradilla={propias_val ? 'Plan personalizado · elige Upper Body, Lower Body o descanso para cada día.' : `Plantilla VIRTUS · ${atleta.disciplina} · ${atleta.nivel} · ${atleta.objetivo}`}
+                entradilla={propias_val ? 'Plan personalizado · elige qué split o descanso toca cada día.' : `Plantilla VIRTUS · ${split_elegido(atleta)?.nombre ?? 'elige tu split abajo'} · ${atleta.nivel} · ${atleta.objetivo}`}
             />
             <SelectorModo atleta={atleta} />
             <Semana atleta={atleta} hoy={hoy_val} />
@@ -499,7 +659,7 @@ export default function VistaPlan()
                     Tu plan se guarda en la nube y se usa en Hoy, en el registro y en tu racha.
                 </p>
             ) : null}
-            {propias_val ? <MisSplits atleta={atleta} al_registrar={registrar} /> : null}
+            {propias_val ? <MisSplits atleta={atleta} al_registrar={registrar} /> : <CatalogoSplits atleta={atleta} />}
         </>
     );
 }
