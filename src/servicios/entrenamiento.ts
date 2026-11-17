@@ -8,8 +8,9 @@ import { notificar } from '@/estado/useNotificacion'; // Avisos
 import { guardar_modo_rutina, guardar_split_virtus, modificar_activo } from '@/servicios/cuenta'; // Escritura del usuario activo, plan activo y split
 import { atleta_id_actual } from '@/servicios/running_repositorio'; // Dueño de las filas
 import { cargar_borrador_bd, eliminar_borrador_bd, eliminar_rutina_bd, guardar_borrador_bd, guardar_plan_bd, guardar_rutina_bd, guardar_sesion_bd } from '@/servicios/entrenamiento_repositorio'; // Supabase
+import { marcar_mensajes_leidos_bd } from '@/servicios/mensajes_repositorio'; // Mensajes leídos en Supabase
 import { clave_fecha, formatear_fecha, obtener_hoy } from '@/lib/fechas'; // Fechas
-import { crear_uuid } from '@/lib/numeros'; // Ids de Supabase
+import { crear_uuid, es_uuid } from '@/lib/numeros'; // Ids de Supabase
 import { maquinas } from '@/datos/maquinas'; // Máquinas del escáner
 import { grupos_split_propio, titulo_marca } from '@/datos/plantillas_rutina'; // Grupos de Upper/Lower y título de las marcas sueltas
 import { nombre_plan } from '@/lib/entrenamiento_bd'; // Nombre reservado del plan semanal
@@ -656,24 +657,24 @@ export function agregar_ejercicio_escaner(atleta_val: UsuarioAtleta, borrador_va
     agregar_al_borrador(atleta_val, borrador_val, ejercicio_val.nombre, ejercicio_val.series, ejercicio_val.reps);
 }
 
-// Registra un bloque HYROX rápido desde Hoy; solo va al historial (decisión D3)
-export function guardar_bloque_hyrox(tipo_val: string, tiempo_seg: number, pulso_val: number)
-{
-    modificar_activo<UsuarioAtleta>((copia_val) =>
-    {
-        copia_val.datos.historial.push({ fecha: clave_fecha(obtener_hoy()), tipo: 'HYROX', titulo: tipo_val, duracion_min: Math.round(tiempo_seg / 60), tiempo_seg, pulso: pulso_val, sensaciones: 8 });
-    });
-    notificar('Bloque guardado');
-}
-
-// Marca como leídos los mensajes del coach (al abrir Hoy)
+// Marca como leídos los mensajes del coach (al abrir Hoy) en el navegador y en Supabase.
+// Si la nube falla, vuelven a salir como nuevos en la próxima carga.
 export function marcar_mensajes_vistos()
 {
+    const ids_val: string[] = []; // Mensajes de Supabase que estaban sin leer
+
     modificar_activo<UsuarioAtleta>((copia_val) =>
     {
         copia_val.datos.mensajes.forEach((mensaje_val) =>
         {
+            if (!mensaje_val.visto && es_uuid(mensaje_val.id))
+            {
+                ids_val.push(mensaje_val.id);
+            }
+
             mensaje_val.visto = true;
         });
     });
+
+    return marcar_mensajes_leidos_bd(ids_val);
 }

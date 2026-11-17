@@ -4,9 +4,11 @@
 import { useInterfazHyrox } from '@/estado/useInterfazHyrox'; // Categoría elegida
 import { notificar } from '@/estado/useNotificacion'; // Avisos
 import { modificar_activo } from '@/servicios/cuenta'; // Escritura del usuario activo
-import { actualizar_simulacro_bd, crear_simulacro_bd, eliminar_simulacro_bd, guardar_meta_hyrox_bd } from '@/servicios/hyrox_repositorio'; // Persistencia en Supabase
+import { actualizar_simulacro_bd, crear_simulacro_bd, eliminar_simulacro_bd, guardar_bloque_bd, guardar_meta_hyrox_bd } from '@/servicios/hyrox_repositorio'; // Persistencia en Supabase
 import { atleta_id_actual } from '@/servicios/running_repositorio'; // Atleta con sesión
 import { crear_bloque, crear_simulacro, es_completo, objetivo_valido } from '@/lib/calculos_hyrox'; // Fábricas de simulacros y bloques parciales
+import { bloque_a_historial, historial_a_bloque } from '@/lib/hyrox_bd'; // Bloques rápidos ↔ historial
+import { clave_fecha, obtener_hoy } from '@/lib/fechas'; // Fecha del bloque
 import { crear_uuid, es_uuid } from '@/lib/numeros'; // Ids de Supabase
 import type { CategoriaHyrox, Simulacro, UsuarioAtleta } from '@/tipos/dominio'; // Tipos de dominio
 
@@ -17,6 +19,43 @@ const aviso_guardado = 'No se pudo guardar en la nube. Revisa tu conexión e int
 const aviso_borrado = 'No se pudo eliminar en la nube. Revisa tu conexión e inténtalo de nuevo.';
 
 // FUNCIONES
+// Registra un bloque HYROX rápido desde Hoy (tiempo total, tipo y pulso) en Supabase y en el historial
+export async function guardar_bloque_hyrox(tipo_val: string, tiempo_seg: number, pulso_val: number): Promise<boolean>
+{
+    const atleta_id = await atleta_id_actual(); // Dueño de la fila
+
+    if (!atleta_id)
+    {
+        notificar(aviso_sesion, 'aviso');
+
+        return false;
+    }
+
+    const fila_val = historial_a_bloque({ fecha: clave_fecha(obtener_hoy()), tipo: 'HYROX', titulo: tipo_val, duracion_min: Math.round(tiempo_seg / 60), tiempo_seg, pulso: pulso_val, sensaciones: 8 }, crear_uuid(), atleta_id); // Bloque con id de Supabase
+
+    if (!fila_val)
+    {
+        notificar('El tiempo del bloque debe ser de 4 horas o menos', 'aviso');
+
+        return false;
+    }
+
+    if (!(await guardar_bloque_bd(fila_val)))
+    {
+        notificar(aviso_guardado, 'aviso');
+
+        return false;
+    }
+
+    modificar_activo<UsuarioAtleta>((copia_val) =>
+    {
+        copia_val.datos.historial.push(bloque_a_historial(fila_val));
+    });
+    notificar('Bloque guardado');
+
+    return true;
+}
+
 // Guarda un simulacro (o un bloque parcial) en Supabase y en el store, y cambia a su categoría (submitModal de legacy, ahora en la nube)
 export async function guardar_simulacro(datos_val: Omit<Simulacro, 'id'>, parcial_val = false): Promise<boolean>
 {

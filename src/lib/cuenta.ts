@@ -52,7 +52,7 @@ export function decidir_redireccion(ruta_val: string, busqueda_val: string, sesi
     {
         const privada_val = ['/atleta', '/coach', '/onboarding'].some((seccion_val) => en_seccion(ruta_val, seccion_val)); // Exige sesión
 
-        // ponytail: /acceso es hoy el login y el registro (?modo=registro), revisar cuando el paso 3 cree /acceso/login y /acceso/registro
+        // /acceso es el login y el registro en una sola pantalla con pestañas (?modo=registro): decisión de diseño del 2026-11-16 (SPEC.md)
         return privada_val ? '/acceso?siguiente=' + encodeURIComponent(ruta_val + busqueda_val) : null;
     }
 
@@ -115,6 +115,12 @@ export function validar_contrasena(contrasena_val: string)
 export function a_valor_bd(texto_val: string)
 {
     return texto_val.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+}
+
+// Valor de enum de la base de datos solo si corresponde a una opción de la app; null si no (texto libre de user_metadata)
+export function valor_de_opcion<T extends string>(opciones_val: readonly string[], valor_val: unknown): T | null
+{
+    return typeof valor_val === 'string' && opciones_val.some((opcion_val) => a_valor_bd(opcion_val) === valor_val) ? valor_val as T : null;
 }
 
 // Valor de enum de la base de datos a su texto visible, buscándolo en la lista de opciones

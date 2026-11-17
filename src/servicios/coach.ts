@@ -6,11 +6,13 @@ import { notificar } from '@/estado/useNotificacion'; // Avisos
 import { useCuenta } from '@/estado/useCuenta'; // Sesión activa
 import { modificar_activo, modificar_usuario, useCoachActivo, useUsuarios } from '@/servicios/cuenta'; // Cuentas
 import { guardar_preferencias_bd, marcar_avisos_bd, usuario_id_actual } from '@/servicios/coach_repositorio'; // Persistencia del coach
-import { borrar_nota_coach_bd, cargar_notas_coach_bd, insertar_nota_coach_bd } from '@/servicios/notas_coach_repositorio'; // Notas en Supabase
+import { borrar_nota_bd, enviar_mensaje_bd, guardar_nota_bd, vinculo_activo_bd } from '@/servicios/mensajes_repositorio'; // Mensajes y notas en Supabase
 import { calc_cumplimiento, resultado_ejercicio, sesiones_fuerza, texto_peso } from '@/lib/calculos_entrenamiento'; // Cumplimiento
+import { cumplimiento_hyrox, delta_contra_anterior, es_completo, estaciones_hechas, estaciones_mas_lentas, estado_roxzone, promedio_roxzone, texto_diferencia, tiempo_total } from '@/lib/calculos_hyrox'; // HYROX
+import { formatear_tiempo } from '@/lib/formato_tiempo'; // Tiempos
 import { clave_fecha, dias_entre, fecha_de_clave, fecha_mas_reciente, formatear_fecha, sumar_dias } from '@/lib/fechas'; // Fechas
 import { formatear_kg } from '@/lib/formato'; // Formato de texto
-import { crear_id } from '@/lib/numeros'; // Ids de las notas
+import { es_uuid } from '@/lib/numeros'; // Ids de Supabase
 import type { NotaCoach, PreferenciasCoach, Usuario, UsuarioAtleta, UsuarioCoach, VideoTecnica } from '@/tipos/dominio'; // Tipos de dominio
 
 // TIPOS
@@ -97,6 +99,66 @@ export function lista_solicitudes(clientes_val: UsuarioAtleta[])
         .sort((a_val, b_val) => b_val.video.fecha.localeCompare(a_val.video.fecha) || b_val.video.id.localeCompare(a_val.video.id));
 }
 
+// Fecha de la última actividad del atleta: sesiones, carreras, bloques rápidos y simulacros de HYROX
+export function ultima_actividad(atleta_val: UsuarioAtleta)
+{
+    return fecha_mas_reciente([...atleta_val.datos.historial, ...atleta_val.datos.simulacros]);
+}
+
+// Notificaciones de HYROX de un atleta: simulacro o bloque registrado en la semana, estaciones más lentas que su
+// mejor marca y Roxzone lenta en el último simulacro completo de 14 días (equivalentes de las de fuerza)
+function eventos_hyrox(atleta_val: UsuarioAtleta, preferencias_val: PreferenciasCoach, desde_7: string, desde_14: string): EventoCoach[]
+{
+    const eventos_val: EventoCoach[] = []; // Eventos generados
+    const nombre_corto = atleta_val.nombre.split(' ')[0]; // Nombre de pila
+    const simulacros_val = atleta_val.datos.simulacros.slice().sort((a_val, b_val) => a_val.fecha.localeCompare(b_val.fecha)); // Del más antiguo al más reciente
+    const href_val = href_ficha(atleta_val, 'hyrox'); // Pestaña HYROX de la ficha
+
+    // Último simulacro o bloque parcial de la semana, y último bloque rápido de Hoy
+    if (preferencias_val.entrenos)
+    {
+        const simulacro_val = simulacros_val.filter((item_val) => item_val.fecha >= desde_7).slice(-1)[0]; // Simulacro de la semana
+
+        if (simulacro_val)
+        {
+            const delta_val = delta_contra_anterior(simulacros_val, simulacro_val); // Contra el anterior
+            const detalle_val = es_completo(simulacro_val)
+                ? `${formatear_tiempo(tiempo_total(simulacro_val))}${delta_val == null ? ' · Primer simulacro de la categoría' : ` · ${texto_diferencia(delta_val)} vs. anterior`}`
+                : `${estaciones_hechas(simulacro_val)}/8 estaciones · ${formatear_tiempo(tiempo_total(simulacro_val))}`; // Tiempo y comparación
+
+            eventos_val.push({ id: `s:${atleta_val.correo}:${simulacro_val.id}`, tipo: 'entreno', fecha: simulacro_val.fecha, atleta: atleta_val, texto: `${nombre_corto} registró ${es_completo(simulacro_val) ? 'un simulacro' : 'un bloque parcial'} ${simulacro_val.categoria}`, detalle: detalle_val, href: href_val });
+        }
+
+        for (const bloque_val of atleta_val.datos.historial.filter((item_val) => item_val.tipo === 'HYROX' && item_val.fecha >= desde_7).slice(-1))
+        {
+            eventos_val.push({ id: `b:${atleta_val.correo}:${bloque_val.id_bloque ?? bloque_val.fecha + bloque_val.titulo}`, tipo: 'entreno', fecha: bloque_val.fecha, atleta: atleta_val, texto: `${nombre_corto} registró ${bloque_val.titulo}`, detalle: `${formatear_tiempo(bloque_val.tiempo_seg ?? bloque_val.duracion_min * 60)}${bloque_val.pulso ? ` · ${bloque_val.pulso} lpm` : ''}`, href: href_val });
+        }
+    }
+
+    // Último simulacro completo de 14 días: estaciones más lentas que su mejor marca y Roxzone lenta
+    if (preferencias_val.alertas)
+    {
+        const ultimo_val = simulacros_val.filter((item_val) => es_completo(item_val) && item_val.fecha >= desde_14).slice(-1)[0]; // Último simulacro completo
+
+        if (ultimo_val)
+        {
+            for (const lenta_val of estaciones_mas_lentas(simulacros_val, ultimo_val))
+            {
+                eventos_val.push({ id: `a:${atleta_val.correo}:${ultimo_val.id}:${lenta_val.estacion.numero}`, tipo: 'alerta', fecha: ultimo_val.fecha, atleta: atleta_val, texto: `${nombre_corto} fue más lento en ${lenta_val.estacion.nombre} que su mejor marca`, detalle: `${formatear_tiempo(lenta_val.tiempo_seg)} vs. ${formatear_tiempo(lenta_val.mejor_seg)} (+${formatear_tiempo(lenta_val.diferencia_seg)})`, href: href_val });
+            }
+
+            const roxzone_val = promedio_roxzone(ultimo_val); // Segundos por transición
+
+            if (estado_roxzone(roxzone_val) === 'lenta')
+            {
+                eventos_val.push({ id: `a:${atleta_val.correo}:${ultimo_val.id}:roxzone`, tipo: 'alerta', fecha: ultimo_val.fecha, atleta: atleta_val, texto: `${nombre_corto} tuvo Roxzone lenta en su último simulacro`, detalle: `Promedio ${roxzone_val} s por transición`, href: href_val });
+            }
+        }
+    }
+
+    return eventos_val;
+}
+
 // Notificaciones de los últimos 14 días según las preferencias (coachEvents de legacy)
 export function eventos_coach(clientes_val: UsuarioAtleta[], preferencias_val: PreferenciasCoach, hoy_val: Date)
 {
@@ -146,7 +208,7 @@ export function eventos_coach(clientes_val: UsuarioAtleta[], preferencias_val: P
                 }
             }
 
-            const ultima_fecha = fecha_mas_reciente(atleta_val.datos.historial); // Última actividad
+            const ultima_fecha = ultima_actividad(atleta_val); // Última actividad, con los simulacros de HYROX
             const dias_val = ultima_fecha ? dias_entre(fecha_de_clave(ultima_fecha), hoy_val) : 99; // Días sin registrar
 
             if (dias_val >= preferencias_val.inactividad)
@@ -154,6 +216,9 @@ export function eventos_coach(clientes_val: UsuarioAtleta[], preferencias_val: P
                 eventos_val.push({ id: `i:${atleta_val.correo}:${hoy_clave}`, tipo: 'alerta', fecha: hoy_clave, atleta: atleta_val, texto: `${nombre_corto} lleva ${dias_val} días sin registrar`, detalle: 'Sin actividad reciente', href: href_ficha(atleta_val, 'rutina') });
             }
         }
+
+        // HYROX: simulacros, bloques y sus alertas
+        eventos_val.push(...eventos_hyrox(atleta_val, preferencias_val, desde_7, desde_14));
 
         // Fotos de avance de la semana: un aviso por día, no uno por ángulo
         if (preferencias_val.fotos)
@@ -282,60 +347,87 @@ export async function guardar_preferencias(preferencias_val: PreferenciasCoach):
     return true;
 }
 
-// Envía un mensaje breve a un atleta; lo verá en Hoy (sendMessage de legacy).
-// ponytail: igual que las notas, el hilo vive en este navegador hasta que el módulo del atleta migre.
-export function enviar_mensaje(correo_atleta: string, nombre_coach: string, texto_val: string)
+// Vínculo activo con el atleta; avisa si no existe (por ejemplo, si el atleta terminó el vínculo)
+async function vinculo_con(atleta_val: UsuarioAtleta)
 {
-    modificar_usuario<UsuarioAtleta>(correo_atleta, (copia_val) =>
+    const vinculo_val = atleta_val.id ? await vinculo_activo_bd(atleta_val.id) : null; // Vínculo en Supabase
+
+    if (!vinculo_val)
     {
-        copia_val.datos.mensajes.push({ id: 'm' + Date.now(), fecha: clave_fecha(new Date()), de: nombre_coach, texto: texto_val, visto: false });
-    });
-}
-
-// Deja una indicación al atleta para un ejercicio (o general si ejercicio_val es null); la ve al registrar.
-// Con atleta real se guarda en Supabase (notas_coach); los atletas de ejemplo solo viven en este navegador.
-export async function guardar_nota_coach(correo_atleta: string, nombre_coach: string, ejercicio_val: string | null, texto_val: string): Promise<boolean>
-{
-    const atleta_val = useCuenta.getState().usuarios[correo_atleta]; // Atleta destino
-    let nota_val: NotaCoach = { id: crear_id('n'), fecha: clave_fecha(new Date()), creado: new Date().toISOString(), coach: nombre_coach, ejercicio: ejercicio_val, texto: texto_val }; // Nota local
-
-    if (atleta_val?.rol === 'atleta' && atleta_val.id && !atleta_val.demo)
-    {
-        const coach_val = coach_activo(); // Autor
-        const coach_id = coach_val?.id ?? await usuario_id_actual(); // Id del coach en Supabase
-        const guardada_val = coach_id ? await insertar_nota_coach_bd(coach_id, atleta_val.id, nombre_coach, ejercicio_val, texto_val) : null; // Fila creada
-
-        if (!guardada_val)
-        {
-            notificar('No se pudo guardar la nota en la nube.', 'aviso');
-
-            return false;
-        }
-
-        nota_val = guardada_val;
+        notificar(`Ya no tienes un vínculo activo con ${atleta_val.nombre.split(' ')[0]}.`, 'aviso');
     }
 
-    modificar_usuario<UsuarioAtleta>(correo_atleta, (copia_val) =>
+    return vinculo_val;
+}
+
+// Envía un mensaje breve a un atleta; lo verá en Hoy en cualquier dispositivo (sendMessage de legacy). Devuelve si se envió.
+export async function enviar_mensaje(atleta_val: UsuarioAtleta, nombre_coach: string, texto_val: string): Promise<boolean>
+{
+    const vinculo_val = await vinculo_con(atleta_val); // Vínculo coach–atleta
+
+    if (!vinculo_val)
     {
-        copia_val.datos.notas_coach = [...(copia_val.datos.notas_coach ?? []), nota_val];
+        return false;
+    }
+
+    const fila_val = await enviar_mensaje_bd(vinculo_val.id, vinculo_val.coach_id, texto_val); // Mensaje en Supabase
+
+    if (!fila_val)
+    {
+        notificar('No se pudo enviar el mensaje. Revisa tu conexión e inténtalo de nuevo.', 'aviso');
+
+        return false;
+    }
+
+    modificar_usuario<UsuarioAtleta>(atleta_val.correo, (copia_val) =>
+    {
+        copia_val.datos.mensajes.push({ id: fila_val.id, fecha: clave_fecha(new Date(fila_val.creado_en)), de: nombre_coach, texto: texto_val, visto: false });
     });
 
     return true;
 }
 
-// Borra una indicación del coach (en Supabase si ya está en la nube)
-export async function eliminar_nota_coach(correo_atleta: string, nota_val: NotaCoach): Promise<boolean>
+// Deja una indicación al atleta para un ejercicio (o general si ejercicio_val es null); la ve al registrar. Devuelve si se guardó.
+export async function guardar_nota_coach(atleta_val: UsuarioAtleta, nombre_coach: string, ejercicio_val: string | null, texto_val: string): Promise<boolean>
 {
-    if (nota_val.coach_id && !(await borrar_nota_coach_bd(nota_val.id)))
+    const vinculo_val = await vinculo_con(atleta_val); // Vínculo coach–atleta
+
+    if (!vinculo_val || !atleta_val.id)
     {
-        notificar('No se pudo borrar la nota.', 'aviso');
+        return false;
+    }
+
+    const fila_val = await guardar_nota_bd({ vinculo_id: vinculo_val.id, atleta_id: atleta_val.id, coach_id: vinculo_val.coach_id, ejercicio: ejercicio_val, texto: texto_val }); // Nota en Supabase
+
+    if (!fila_val)
+    {
+        notificar('No se pudo guardar la nota. Revisa tu conexión e inténtalo de nuevo.', 'aviso');
+
+        return false;
+    }
+
+    modificar_usuario<UsuarioAtleta>(atleta_val.correo, (copia_val) =>
+    {
+        copia_val.datos.notas_coach = [...(copia_val.datos.notas_coach ?? []), { id: fila_val.id, fecha: clave_fecha(new Date(fila_val.creado_en)), coach: nombre_coach, ejercicio: ejercicio_val, texto: texto_val }];
+    });
+
+    return true;
+}
+
+// Borra una indicación del coach en Supabase y en el navegador. Devuelve si se borró.
+export async function eliminar_nota_coach(correo_atleta: string, id_nota: string): Promise<boolean>
+{
+    // Las notas viejas que solo vivían en este navegador (id sin formato UUID) no existen en Supabase
+    if (es_uuid(id_nota) && !(await borrar_nota_bd(id_nota)))
+    {
+        notificar('No se pudo borrar la nota. Inténtalo de nuevo.', 'aviso');
 
         return false;
     }
 
     modificar_usuario<UsuarioAtleta>(correo_atleta, (copia_val) =>
     {
-        copia_val.datos.notas_coach = (copia_val.datos.notas_coach ?? []).filter((nota_item) => nota_item.id !== nota_val.id);
+        copia_val.datos.notas_coach = (copia_val.datos.notas_coach ?? []).filter((nota_item) => nota_item.id !== id_nota);
     });
 
     return true;
@@ -347,38 +439,11 @@ export function ordenar_notas_coach(notas_val: NotaCoach[]): NotaCoach[]
     return notas_val.slice().sort((a_val, b_val) => b_val.fecha.localeCompare(a_val.fecha) || (b_val.creado ?? b_val.id).localeCompare(a_val.creado ?? a_val.id));
 }
 
-// Atleta: trae de Supabase las notas que le dejaron sus coaches
-export async function sincronizar_notas_atleta(): Promise<boolean>
-{
-    const estado_val = useCuenta.getState(); // Estado actual
-    const correo_val = estado_val.correo_activo; // Sesión de la app
-    const atleta_val = correo_val ? estado_val.usuarios[correo_val] : undefined; // Usuario activo
-
-    if (!correo_val || atleta_val?.rol !== 'atleta' || atleta_val.demo)
-    {
-        return false;
-    }
-
-    const atleta_id = atleta_val.id ?? await usuario_id_actual(); // Dueño de las notas
-    const notas_val = atleta_id ? await cargar_notas_coach_bd([atleta_id]) : null; // Notas de la nube
-
-    if (!atleta_id || !notas_val)
-    {
-        return false;
-    }
-
-    modificar_activo<UsuarioAtleta>((copia_val) =>
-    {
-        copia_val.datos.notas_coach = notas_val.get(atleta_id) ?? [];
-    });
-
-    return true;
-}
-
-// Cumplimiento de un atleta en las últimas 4 semanas
+// Cumplimiento de un atleta en las últimas 4 semanas: series cumplidas en fuerza; en HYROX, qué tan cerca quedó
+// su mejor simulacro del objetivo de su categoría
 export function cumplimiento_atleta(atleta_val: UsuarioAtleta, hoy_val: Date)
 {
-    return calc_cumplimiento(atleta_val.datos.historial, hoy_val);
+    return atleta_val.disciplina === 'HYROX' ? cumplimiento_hyrox(atleta_val.datos.simulacros, atleta_val.datos.metas_hyrox, hoy_val) : calc_cumplimiento(atleta_val.datos.historial, hoy_val);
 }
 
 // Datos derivados de cada cliente para su tarjeta: videos pendientes, cumplimiento y última actividad
@@ -388,6 +453,6 @@ export function resumen_cartera(clientes_val: UsuarioAtleta[], hoy_val: Date)
         atleta: atleta_val,
         pendientes: atleta_val.datos.videos.filter((video_val) => video_val.estado === 'Pendiente').length,
         porcentaje: cumplimiento_atleta(atleta_val, hoy_val),
-        ultima: fecha_mas_reciente(atleta_val.datos.historial),
+        ultima: ultima_actividad(atleta_val),
     }));
 }

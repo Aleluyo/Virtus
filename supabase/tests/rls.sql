@@ -71,7 +71,7 @@ select pg_temp.verifica(not exists (
     where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity
 ), 'RLS activada en todas las tablas de public');
 
-select pg_temp.verifica((select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r') = 29, 'hay 29 tablas');
+select pg_temp.verifica((select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r') = 30, 'hay 30 tablas');
 
 select pg_temp.verifica(not exists (
     select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace
@@ -224,6 +224,7 @@ insert into public.sesiones (atleta_id, titulo) values ('aaaaaaaa-0000-0000-0000
 select pg_temp.debe_fallar($$insert into public.sesiones (atleta_id, titulo) values ('aaaaaaaa-0000-0000-0000-000000000001', 'Otro borrador')$$, 'un solo borrador por atleta y fecha');
 select pg_temp.debe_fallar($$insert into public.series (sesion_ejercicio_id, atleta_id, numero, completada) values ('a4000000-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-000000000001', 2, true)$$, 'una serie completada necesita reps y peso');
 insert into public.borradores_sesion (atleta_id, contenido) values ('aaaaaaaa-0000-0000-0000-000000000001', '{"ejercicios": []}');
+insert into public.metas_hyrox (atleta_id, categoria, objetivo_seg) values ('aaaaaaaa-0000-0000-0000-000000000001', 'open', 5400);
 
 insert into public.carreras (atleta_id, tipo, distancia_km, duracion_seg) values ('aaaaaaaa-0000-0000-0000-000000000001', 'rodaje', 5, 1500);
 select pg_temp.verifica((select ritmo_seg_km from public.carreras) = 300, 'el ritmo se calcula solo (5 km en 25 min = 300 s/km)');
@@ -258,6 +259,8 @@ select pg_temp.verifica((select count(*) from public.ejercicios) = 1 and (select
 select pg_temp.verifica(pg_temp.filas($$update public.carreras set distancia_km = 1$$) = 0 and pg_temp.filas($$delete from public.sesiones$$) = 0, 'B no edita ni borra datos de A');
 select pg_temp.debe_fallar($$insert into public.carreras (atleta_id, tipo, distancia_km, duracion_seg) values ('aaaaaaaa-0000-0000-0000-000000000001', 'rodaje', 1, 1)$$, 'B no registra carreras a nombre de A');
 select pg_temp.verifica((select count(*) from public.borradores_sesion) = 0, 'B no ve el borrador de A');
+select pg_temp.verifica((select count(*) from public.metas_hyrox) = 0, 'B no ve las metas HYROX de A');
+select pg_temp.debe_fallar($$insert into public.metas_hyrox (atleta_id, categoria, objetivo_seg) values ('aaaaaaaa-0000-0000-0000-000000000001', 'pro', 4800)$$, 'B no crea metas HYROX a nombre de A');
 select pg_temp.debe_fallar($$insert into public.borradores_sesion (atleta_id, contenido) values ('aaaaaaaa-0000-0000-0000-000000000001', '{}')$$, 'B no escribe el borrador de A');
 select pg_temp.debe_fallar($$insert into public.sesiones_ejercicios (sesion_id, atleta_id, ejercicio_id, orden) values ('a3000000-0000-0000-0000-000000000001', 'bbbbbbbb-0000-0000-0000-000000000002', 'e0000000-0000-0000-0000-000000000001', 9)$$, 'B no agrega ejercicios a una sesión de A');
 
@@ -284,6 +287,7 @@ select pg_temp.verifica(pg_temp.filas($$update public.fotos_progreso set nota = 
 select pg_temp.verifica(pg_temp.filas($$update public.carreras set distancia_km = 5$$) = 1 and pg_temp.filas($$delete from public.series$$) = 0, 'C corrige las carreras de A, pero no edita ni borra su fuerza');
 select pg_temp.debe_fallar($$update public.carreras set atleta_id = 'bbbbbbbb-0000-0000-0000-000000000002'$$, 'C no pasa una carrera de A a otro atleta');
 select pg_temp.verifica((select count(*) from public.borradores_sesion) = 0, 'C no ve el borrador de A');
+select pg_temp.verifica((select count(*) from public.metas_hyrox) = 1 and pg_temp.filas($$update public.metas_hyrox set objetivo_seg = 3600$$) = 0, 'C ve la meta HYROX de A pero no la cambia');
 insert into public.notas_coach (vinculo_id, atleta_id, coach_id, texto) select id, 'aaaaaaaa-0000-0000-0000-000000000001', 'cccccccc-0000-0000-0000-000000000003', 'Baja más la cadera' from public.vinculos where coach_id = 'cccccccc-0000-0000-0000-000000000003' and estado = 'activa';
 select pg_temp.verifica((select count(*) from public.notas_coach) = 1, 'C escribe una nota a su atleta');
 select pg_temp.debe_fallar($$insert into public.notas_coach (vinculo_id, atleta_id, coach_id, texto) select id, 'aaaaaaaa-0000-0000-0000-000000000001', 'dddddddd-0000-0000-0000-000000000004', 'Otra nota' from public.vinculos where coach_id = 'cccccccc-0000-0000-0000-000000000003' and estado = 'activa'$$, 'C no firma notas como otro coach');
@@ -296,6 +300,7 @@ select pg_temp.verifica((select count(*) from public.sesiones) + (select count(*
     + (select count(*) from public.records_personales) = 0, 'D no ve nada de A');
 select pg_temp.debe_fallar($$insert into public.notas_coach (vinculo_id, atleta_id, coach_id, texto) select id, 'aaaaaaaa-0000-0000-0000-000000000001', 'dddddddd-0000-0000-0000-000000000004', 'Hola' from public.vinculos where coach_id = 'dddddddd-0000-0000-0000-000000000004' limit 1$$, 'D no escribe notas sin vínculo activo');
 select pg_temp.verifica((select count(*) from public.notas_coach) = 0, 'D no ve las notas de C');
+select pg_temp.verifica((select count(*) from public.metas_hyrox) = 0, 'D no ve las metas HYROX de A');
 
 -- 9. REVISIONES Y STORAGE
 select pg_temp.como('aaaaaaaa-0000-0000-0000-000000000001');

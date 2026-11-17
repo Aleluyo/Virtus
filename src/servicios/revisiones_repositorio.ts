@@ -1,4 +1,5 @@
 // IMPORTACIONES
+import { estacion_de_catalogo } from '@/lib/calculos_hyrox'; // Estaciones de HYROX en el catálogo
 import { obtener_supabase } from '@/servicios/supabase'; // Cliente de Supabase del navegador
 import { formatear_tiempo } from '@/lib/formato_tiempo'; // Comentarios por segundo
 import type { VideoTecnica } from '@/tipos/dominio'; // Tipos de dominio
@@ -61,6 +62,7 @@ export function revision_desde_bd(fila_val: FilaRevisionBd): VideoTecnica
 {
     const es_running = fila_val.escenario === 'running'; // Video de running
     const titulo_val = es_running ? fila_val.carreras?.titulo || 'Running' : fila_val.ejercicios?.nombre || 'Ejercicio'; // Contexto visible
+    const es_hyrox = !es_running && Boolean(estacion_de_catalogo(titulo_val)); // Video de una estación de HYROX
 
     return {
         id: fila_val.id,
@@ -80,7 +82,7 @@ export function revision_desde_bd(fila_val: FilaRevisionBd): VideoTecnica
         retroalimentacion: fila_val.retroalimentacion ?? undefined,
         revisado: fila_val.revisada_en?.slice(0, 10),
         ruta: fila_val.video_ruta,
-        escenario: es_running ? 'Running' : 'Fuerza',
+        escenario: es_running ? 'Running' : es_hyrox ? 'HYROX' : 'Fuerza',
         carrera_id: fila_val.carrera_id,
     };
 }

@@ -39,6 +39,7 @@ export const navegacion_hyrox: SeccionNavegacion[] = [
     { href: '/atleta/hyrox/resumen', etiqueta: 'Resumen' },
     { href: '/atleta/hyrox/simulacro', etiqueta: 'Simulacro' },
     { href: '/atleta/hyrox/analytics', etiqueta: 'Analytics' },
+    { href: '/atleta/coach', etiqueta: 'Coach', separador_antes: true }, // Vínculo, evidencias y mensajes del coach (sección de la cuenta)
 ];
 
 // Menú del coach (D5: Bandeja reúne videos y notificaciones; Atletas, la búsqueda, la ficha y los mensajes)

@@ -3,11 +3,13 @@
 // IMPORTACIONES
 import { useCuenta } from '@/estado/useCuenta'; // Cuentas y sesión
 import { useSesionEntrenamiento } from '@/estado/useSesionEntrenamiento'; // Borradores de fuerza
+import { notificar } from '@/estado/useNotificacion'; // Avisos
 import { disciplinas, especialidades, niveles, objetivos, splits_virtus } from '@/datos/plantillas_rutina'; // Opciones del perfil y catálogo de splits
 import { crear_datos_vacios } from '@/servicios/datos_demo'; // Datos de una cuenta nueva
 import { obtener_supabase } from '@/servicios/supabase'; // Cliente de Supabase
 import { borrar_archivos_fotos_bd, rutas_carpeta_fotos_bd } from '@/servicios/fotos_repositorio'; // Fotos de avance en Storage
-import { a_valor_bd, desde_valor_bd, validar_contrasena } from '@/lib/cuenta'; // Reglas y enums de la cuenta
+import { olvidar_importado } from '@/servicios/sincronizacion_comun'; // Marcas de datos locales ya subidos
+import { a_valor_bd, desde_valor_bd, validar_contrasena, valor_de_opcion } from '@/lib/cuenta'; // Reglas y enums de la cuenta
 import { clave_fecha } from '@/lib/fechas'; // Fechas
 import type { AuthError, User } from '@supabase/supabase-js'; // Error y usuario de Supabase Auth
 import type { Enums } from '@/tipos/supabase'; // Enums generados de la base de datos
@@ -191,41 +193,61 @@ export async function completar_perfil(usuario_auth: User)
         return;
     }
 
-    const meta_val = usuario_auth.user_metadata as MetadatosRegistro; // Datos del registro
+    const meta_val = usuario_auth.user_metadata as MetadatosRegistro; // Datos del registro (los escribe el cliente)
 
-    // ponytail: se marca antes de guardar los datos (mismo orden que antes), así que si una escritura falla no se reintenta, revisar cuando el onboarding del paso 2 reemplace completar_perfil
+    // Coach: solo su especialidad, si es una de la app
+    if (perfil_val.rol === 'coach')
+    {
+        const especialidad_val = valor_de_opcion<Enums<'especialidad'>>(especialidades, meta_val.especialidad); // Especialidad válida o null
+
+        if (especialidad_val)
+        {
+            const { error: error_coach } = await supabase.from('perfiles_coach').update({ especialidad: especialidad_val }).eq('id', usuario_auth.id);
+
+            if (error_coach)
+            {
+                throw error_coach;
+            }
+        }
+    }
+    else
+    {
+        // Atleta: perfil, disciplina principal y primer pesaje. Solo valores válidos, y con upsert para que un reintento no choque.
+        const nivel_val = valor_de_opcion<Enums<'nivel'>>(niveles, meta_val.nivel); // Nivel válido o null
+        const objetivo_val = valor_de_opcion<Enums<'objetivo'>>(objetivos, meta_val.objetivo); // Objetivo válido o null
+        const disciplina_val = valor_de_opcion<Enums<'disciplina'>>(disciplinas, meta_val.disciplina); // Disciplina válida o null
+        const peso_val = Number(meta_val.peso); // Peso del registro
+        const estatura_val = Number(meta_val.estatura); // Estatura del registro
+        const peso_valido = peso_val > 0 && peso_val < 500; // Mismo rango que el check de registros_peso
+        const estatura_valida = estatura_val >= 50 && estatura_val <= 260; // Mismo rango que el check de perfiles_atleta
+        const perfil_atleta = { ...(nivel_val ? { nivel: nivel_val } : {}), ...(objetivo_val ? { objetivo: objetivo_val } : {}), ...(estatura_valida ? { estatura_cm: estatura_val } : {}) }; // Solo los campos válidos
+        const { data: principal_val, error: error_principal } = await supabase.from('perfiles_disciplinas').select('id').eq('atleta_id', usuario_auth.id).eq('es_principal', true).maybeSingle(); // ¿Ya tiene disciplina principal?
+
+        if (error_principal)
+        {
+            throw error_principal;
+        }
+
+        // ignoreDuplicates: un reintento no pisa lo que ya quedó guardado
+        const resultados_val = await Promise.all([
+            Object.keys(perfil_atleta).length ? supabase.from('perfiles_atleta').update(perfil_atleta).eq('id', usuario_auth.id) : { error: null },
+            disciplina_val && !principal_val ? supabase.from('perfiles_disciplinas').upsert({ atleta_id: usuario_auth.id, disciplina: disciplina_val, es_principal: true }, { onConflict: 'atleta_id,disciplina', ignoreDuplicates: true }) : { error: null },
+            peso_valido ? supabase.from('registros_peso').upsert({ atleta_id: usuario_auth.id, peso_kg: peso_val }, { onConflict: 'atleta_id,fecha', ignoreDuplicates: true }) : { error: null },
+        ]); // Las tres escrituras en paralelo
+        const error_atleta = resultados_val.find((resultado_val) => resultado_val.error)?.error; // Primer error, si hubo
+
+        if (error_atleta)
+        {
+            throw error_atleta;
+        }
+    }
+
+    // Se marca al final: si una escritura falla, el onboarding se reintenta en el próximo inicio de sesión
     const { error: error_onboarding } = await supabase.from('perfiles').update({ onboarding_completado: true }).eq('id', usuario_auth.id);
 
     if (error_onboarding)
     {
         throw error_onboarding;
-    }
-
-    // Coach: solo su especialidad
-    if (perfil_val.rol === 'coach')
-    {
-        // ponytail: casts a los enums de la BD porque user_metadata llega sin tipo, revisar cuando el onboarding del paso 2 reemplace completar_perfil
-        const { error: error_coach } = await supabase.from('perfiles_coach').update({ especialidad: meta_val.especialidad as Enums<'especialidad'> }).eq('id', usuario_auth.id);
-
-        if (error_coach)
-        {
-            throw error_coach;
-        }
-
-        return;
-    }
-
-    // Atleta: perfil, disciplina principal y primer registro de peso
-    const resultados_val = await Promise.all([
-        supabase.from('perfiles_atleta').update({ nivel: meta_val.nivel as Enums<'nivel'>, objetivo: meta_val.objetivo as Enums<'objetivo'>, estatura_cm: meta_val.estatura }).eq('id', usuario_auth.id),
-        supabase.from('perfiles_disciplinas').insert({ atleta_id: usuario_auth.id, disciplina: meta_val.disciplina as Enums<'disciplina'>, es_principal: true }),
-        supabase.from('registros_peso').insert({ atleta_id: usuario_auth.id, peso_kg: meta_val.peso as number }),
-    ]); // Las tres escrituras en paralelo
-    const error_atleta = resultados_val.find((resultado_val) => resultado_val.error)?.error; // Primer error, si hubo
-
-    if (error_atleta)
-    {
-        throw error_atleta;
     }
 }
 
@@ -269,7 +291,7 @@ async function cargar_usuario(usuario_auth: User): Promise<Usuario>
 
     const pesos_val = (atleta_val?.registros_peso ?? []).map((registro_val) => ({ fecha: registro_val.fecha, kg: registro_val.peso_kg })); // Pesajes guardados en Supabase
 
-    // ponytail: el historial empieza vacío y vive en el navegador, revisar cuando existan los servicios de Supabase de cada módulo
+    // El historial empieza vacío: lo llenan después las sincronizaciones de cada módulo desde Supabase (GuardiaSesion)
     return { ...perfil_val, datos: crear_datos_vacios(perfil_val, pesos_val) };
 }
 
@@ -299,7 +321,15 @@ function combinar_perfil(local_val: Usuario | undefined, remoto_val: Usuario): U
 // Si este navegador ya tenía al usuario, conserva sus datos y solo actualiza el perfil.
 async function entrar_con_sesion(usuario_auth: User): Promise<Usuario>
 {
-    await completar_perfil(usuario_auth);
+    // Si no se pudo guardar el registro, se entra igual con los datos por defecto y se reintenta en el próximo inicio de sesión
+    try
+    {
+        await completar_perfil(usuario_auth);
+    }
+    catch
+    {
+        notificar('No pudimos guardar los datos de tu registro. Lo intentaremos de nuevo la próxima vez que entres.', 'aviso');
+    }
 
     const remoto_val = await cargar_usuario(usuario_auth); // Perfil de Supabase
     // Nombre, id, modo de plan (plantilla o personalizado), disciplina, nivel y medidas mandan desde Supabase:
@@ -499,21 +529,7 @@ export async function eliminar_cuenta(contrasena_val: string): Promise<ErrorCamp
         return { borradores: borradores_val, temporal: null, abiertos: null, enfocado: 0 };
     });
 
-    // Marcas de "datos locales ya subidos": si alguien vuelve a registrarse con ese correo, empieza de cero
-    for (const clave_val of ['virtus.fuerza.importado', 'virtus.running.importado', 'virtus.hyrox.importado'])
-    {
-        try
-        {
-            const mapa_val = JSON.parse(window.localStorage.getItem(clave_val) ?? '{}') as Record<string, boolean>; // Correos marcados
-
-            delete mapa_val[correo_val];
-            window.localStorage.setItem(clave_val, JSON.stringify(mapa_val));
-        }
-        catch
-        {
-            // Sin almacenamiento: no hay nada que limpiar
-        }
-    }
+    olvidar_importado(correo_val); // Si alguien vuelve a registrarse con ese correo, empieza de cero
 
     await supabase.auth.signOut().catch(() => null); // El usuario ya no existe; solo limpia la sesión local
 
@@ -550,7 +566,15 @@ export async function guardar_perfil_entrenamiento(disciplina_val: Disciplina, n
 
     const { error: error_disciplina } = await supabase.from('perfiles_disciplinas').insert({ atleta_id, disciplina: a_valor_bd(disciplina_val) as Enums<'disciplina'>, es_principal: true }); // Disciplina principal
 
-    return !error_disciplina;
+    if (error_disciplina)
+    {
+        return false;
+    }
+
+    // El atleta ya eligió su perfil: un onboarding pendiente no debe pisarlo al volver a entrar
+    const { error: error_onboarding } = await supabase.from('perfiles').update({ onboarding_completado: true }).eq('id', atleta_id);
+
+    return !error_onboarding;
 }
 
 // Guarda si el atleta usa la plantilla de VIRTUS o personaliza su plan. Vive en los metadatos de Supabase Auth

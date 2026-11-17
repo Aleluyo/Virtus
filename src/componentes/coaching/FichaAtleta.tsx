@@ -1,17 +1,18 @@
 'use client';
 
 // IMPORTACIONES
-import { useState } from 'react'; // Texto del mensaje
+import { useState } from 'react'; // Texto del mensaje y envío en curso
 import Link from 'next/link'; // Navegación interna
 import { useSearchParams } from 'next/navigation'; // ?pestana= y ?s=
 import clsx from 'clsx'; // Composición de clases condicionales
 import ComparadorFotos from '@/componentes/avance/ComparadorFotos'; // Antes y después
 import LineaTiempoFotos from '@/componentes/avance/LineaTiempoFotos'; // Fotos por día
 import FilaVideo from '@/componentes/coaching/FilaVideo'; // Video con retroalimentación
+import NotasCoach from '@/componentes/coaching/NotasCoach'; // Indicaciones del coach
 import PestanaHyrox from '@/componentes/coaching/PestanaHyrox'; // HYROX del cliente
 import PestanaRunning from '@/componentes/coaching/PestanaRunning'; // Running del cliente
 import { notificar } from '@/estado/useNotificacion'; // Avisos
-import { cumplimiento_atleta, eliminar_nota_coach, enviar_mensaje, guardar_nota_coach, href_ficha, ordenar_notas_coach } from '@/servicios/coach'; // Datos del coach
+import { cumplimiento_atleta, enviar_mensaje, href_ficha } from '@/servicios/coach'; // Datos del coach
 import { etiqueta_cumplimiento, resultado_ejercicio, sesiones_fuerza } from '@/lib/calculos_entrenamiento'; // Cumplimiento
 import { dias_entre, fecha_de_clave, formatear_fecha } from '@/lib/fechas'; // Fechas
 import { formatear_kg, formatear_numero } from '@/lib/formato'; // Formato de números
@@ -28,12 +29,6 @@ interface PropsPestanaRutina extends PropsPestana
     coach: UsuarioCoach;
     hoy: Date;
     sesion_elegida: string | null;
-}
-
-interface PropsNotasCoach extends PropsPestana
-{
-    coach: UsuarioCoach;
-    ejercicios: string[];
 }
 
 interface PropsPestanaMensajes extends PropsPestana
@@ -53,6 +48,7 @@ interface PropsFichaAtleta
 const pestanas_ficha = [['fotos', 'Fotos de Progreso'], ['rutina', 'Rutina y Pesos'], ['video', 'Vídeo y Feedback'], ['mensajes', 'Mensajes']] as const;
 const pestana_running = ['running', 'Running'] as const; // Solo para quien corre
 const pestana_hyrox = ['hyrox', 'HYROX'] as const; // Solo para quien hace HYROX o ya registró simulacros
+const pestanas_hyrox = [['hyrox', 'HYROX'], ['video', 'Vídeo y Feedback'], ['mensajes', 'Mensajes'], ['fotos', 'Fotos de Progreso']] as const; // Atleta de HYROX: sin Rutina y Pesos de fuerza
 
 // FUNCIONES
 // Fotos de avance del atleta: comparador y línea de tiempo, solo lectura
@@ -65,75 +61,6 @@ function PestanaFotos({ atleta }: PropsPestana)
             <ComparadorFotos fotos={atleta.datos.fotos} pesos={atleta.datos.pesos} nombre={nombre_corto} />
             <LineaTiempoFotos fotos={atleta.datos.fotos} pesos={atleta.datos.pesos} nombre={nombre_corto} />
         </div>
-    );
-}
-
-// Indicaciones del coach para el atleta: por ejercicio o generales; el atleta las ve al registrar
-function NotasCoach({ atleta, coach, ejercicios }: PropsNotasCoach)
-{
-    const [ejercicio_val, set_ejercicio_val] = useState(''); // '' = general
-    const [texto_val, set_texto_val] = useState(''); // Indicación nueva
-    const [error_val, set_error_val] = useState(''); // Error visible
-    const [guardando_val, set_guardando_val] = useState(false); // Envío en curso
-    const notas_val = ordenar_notas_coach((atleta.datos.notas_coach ?? []).filter((nota_val) => (nota_val.coach_id && coach.id ? nota_val.coach_id === coach.id : nota_val.coach === coach.nombre))); // Notas de este coach
-
-    // Valida y guarda la indicación
-    async function manejar_enviar(evento_val: React.FormEvent<HTMLFormElement>)
-    {
-        evento_val.preventDefault();
-
-        if (texto_val.trim().length < 2)
-        {
-            set_error_val('Escribe la indicación.');
-
-            return;
-        }
-
-        set_guardando_val(true);
-        const guardada_val = await guardar_nota_coach(atleta.correo, coach.nombre, ejercicio_val || null, texto_val.trim()); // Supabase y store
-        set_guardando_val(false);
-
-        if (!guardada_val)
-        {
-            set_error_val('No se pudo guardar la nota. Inténtalo de nuevo.');
-
-            return;
-        }
-
-        set_texto_val('');
-        set_error_val('');
-        notificar(`Nota guardada para ${atleta.nombre.split(' ')[0]}`);
-    }
-
-    return (
-        <section style={{ marginTop: 28 }} aria-labelledby="notas-coach">
-            <p className="card-t" id="notas-coach">Notas para el atleta</p>
-            <p className="muted small" style={{ margin: '0 0 14px' }}>Las ve junto al ejercicio cuando registra su sesión. La general aparece en todos los ejercicios.</p>
-            {notas_val.length ? (
-                <ul className="thread">
-                    {notas_val.map((nota_val) => (
-                        <li key={nota_val.id}>
-                            <span><b>{nota_val.ejercicio ?? 'General'}:</b> {nota_val.texto}</span>
-                            <small>{formatear_fecha(nota_val.fecha)} · <button type="button" className="link-btn small" onClick={() => void eliminar_nota_coach(atleta.correo, nota_val)} aria-label={`Borrar nota de ${nota_val.ejercicio ?? 'General'}`}>Borrar</button></small>
-                        </li>
-                    ))}
-                </ul>
-            ) : null}
-            <form className="log-form" noValidate onSubmit={manejar_enviar}>
-                <label className="field">
-                    <span>Ejercicio</span>
-                    <span className="select-wrap">
-                        <select className="input" value={ejercicio_val} onChange={(evento_val) => set_ejercicio_val(evento_val.target.value)}>
-                            <option value="">General (todo el entrenamiento)</option>
-                            {ejercicios.map((nombre_val) => <option key={nombre_val} value={nombre_val}>{nombre_val}</option>)}
-                        </select>
-                    </span>
-                </label>
-                <textarea className="input reg-notes" rows={2} maxLength={300} placeholder="Baja 2.5 kg y cuida la profundidad…" aria-label="Indicación" value={texto_val} onChange={(evento) => { set_error_val(''); set_texto_val(evento.target.value); }} />
-                <p className="form-msg" role="status" aria-live="polite">{error_val}</p>
-                <button className="btn btn-primary" type="submit" disabled={guardando_val} style={{ width: 'max-content' }}>{guardando_val ? 'Guardando…' : 'Guardar nota'}</button>
-            </form>
-        </section>
     );
 }
 
@@ -242,10 +169,11 @@ function PestanaMensajes({ atleta, coach }: PropsPestanaMensajes)
 {
     const [texto_val, set_texto_val] = useState(''); // Mensaje nuevo
     const [error_val, set_error_val] = useState(''); // Error visible
-    const mensajes_val = atleta.datos.mensajes.filter((mensaje_val) => mensaje_val.de === coach.nombre).sort((a_val, b_val) => a_val.id.localeCompare(b_val.id)); // Hilo con este coach
+    const [enviando_val, set_enviando_val] = useState(false); // Esperando a Supabase: evita el doble envío
+    const mensajes_val = atleta.datos.mensajes.filter((mensaje_val) => mensaje_val.de === coach.nombre).sort((a_val, b_val) => a_val.fecha.localeCompare(b_val.fecha)); // Hilo con este coach
 
     // Valida y envía el mensaje
-    function manejar_enviar(evento_val: React.FormEvent<HTMLFormElement>)
+    async function manejar_enviar(evento_val: React.FormEvent<HTMLFormElement>)
     {
         evento_val.preventDefault();
 
@@ -256,7 +184,22 @@ function PestanaMensajes({ atleta, coach }: PropsPestanaMensajes)
             return;
         }
 
-        enviar_mensaje(atleta.correo, coach.nombre, texto_val.trim());
+        if (enviando_val)
+        {
+            return;
+        }
+
+        set_enviando_val(true);
+
+        const enviado_val = await enviar_mensaje(atleta, coach.nombre, texto_val.trim()); // ¿Se guardó en Supabase?
+
+        set_enviando_val(false);
+
+        if (!enviado_val)
+        {
+            return;
+        }
+
         set_texto_val('');
         set_error_val('');
         notificar(`Mensaje enviado a ${atleta.nombre.split(' ')[0]}`);
@@ -265,7 +208,7 @@ function PestanaMensajes({ atleta, coach }: PropsPestanaMensajes)
     return (
         <>
             <p className="card-t">Para {atleta.nombre}</p>
-            <p className="muted small" style={{ margin: '0 0 14px' }}>Escribe un mensaje breve. Lo verá en su dashboard.</p>
+            <p className="muted small" style={{ margin: '0 0 14px' }}>Escribe un mensaje breve. Lo verá {atleta.disciplina === 'HYROX' ? 'en su Resumen de HYROX' : 'en su dashboard'}.</p>
             <ul className="thread">
                 {mensajes_val.length
                     ? mensajes_val.map((mensaje_val) => <li key={mensaje_val.id}><span>{mensaje_val.texto}</span><small>{formatear_fecha(mensaje_val.fecha)}</small></li>)
@@ -274,7 +217,7 @@ function PestanaMensajes({ atleta, coach }: PropsPestanaMensajes)
             <form className="log-form" noValidate onSubmit={manejar_enviar}>
                 <textarea className="input reg-notes" rows={3} maxLength={300} placeholder="Escribe un mensaje breve…" aria-label="Mensaje" value={texto_val} onChange={(evento) => set_texto_val(evento.target.value)} />
                 <p className="form-msg" role="status" aria-live="polite">{error_val}</p>
-                <button className="btn btn-primary" type="submit" style={{ width: 'max-content' }}>Enviar mensaje</button>
+                <button className="btn btn-primary" type="submit" disabled={enviando_val} style={{ width: 'max-content' }}>{enviando_val ? 'Enviando…' : 'Enviar mensaje'}</button>
             </form>
         </>
     );
@@ -286,9 +229,10 @@ export default function FichaAtleta({ atleta, coach, hoy }: PropsFichaAtleta)
 {
     const parametros_val = useSearchParams(); // Pestaña y sesión
     const pestana_param = parametros_val.get('pestana'); // Pestaña pedida
-    const con_hyrox = atleta.disciplina === 'HYROX' || atleta.datos.simulacros.length > 0; // HYROX como disciplina principal o con registros
-    const pestanas_val = [pestanas_ficha[0], ...(atleta.disciplina === 'Running' ? [pestana_running] : []), ...(con_hyrox ? [pestana_hyrox] : []), ...pestanas_ficha.slice(1)]; // Running y HYROX suman su pestaña
-    const pestana_val = pestanas_val.some(([clave_val]) => clave_val === pestana_param) ? pestana_param : 'fotos'; // Pestaña activa
+    const es_hyrox = atleta.disciplina === 'HYROX'; // HYROX como disciplina principal
+    const con_hyrox = es_hyrox || atleta.datos.simulacros.length > 0; // O con registros de HYROX
+    const pestanas_val: readonly (readonly [string, string])[] = es_hyrox ? pestanas_hyrox : [pestanas_ficha[0], ...(atleta.disciplina === 'Running' ? [pestana_running] : []), ...(con_hyrox ? [pestana_hyrox] : []), ...pestanas_ficha.slice(1)]; // Running y HYROX suman su pestaña
+    const pestana_val = pestanas_val.some(([clave_val]) => clave_val === pestana_param) ? pestana_param : pestanas_val[0][0]; // Pestaña activa
     const mes_val = Math.max(1, Math.floor(dias_entre(fecha_de_clave(atleta.creado), hoy) / 30) + 1); // Mes del plan
 
     return (
@@ -305,7 +249,7 @@ export default function FichaAtleta({ atleta, coach, hoy }: PropsFichaAtleta)
             <div className="ficha-body">
                 {pestana_val === 'fotos' ? <PestanaFotos atleta={atleta} /> : null}
                 {pestana_val === 'running' ? <PestanaRunning atleta={atleta} hoy={hoy} /> : null}
-                {pestana_val === 'hyrox' ? <PestanaHyrox atleta={atleta} hoy={hoy} /> : null}
+                {pestana_val === 'hyrox' ? <PestanaHyrox atleta={atleta} coach={coach} hoy={hoy} /> : null}
                 {pestana_val === 'rutina' ? <PestanaRutina atleta={atleta} coach={coach} hoy={hoy} sesion_elegida={parametros_val.get('s')} /> : null}
                 {pestana_val === 'video' ? <PestanaVideo atleta={atleta} /> : null}
                 {pestana_val === 'mensajes' ? <PestanaMensajes atleta={atleta} coach={coach} /> : null}

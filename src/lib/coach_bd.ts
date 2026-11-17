@@ -3,10 +3,12 @@ import { disciplinas, niveles, objetivos } from '@/datos/plantillas_rutina'; // 
 import { desde_valor_bd } from '@/lib/cuenta'; // Enums de la BD a su texto visible
 import { carrera_a_historial } from '@/lib/calculos_running'; // Sesión del historial de una carrera
 import { combinar_historial_fuerza } from '@/lib/entrenamiento_bd'; // Historial local pendiente + nube
+import { bloque_a_historial } from '@/lib/hyrox_bd'; // Bloques HYROX rápidos
+import type { FilaBloque } from '@/lib/hyrox_bd'; // Fila de bloques rápidos
 import { clave_fecha } from '@/lib/fechas'; // Fechas
 import type { FilaRutina, FilaSesion } from '@/lib/entrenamiento_bd'; // Filas de Supabase de fuerza
 import type { FilaCarrera } from '@/lib/running_bd'; // Fila de Supabase de carreras
-import type { Carrera, DatosAtleta, Disciplina, Nivel, Objetivo, RegistroPeso, SesionHistorial, UsuarioAtleta } from '@/tipos/dominio'; // Tipos de dominio
+import type { Carrera, DatosAtleta, Disciplina, Mensaje, Nivel, NotaCoach, Objetivo, RegistroPeso, SesionHistorial, UsuarioAtleta } from '@/tipos/dominio'; // Tipos de dominio
 
 // TIPOS
 // Datos de perfiles_atleta con sus disciplinas y pesajes
@@ -36,6 +38,43 @@ export type FilaRutinaCoach = FilaRutina & { propietario_id: string };
 
 // Carrera con el dueño de la fila
 export type FilaCarreraCoach = FilaCarrera & { atleta_id: string };
+
+// Mensaje de un vínculo, tal como lo devuelve la tabla mensajes
+export interface FilaMensaje
+{
+    id: string;
+    vinculo_id: string;
+    autor_id: string;
+    texto: string;
+    leido_en: string | null;
+    creado_en: string;
+}
+
+// Nota del coach para un atleta, tal como la devuelve la tabla notas_coach
+export interface FilaNotaCoach
+{
+    id: string;
+    vinculo_id: string;
+    atleta_id: string;
+    coach_id: string;
+    ejercicio: string | null;
+    texto: string;
+    creado_en: string;
+}
+
+// Vínculo coach–atleta: lo mínimo para saber de quién es cada mensaje
+export interface VinculoAtleta
+{
+    id: string;
+    atleta_id: string;
+}
+
+// Mensajes y notas de cada atleta (atleta_id → lista)
+export interface ComunicacionCoach
+{
+    mensajes: Map<string, Mensaje[]>;
+    notas: Map<string, NotaCoach[]>;
+}
 
 // VARIABLES
 const perfil_vacio: DatosPerfilAtletaCoach = { nivel: null, objetivo: null, estatura_cm: null, perfiles_disciplinas: [], registros_peso: [] }; // Perfil sin fila de atleta
@@ -91,11 +130,49 @@ export function atleta_desde_bd(fila_val: FilaPerfilAtletaCoach): UsuarioAtleta
 }
 
 // Historial del atleta para el coach: las sesiones de fuerza de la nube, las pendientes de subir de este
-// navegador y las carreras, de la más antigua a la más reciente
-export function historial_desde_nube(local_val: SesionHistorial[], sesiones_val: SesionHistorial[], carreras_val: Carrera[]): SesionHistorial[]
+// navegador, las carreras y los bloques HYROX rápidos, de la más antigua a la más reciente.
+// Si la lectura de bloques falló (null) se conservan los que ya estaban en este navegador.
+export function historial_desde_nube(local_val: SesionHistorial[], sesiones_val: SesionHistorial[], carreras_val: Carrera[], bloques_val: FilaBloque[] | null = []): SesionHistorial[]
 {
     const fuerza_local = local_val.filter((sesion_val) => sesion_val.tipo === 'Fuerza'); // Lo local que la nube no reemplaza
-    const historial_val = [...combinar_historial_fuerza(fuerza_local, sesiones_val), ...carreras_val.map(carrera_a_historial)]; // Fuerza + Running
+    const hyrox_val = bloques_val ? bloques_val.map(bloque_a_historial) : local_val.filter((sesion_val) => sesion_val.tipo === 'HYROX'); // Bloques rápidos
+    const historial_val = [...combinar_historial_fuerza(fuerza_local, sesiones_val), ...carreras_val.map(carrera_a_historial), ...hyrox_val]; // Fuerza + Running + HYROX
 
     return historial_val.sort((a_val, b_val) => a_val.fecha.localeCompare(b_val.fecha));
+}
+
+// Agrega un elemento a la lista de un atleta dentro del mapa
+function agregar_a<T>(mapa_val: Map<string, T[]>, atleta_id: string, elemento_val: T)
+{
+    mapa_val.set(atleta_id, [...(mapa_val.get(atleta_id) ?? []), elemento_val]);
+}
+
+// Mensajes y notas de Supabase agrupados por atleta, del más antiguo al más reciente.
+// Solo entran los mensajes que escribe el coach: la app no tiene respuestas del atleta.
+export function comunicacion_desde_bd(vinculos_val: VinculoAtleta[], mensajes_val: FilaMensaje[], notas_val: FilaNotaCoach[], nombres_val: Map<string, string>): ComunicacionCoach
+{
+    const atleta_de = new Map(vinculos_val.map((vinculo_val) => [vinculo_val.id, vinculo_val.atleta_id])); // Vínculo → atleta
+    const resultado_val: ComunicacionCoach = { mensajes: new Map(), notas: new Map() }; // Listas por atleta
+    const por_fecha = <T extends { creado_en: string }>(lista_val: T[]) => [...lista_val].sort((a_val, b_val) => a_val.creado_en.localeCompare(b_val.creado_en)); // Orden de envío
+
+    // Mensajes del coach a cada atleta
+    for (const fila_val of por_fecha(mensajes_val))
+    {
+        const atleta_id = atleta_de.get(fila_val.vinculo_id); // Atleta del vínculo
+
+        if (!atleta_id || fila_val.autor_id === atleta_id)
+        {
+            continue;
+        }
+
+        agregar_a(resultado_val.mensajes, atleta_id, { id: fila_val.id, fecha: clave_fecha(new Date(fila_val.creado_en)), de: nombres_val.get(fila_val.autor_id) ?? 'Tu coach', texto: fila_val.texto, visto: fila_val.leido_en !== null });
+    }
+
+    // Notas del coach por ejercicio o generales
+    for (const fila_val of por_fecha(notas_val))
+    {
+        agregar_a(resultado_val.notas, fila_val.atleta_id, { id: fila_val.id, fecha: clave_fecha(new Date(fila_val.creado_en)), coach: nombres_val.get(fila_val.coach_id) ?? 'Tu coach', ejercicio: fila_val.ejercicio, texto: fila_val.texto });
+    }
+
+    return resultado_val;
 }

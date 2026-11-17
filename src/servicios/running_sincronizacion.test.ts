@@ -179,6 +179,31 @@ describe('servicios/running_sincronizacion', () =>
         expect(useNotificacion.getState().tipo).toBe('aviso');
     });
 
+    // Ana cierra sesión y entra Beto en la misma pestaña antes de que termine la carga de Ana
+    it('si cambia la cuenta a mitad de la carga, no escribe en ninguna de las dos', async () =>
+    {
+        const correo_beto = 'beto@test.virtus'; // Segunda cuenta en el navegador
+        const carrera_beto = carrera_prueba({ id: '55555555-5555-4555-8555-555555555555', titulo: 'De Beto' }); // Dato local de Beto
+        let terminar_lectura: (carreras_val: Carrera[]) => void = () => undefined; // Libera la lectura lenta de Ana
+        useCuenta.setState({ usuarios: { [correo_val]: atleta_prueba(), [correo_beto]: { ...atleta_prueba({ carreras: [carrera_beto] }), correo: correo_beto } } });
+        vi.mocked(cargar_carreras_bd).mockImplementationOnce(() => new Promise((resolver_val) =>
+        {
+            terminar_lectura = resolver_val;
+        }));
+
+        almacen_val.set('virtus.running.importado', JSON.stringify({ [correo_val]: true })); // Ana ya subió lo local antes
+
+        const carga_ana = sincronizar_running(); // Empieza con la sesión de Ana
+
+        await vi.waitFor(() => expect(cargar_carreras_bd).toHaveBeenCalled());
+        useCuenta.setState({ correo_activo: correo_beto });
+        terminar_lectura([]); // Con la sesión de Beto la RLS ya no devuelve las carreras de Ana
+
+        expect(await carga_ana).toBe(false);
+        expect(atleta_guardado().datos.carreras).toEqual([]);
+        expect((useCuenta.getState().usuarios[correo_beto] as UsuarioAtleta).datos.carreras).toEqual([carrera_beto]);
+    });
+
     it('no hace nada sin sesión de atleta', async () =>
     {
         useCuenta.setState({ correo_activo: null }); // Sin sesión

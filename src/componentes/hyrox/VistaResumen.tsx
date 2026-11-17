@@ -2,6 +2,7 @@
 
 // IMPORTACIONES
 import { useState } from 'react'; // Modal abierto y simulacro en edición
+import Link from 'next/link'; // Enlace a la sección Coach
 import clsx from 'clsx'; // Composición de clases condicionales
 import EncabezadoVista from '@/componentes/ui/EncabezadoVista'; // Encabezado de la vista
 import GrupoPildoras from '@/componentes/ui/GrupoPildoras'; // Categoría
@@ -16,7 +17,32 @@ import { formatear_numero, plural } from '@/lib/formato'; // Números y plurales
 import { formatear_fecha_anio } from '@/lib/fechas'; // Fechas
 import { formatear_tiempo } from '@/lib/formato_tiempo'; // Tiempos
 import { categorias_hyrox } from '@/datos/estaciones_hyrox'; // Categorías
-import type { CategoriaHyrox, Simulacro } from '@/tipos/dominio'; // Categoría y simulacro
+import type { CategoriaHyrox, Mensaje, Simulacro } from '@/tipos/dominio'; // Categoría, mensaje y simulacro
+
+// TIPOS
+interface PropsAvisoCoach
+{
+    mensajes: Mensaje[];
+}
+
+// FUNCIONES
+// Aviso de una línea cuando el coach dejó mensajes nuevos; todo lo del coach vive en la sección Coach de la cuenta
+function AvisoCoach({ mensajes }: PropsAvisoCoach)
+{
+    const nuevos_val = mensajes.filter((mensaje_val) => !mensaje_val.visto).length; // Mensajes sin leer
+
+    if (!nuevos_val)
+    {
+        return null;
+    }
+
+    return (
+        <Link href="/atleta/coach" className="vs-item" style={{ marginTop: 16 }}>
+            <div><div className="vk">Tu coach</div><div className="vv">Te dejó {plural(nuevos_val, 'mensaje nuevo', 'mensajes nuevos')}</div></div>
+            <span className="badge good">Ver en Coach →</span>
+        </Link>
+    );
+}
 
 // COMPONENTE PRINCIPAL
 // Resumen: categoría, último simulacro, delta, Roxzone, PR y volumen del mes (#resumen de legacy)
@@ -83,6 +109,7 @@ export default function VistaResumen()
                     <div className="s-sub">{record ? formatear_fecha_anio(record.fecha) : '—'}</div>
                 </div>
             </div>
+            <AvisoCoach mensajes={atleta_val.datos.mensajes} />
             <div className="month-grid">
                 <div className="month-card">
                     <span className="m-label">Distancia de Carrera Acumulada</span>
@@ -101,8 +128,8 @@ export default function VistaResumen()
                 </div>
             </div>
             <TablaSimulacros simulacros={todos} record={record} al_editar={set_editando_val} />
-            {modal_abierto ? <ModalSimulacro categoria={categoria_val} rama={rama_val} ultimo={ultimo} hoy={hoy_val} al_cerrar={() => set_modal_abierto(false)} /> : null}
-            {editando_val ? <ModalSimulacro key={editando_val.id} categoria={categoria_val} rama={rama_val} ultimo={ultimo} editando={editando_val} hoy={hoy_val} al_cerrar={() => set_editando_val(null)} /> : null}
+            {modal_abierto ? <ModalSimulacro categoria={categoria_val} rama={rama_val} ultimo={ultimo} notas={atleta_val.datos.notas_coach} hoy={hoy_val} al_cerrar={() => set_modal_abierto(false)} /> : null}
+            {editando_val ? <ModalSimulacro key={editando_val.id} categoria={categoria_val} rama={rama_val} ultimo={ultimo} editando={editando_val} notas={atleta_val.datos.notas_coach} hoy={hoy_val} al_cerrar={() => set_editando_val(null)} /> : null}
         </section>
     );
 }

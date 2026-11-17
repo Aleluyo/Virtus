@@ -80,6 +80,7 @@ export interface SesionHistorial
     notas?: string;
     ejercicios?: EjercicioRegistrado[];
     id_carrera?: string;
+    id_bloque?: string; // Id del bloque HYROX rápido en Supabase
     id_sesion?: string; // Id de la sesión de fuerza en Supabase
     pendiente_nube?: boolean; // Guardada en el dispositivo, aún sin subir a Supabase
 }
@@ -220,7 +221,7 @@ export interface VideoTecnica
     retroalimentacion?: string;
     revisado?: string;
     ruta?: string; // Ruta del video en Supabase Storage
-    escenario?: 'Fuerza' | 'Running';
+    escenario?: 'Fuerza' | 'Running' | 'HYROX'; // HYROX: video de una estación; en la base es un video de fuerza de ese ejercicio
     carrera_id?: string | null; // Carrera vinculada a un video de running
 }
 

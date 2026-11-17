@@ -2,15 +2,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'; // Pruebas unitarias
 import { useCuenta } from '@/estado/useCuenta'; // Cuentas y sesión
 import { useNotificacion } from '@/estado/useNotificacion'; // Avisos
-import { cargar_metas_hyrox_bd, cargar_simulacros_bd, crear_simulacro_bd } from '@/servicios/hyrox_repositorio'; // Persistencia simulada
+import { cargar_bloques_bd, cargar_metas_hyrox_bd, cargar_simulacros_bd, crear_simulacro_bd, guardar_bloque_bd } from '@/servicios/hyrox_repositorio'; // Persistencia simulada
 import { atleta_id_actual } from '@/servicios/running_repositorio'; // Sesión simulada
 import { sincronizar_hyrox } from './hyrox_sincronizacion'; // Servicio a probar
 import { es_uuid } from '@/lib/numeros'; // Forma de los ids
-import type { DatosAtleta, Simulacro, UsuarioAtleta } from '@/tipos/dominio'; // Tipos de dominio
+import type { FilaBloque } from '@/lib/hyrox_bd'; // Fila de bloques rápidos
+import type { DatosAtleta, SesionHistorial, Simulacro, UsuarioAtleta } from '@/tipos/dominio'; // Tipos de dominio
 
 // SIMULACIÓN
 // La sincronización solo habla con los repositorios; Supabase no se toca en las pruebas
-vi.mock('@/servicios/hyrox_repositorio', () => ({ cargar_metas_hyrox_bd: vi.fn(), cargar_simulacros_bd: vi.fn(), crear_simulacro_bd: vi.fn() }));
+vi.mock('@/servicios/hyrox_repositorio', () => ({ cargar_bloques_bd: vi.fn(), cargar_metas_hyrox_bd: vi.fn(), cargar_simulacros_bd: vi.fn(), crear_simulacro_bd: vi.fn(), guardar_bloque_bd: vi.fn() }));
 vi.mock('@/servicios/running_repositorio', () => ({ atleta_id_actual: vi.fn() }));
 
 // VARIABLES
@@ -44,6 +45,12 @@ function simulacros_guardados()
     return (useCuenta.getState().usuarios[correo_val] as UsuarioAtleta).datos.simulacros;
 }
 
+// Historial guardado en el store
+function historial_guardado()
+{
+    return (useCuenta.getState().usuarios[correo_val] as UsuarioAtleta).datos.historial;
+}
+
 // localStorage mínimo para la marca de importación
 function almacenamiento_simulado()
 {
@@ -67,6 +74,8 @@ describe('servicios/hyrox_sincronizacion', () =>
         vi.mocked(cargar_simulacros_bd).mockResolvedValue([]);
         vi.mocked(crear_simulacro_bd).mockResolvedValue(true);
         vi.mocked(cargar_metas_hyrox_bd).mockResolvedValue({});
+        vi.mocked(cargar_bloques_bd).mockResolvedValue([]);
+        vi.mocked(guardar_bloque_bd).mockResolvedValue(true);
     });
 
     afterEach(() =>
@@ -158,5 +167,54 @@ describe('servicios/hyrox_sincronizacion', () =>
 
         expect(await sincronizar_hyrox()).toBe(true); // Los simulacros se cargan igual
         expect((useCuenta.getState().usuarios[correo_val] as UsuarioAtleta).datos.metas_hyrox).toEqual({ Open: 4200, Pro: 3900 });
+    });
+
+    it('sube los bloques rápidos que solo vivían en el navegador y trae los de la nube', async () =>
+    {
+        const nube_val: FilaBloque[] = []; // Lo que va quedando en la nube
+        const fuerza_val: SesionHistorial = { fecha: '2026-11-02', tipo: 'Fuerza', titulo: 'Upper', duracion_min: 50, sensaciones: 8 }; // Otra sesión que no se toca
+        const bloque_local: SesionHistorial = { fecha: '2026-11-05', tipo: 'HYROX', titulo: 'WOD parcial', duracion_min: 38, tiempo_seg: 2300, pulso: 160, sensaciones: 8 }; // Bloque de antes, sin id
+        useCuenta.setState({ usuarios: { [correo_val]: { ...atleta_prueba(), datos: { ...datos_vacios(), historial: [fuerza_val, bloque_local] } } } });
+        vi.mocked(guardar_bloque_bd).mockImplementation(async (fila_val) => { nube_val.push(fila_val); return true; });
+        vi.mocked(cargar_bloques_bd).mockImplementation(async () => [...nube_val]);
+
+        expect(await sincronizar_hyrox()).toBe(true);
+
+        expect(guardar_bloque_bd).toHaveBeenCalledWith(expect.objectContaining({ atleta_id: uuid_atleta, fecha: '2026-11-05', titulo: 'WOD parcial', tiempo_seg: 2300, pulso_medio: 160 }));
+        expect(historial_guardado()).toEqual([fuerza_val, expect.objectContaining({ tipo: 'HYROX', id_bloque: nube_val[0].id })]);
+        expect(historial_guardado()[1].pendiente_nube).toBeFalsy(); // Ya no queda pendiente
+
+        vi.mocked(guardar_bloque_bd).mockClear();
+
+        expect(await sincronizar_hyrox()).toBe(true); // Segunda entrada
+        expect(guardar_bloque_bd).not.toHaveBeenCalled(); // Ya no se vuelve a subir
+        expect(historial_guardado()).toHaveLength(2);
+    });
+
+    it('conserva el bloque pendiente con el mismo id si la subida falla y lo sube después', async () =>
+    {
+        useCuenta.setState({ usuarios: { [correo_val]: { ...atleta_prueba(), datos: { ...datos_vacios(), historial: [{ fecha: '2026-11-05', tipo: 'HYROX', titulo: 'Estaciones', duracion_min: 40, tiempo_seg: 2400, sensaciones: 8 }] } } } });
+        vi.mocked(guardar_bloque_bd).mockResolvedValue(false); // Sin conexión al subir
+
+        expect(await sincronizar_hyrox()).toBe(true);
+        const [pendiente_val] = historial_guardado(); // Bloque aún local
+
+        expect(pendiente_val).toMatchObject({ pendiente_nube: true });
+        expect(es_uuid(pendiente_val.id_bloque ?? '')).toBe(true);
+
+        vi.mocked(guardar_bloque_bd).mockResolvedValue(true);
+
+        expect(await sincronizar_hyrox()).toBe(true);
+        expect(guardar_bloque_bd).toHaveBeenLastCalledWith(expect.objectContaining({ id: pendiente_val.id_bloque }));
+    });
+
+    it('quita del historial los bloques que ya no están en la nube', async () =>
+    {
+        const borrado_val: SesionHistorial = { fecha: '2026-11-05', tipo: 'HYROX', titulo: 'Estaciones', duracion_min: 40, tiempo_seg: 2400, sensaciones: 8, id_bloque: '77777777-7777-4777-8777-777777777777' }; // Ya subido y borrado desde otro dispositivo
+        useCuenta.setState({ usuarios: { [correo_val]: { ...atleta_prueba(), datos: { ...datos_vacios(), historial: [borrado_val] } } } });
+
+        expect(await sincronizar_hyrox()).toBe(true);
+        expect(historial_guardado()).toEqual([]);
+        expect(guardar_bloque_bd).not.toHaveBeenCalled();
     });
 });

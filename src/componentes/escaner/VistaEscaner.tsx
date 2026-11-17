@@ -1,7 +1,7 @@
 'use client';
 
 // IMPORTACIONES
-import { useEffect, useRef, useState } from 'react'; // Estado del escaneo
+import { useRef, useState } from 'react'; // Estado del escaneo
 import Boton from '@/componentes/ui/Boton'; // Botones de la marca
 import CampoFormulario, { Selector } from '@/componentes/ui/CampoFormulario'; // Campos
 import EncabezadoVista from '@/componentes/ui/EncabezadoVista'; // Encabezado de la vista
@@ -10,7 +10,7 @@ import { useAtletaActivo } from '@/servicios/cuenta'; // Atleta con sesión
 import { useHoy } from '@/servicios/fecha_actual'; // Fecha de referencia
 import { agregar_ejercicio_escaner, useBorradorActual } from '@/servicios/entrenamiento'; // Añadir a la sesión
 import { validar_archivo_imagen } from '@/servicios/perfil'; // Validación de imagen
-import { analizar_foto } from '@/lib/escaner_simulado'; // Resultado simulado
+import { identificar_maquina_con_ia } from '@/servicios/escaner_ia'; // Identificación con Gemini Flash
 import { maquinas } from '@/datos/maquinas'; // Máquinas reconocidas
 
 // TIPOS
@@ -45,27 +45,17 @@ function SelectorMaquina({ etiqueta, al_elegir }: { etiqueta: string; al_elegir:
 }
 
 // COMPONENTE PRINCIPAL
-// Escáner de máquinas: sube una foto, identifica la máquina (simulado) y propone ejercicios (VIEWS.escaner de legacy)
+// Escáner de máquinas: sube una foto, identifica la máquina con Gemini Flash y propone ejercicios (VIEWS.escaner de legacy)
 export default function VistaEscaner()
 {
     const atleta_val = useAtletaActivo(); // Atleta con sesión
     const hoy_val = useHoy(); // Fecha de referencia
     const borrador_val = useBorradorActual(atleta_val, hoy_val); // Sesión donde se agregan ejercicios
     const [escaneo_val, set_escaneo_val] = useState<Escaneo>(escaneo_inicial); // Estado del escaneo
-    const ref_temporizador = useRef<ReturnType<typeof setTimeout> | null>(null); // Análisis en curso
     const ref_video = useRef<HTMLVideoElement>(null); // Video demostrativo
     const ref_lateral = useRef<HTMLElement>(null); // Tarjeta del video
 
-    // Cancela el análisis pendiente al salir
-    useEffect(() => () =>
-    {
-        if (ref_temporizador.current)
-        {
-            clearTimeout(ref_temporizador.current);
-        }
-    }, []);
-
-    if (!atleta_val || !borrador_val)
+    if (!atleta_val || !borrador_val || atleta_val.disciplina !== 'Hipertrofia')
     {
         return null;
     }
@@ -75,8 +65,8 @@ export default function VistaEscaner()
     const maquina_val = escaneo_val.maquina != null ? maquinas[escaneo_val.maquina] : null; // Máquina detectada
     const con_consejos = escaneo_val.estado === 'espera' || escaneo_val.estado === 'desconocida'; // Mostrar consejos
 
-    // Valida la foto y simula el análisis de 1.1 s
-    function manejar_archivo(evento_val: React.ChangeEvent<HTMLInputElement>)
+    // Valida la foto y analiza la máquina con Gemini Flash
+    async function manejar_archivo(evento_val: React.ChangeEvent<HTMLInputElement>)
     {
         const archivo_val = evento_val.target.files?.[0]; // Foto elegida
 
@@ -95,9 +85,10 @@ export default function VistaEscaner()
         }
 
         set_escaneo_val({ ...escaneo_inicial, estado: 'analizando', url: URL.createObjectURL(archivo_val) });
-        ref_temporizador.current = setTimeout(() =>
+
+        try
         {
-            const resultado_val = analizar_foto(archivo_val.name, archivo_val.size, maquinas.length); // Resultado simulado
+            const resultado_val = await identificar_maquina_con_ia(archivo_val); // Identificación con IA
 
             set_escaneo_val((previo_val) =>
             {
@@ -106,11 +97,41 @@ export default function VistaEscaner()
                     return previo_val;
                 }
 
-                return resultado_val.reconocida
-                    ? { ...previo_val, estado: 'listo', maquina: resultado_val.indice_maquina, confianza: resultado_val.confianza }
-                    : { ...previo_val, estado: 'desconocida' };
+                if (resultado_val.reconocida && resultado_val.indice_maquina !== null)
+                {
+                    return {
+                        ...previo_val,
+                        estado: 'listo',
+                        maquina: resultado_val.indice_maquina,
+                        confianza: resultado_val.confianza,
+                        error: '',
+                    };
+                }
+
+                return {
+                    ...previo_val,
+                    estado: 'desconocida',
+                    confianza: resultado_val.confianza,
+                    error: resultado_val.error ?? '',
+                };
             });
-        }, 1100);
+        }
+        catch
+        {
+            set_escaneo_val((previo_val) =>
+            {
+                if (previo_val.estado !== 'analizando')
+                {
+                    return previo_val;
+                }
+
+                return {
+                    ...previo_val,
+                    estado: 'desconocida',
+                    error: 'Error de conexión al analizar la imagen.',
+                };
+            });
+        }
     }
 
     // Elección manual de la máquina

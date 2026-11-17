@@ -22,6 +22,8 @@ interface PropsMarcoHyrox
 export default function MarcoHyrox({ children }: PropsMarcoHyrox)
 {
     const atleta_val = useAtletaActivo(); // Atleta con sesión
+    const nuevos_coach = atleta_val ? atleta_val.datos.mensajes.filter((mensaje_val) => !mensaje_val.visto).length + atleta_val.datos.videos.filter((video_val) => video_val.estado === 'Calificado' && !video_val.visto).length : 0; // Mensajes y revisiones sin ver
+    const secciones_val = navegacion_hyrox.map((seccion_val) => (seccion_val.href === '/atleta/coach' ? { ...seccion_val, contador: nuevos_coach } : seccion_val)); // Coach con su contador
 
     return (
         <div className="zona-hyrox">
@@ -31,7 +33,7 @@ export default function MarcoHyrox({ children }: PropsMarcoHyrox)
                 <Link className="btn btn-ghost btn-sm" href={atleta_val ? cuenta_atleta(atleta_val.disciplina) : '/atleta/perfil'}>← Volver a mi cuenta</Link>
             </header>
             <div className="shell">
-                <NavegacionLateral secciones={navegacion_hyrox} etiqueta_aria="Navegación HYROX" />
+                <NavegacionLateral secciones={secciones_val} etiqueta_aria="Navegación HYROX" />
                 <VistaAnimada>{children}</VistaAnimada>
             </div>
             <Notificacion estilo="dashboard" />

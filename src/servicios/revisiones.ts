@@ -7,7 +7,7 @@ import { notificar } from '@/estado/useNotificacion'; // Avisos
 import { modificar_activo, modificar_usuario } from '@/servicios/cuenta'; // Escritura de usuarios
 import { usuario_id_actual } from '@/servicios/coach_repositorio'; // Coach de respaldo
 import { borrar_video_bd, calificar_revision_bd, cargar_ejercicio_id_bd, guardar_comentarios_bd, insertar_revision_bd, marcar_revisiones_vistas_bd, subir_video_bd, url_firmada_bd } from '@/servicios/revisiones_repositorio'; // Supabase
-import { cargar_vinculo_atleta_bd } from '@/servicios/vinculos_repositorio'; // Coach activo
+import { vinculo_activo_bd } from '@/servicios/mensajes_repositorio'; // Coach activo
 import { clave_fecha, obtener_hoy } from '@/lib/fechas'; // Fechas
 import { formatear_numero } from '@/lib/formato'; // Formato de números
 import { parsear_tiempo } from '@/lib/formato_tiempo'; // Comentarios por segundo
@@ -21,7 +21,7 @@ export interface DatosVideoNuevo
     peso: number;
     reps: number;
     nota: string;
-    escenario?: 'Fuerza' | 'Running'; // Por defecto, fuerza
+    escenario?: 'Fuerza' | 'Running' | 'HYROX'; // Por defecto, fuerza. HYROX: ejercicio es el nombre de la estación en el catálogo
     carrera_id?: string | null; // Carrera vinculada (running)
 }
 
@@ -132,6 +132,7 @@ export async function enviar_video(atleta: UsuarioAtleta, archivo_val: File, dat
 {
     const escenario_val = datos_val.escenario ?? 'Fuerza'; // Tipo de video
     const es_running = escenario_val === 'Running'; // Sin ejercicio ni peso
+    const es_hyrox = escenario_val === 'HYROX'; // Estación: peso y repeticiones opcionales
     const es_nube = Boolean(atleta.id); // Atleta con cuenta de Supabase
     const id_video = crear_uuid(); // Id de la revisión y del archivo
     let ruta_val: string | null = null; // Ruta en Storage
@@ -139,9 +140,9 @@ export async function enviar_video(atleta: UsuarioAtleta, archivo_val: File, dat
 
     if (es_nube)
     {
-        const vinculo_val = await cargar_vinculo_atleta_bd(atleta.id!); // Coach activo
+        const vinculo_val = await vinculo_activo_bd(atleta.id!); // Coach activo (una solicitud pendiente a otro coach no cuenta)
 
-        if (!vinculo_val || vinculo_val.estado !== 'activa')
+        if (!vinculo_val)
         {
             notificar(aviso_sin_coach, 'aviso');
 
@@ -177,8 +178,8 @@ export async function enviar_video(atleta: UsuarioAtleta, archivo_val: File, dat
             carrera_id: es_running ? datos_val.carrera_id ?? null : null,
             escenario: es_running ? 'running' : 'fuerza',
             video_ruta: ruta_val,
-            peso_kg: es_running ? null : datos_val.peso,
-            reps: es_running ? null : datos_val.reps,
+            peso_kg: es_running || (es_hyrox && !(datos_val.peso > 0)) ? null : datos_val.peso,
+            reps: es_running || (es_hyrox && !(datos_val.reps > 0)) ? null : datos_val.reps,
             nota: datos_val.nota || null,
         }); // Fila de la revisión
 
@@ -211,7 +212,7 @@ export async function enviar_video(atleta: UsuarioAtleta, archivo_val: File, dat
         visto: true,
         archivo: archivo_val.name,
         ruta: ruta_val ?? undefined,
-        escenario: es_running ? 'Running' : 'Fuerza',
+        escenario: escenario_val,
         carrera_id: es_running ? datos_val.carrera_id ?? null : null,
     }; // Video visible al instante
 
