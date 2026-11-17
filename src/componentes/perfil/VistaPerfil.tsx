@@ -78,7 +78,7 @@ export default function VistaPerfil()
             return;
         }
 
-        registrar_medidas(peso_val || null, estatura_val);
+        void registrar_medidas(peso_val || null, estatura_val);
         set_medidas_val({ peso: '', estatura: '' });
     }
 

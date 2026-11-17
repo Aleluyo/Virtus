@@ -7,14 +7,14 @@ import { useRouter } from 'next/navigation'; // Volver a la lista al buscar desd
 import clsx from 'clsx'; // Composición de clases condicionales
 import EncabezadoVista from '@/componentes/ui/EncabezadoVista'; // Encabezado de la vista
 import FichaAtleta from '@/componentes/coaching/FichaAtleta'; // Ficha con pestañas
+import TarjetaVinculos from '@/componentes/coaching/TarjetaVinculos'; // Vincular atletas reales
 import ItemNotificacion from '@/componentes/coaching/ItemNotificacion'; // Notificación
 import { useInterfazCoach } from '@/estado/useInterfazCoach'; // Búsqueda
 import { href_ficha, resumen_cartera, useDatosCoach } from '@/servicios/coach'; // Datos del coach
-import { responder_solicitud } from '@/servicios/vinculos'; // Solicitudes de vínculo
 import { useHoy } from '@/servicios/fecha_actual'; // Fecha de referencia
 import { etiqueta_cumplimiento } from '@/lib/calculos_entrenamiento'; // Etiqueta de cumplimiento
 import { id_cliente } from '@/lib/cuenta'; // ID "VT-xxxx"
-import { formatear_fecha, hace_cuanto } from '@/lib/fechas'; // Fechas
+import { hace_cuanto } from '@/lib/fechas'; // "Hace N d"
 import { iniciales, plural } from '@/lib/formato'; // Iniciales y plurales
 import type { UsuarioAtleta } from '@/tipos/dominio'; // Atleta
 
@@ -90,36 +90,7 @@ export default function VistaAtletas({ correo_atleta }: PropsVistaAtletas)
                             : <p className="muted small" style={{ margin: 0 }}>Sin notificaciones por ahora.</p>}
                     </div>
                 </section>
-                {datos_val.coach.codigo_vinculo ? (
-                    <section className="card">
-                        <div className="row between wrap" style={{ gap: 12 }}>
-                            <div>
-                                <p className="card-t" style={{ margin: 0 }}>Tu código de vínculo</p>
-                                <p className="muted small" style={{ margin: '4px 0 0' }}>Compártelo con tus atletas para que se vinculen contigo.</p>
-                            </div>
-                            <span className="tag neon" style={{ fontSize: 15, letterSpacing: 1 }}>{datos_val.coach.codigo_vinculo}</span>
-                        </div>
-                    </section>
-                ) : null}
-                {datos_val.coach.solicitudes_vinculo?.length ? (
-                    <section className="card">
-                        <p className="card-t">Solicitudes de vínculo</p>
-                        <ul className="list">
-                            {datos_val.coach.solicitudes_vinculo.map((solicitud_val) => (
-                                <li key={solicitud_val.id}>
-                                    <div className="row between wrap" style={{ gap: 8 }}>
-                                        <span><b>{solicitud_val.atleta.nombre}</b> <span className="muted small">quiere vincularte</span></span>
-                                        <span className="row" style={{ gap: 8 }}>
-                                            <button type="button" className="btn btn-primary btn-sm" onClick={() => responder_solicitud(solicitud_val, true)}>Aceptar</button>
-                                            <button type="button" className="btn btn-ghost btn-sm" onClick={() => responder_solicitud(solicitud_val, false)}>Rechazar</button>
-                                        </span>
-                                    </div>
-                                    <small className="muted">Solicitud del {formatear_fecha(solicitud_val.fecha)}</small>
-                                </li>
-                            ))}
-                        </ul>
-                    </section>
-                ) : null}
+                {elegido_val ? null : <TarjetaVinculos rol="coach" />}
                 {elegido_val ? <FichaAtleta atleta={elegido_val} coach={datos_val.coach} hoy={hoy_val} /> : (
                     <section className="card">
                         <div className="row between wrap" style={{ marginBottom: 14 }}>

@@ -7,6 +7,7 @@ import { modificar_activo } from '@/servicios/cuenta'; // Escritura del store
 import { atleta_id_actual } from '@/servicios/running_repositorio'; // Dueño de las filas
 import { cargar_rutinas_bd, cargar_sesiones_bd, guardar_plan_bd, guardar_rutina_bd, guardar_sesion_bd } from '@/servicios/entrenamiento_repositorio'; // Supabase
 import { combinar_historial_fuerza } from '@/lib/entrenamiento_bd'; // Mezcla del historial
+import { sincronizar_borrador } from '@/servicios/entrenamiento'; // Registro a medias
 import { calcular_records, calcular_ultima_vez } from '@/lib/calculos_entrenamiento'; // Récords y última vez
 import { crear_uuid, es_uuid } from '@/lib/numeros'; // Ids de Supabase
 import type { PlanSemanalPropio, Rutina, SesionHistorial, UsuarioAtleta } from '@/tipos/dominio'; // Tipos de dominio
@@ -228,6 +229,7 @@ async function sincronizar_interno(): Promise<boolean>
     }
 
     aplicar_en_store(sesiones_val, rutinas_val.rutinas, rutinas_val.plan);
+    await sincronizar_borrador(atleta_id); // Registro a medias de otro dispositivo
 
     return true;
 }

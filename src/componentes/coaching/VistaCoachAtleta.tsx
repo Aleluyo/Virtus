@@ -7,10 +7,11 @@ import Boton from '@/componentes/ui/Boton'; // Botones de la marca
 import CampoFormulario, { ConUnidad, Selector } from '@/componentes/ui/CampoFormulario'; // Campos
 import EncabezadoVista from '@/componentes/ui/EncabezadoVista'; // Encabezado de la vista
 import MiniaturaVideo from '@/componentes/coaching/MiniaturaVideo'; // Miniatura
+import TarjetaVinculos from '@/componentes/coaching/TarjetaVinculos'; // Vincularse con un coach
 import { useAtletaActivo } from '@/servicios/cuenta'; // Atleta con sesión
 import { enviar_video, marcar_revisiones_vistas, validar_archivo_video } from '@/servicios/revisiones'; // Videos de técnica
 import { sincronizar_revisiones } from '@/servicios/revisiones_sincronizacion'; // Videos de la nube
-import { solicitar_vinculo, terminar_vinculo, useEstadoVinculoAtleta } from '@/servicios/vinculos'; // Vínculo con el coach
+import { useEstadoVinculoAtleta } from '@/servicios/vinculos'; // Vínculo con el coach
 import { catalogo_ejercicios, texto_peso } from '@/lib/calculos_entrenamiento'; // Catálogo y peso
 import { formatear_fecha } from '@/lib/fechas'; // Fecha corta
 import type { Carrera } from '@/tipos/dominio'; // Carrera vinculada
@@ -35,9 +36,7 @@ export default function VistaCoachAtleta()
     const [archivo_val, set_archivo_val] = useState<File | null>(null); // Video elegido
     const [campos_val, set_campos_val] = useState({ ejercicio: '', peso: '', reps: '', carrera_id: '', nota: '' }); // Contexto del video
     const [error_val, set_error_val] = useState({ campo: '', mensaje: '' }); // Error visible
-    const [codigo_val, set_codigo_val] = useState(''); // Código del coach
     const [guardando_val, set_guardando_val] = useState(false); // Evita dobles envíos
-    const [procesando_val, set_procesando_val] = useState(false); // Evita dobles cambios de vínculo
     const atleta_id = atleta_val?.id ?? null; // Id de Supabase
 
     // Al abrir la vista, se cargan las revisiones de la nube y las nuevas quedan vistas
@@ -79,7 +78,6 @@ export default function VistaCoachAtleta()
     const videos_val = atleta_val.datos.videos.slice().sort((a_val, b_val) => b_val.fecha.localeCompare(a_val.fecha)); // Recientes primero
     const vinculo_val = vinculo_estado.vinculo; // Vínculo actual
     const vinculado_val = vinculo_val?.estado === 'activa'; // Puede enviar videos
-    const nombre_coach = vinculo_estado.coach?.nombre ?? 'tu coach'; // Nombre visible
 
     // Valida el archivo al elegirlo
     function elegir_archivo(evento_val: React.ChangeEvent<HTMLInputElement>)
@@ -177,75 +175,11 @@ export default function VistaCoachAtleta()
         }
     }
 
-    // Envía la solicitud con el código del coach
-    async function manejar_vincular(evento_val: React.FormEvent<HTMLFormElement>)
-    {
-        evento_val.preventDefault();
-
-        if (procesando_val)
-        {
-            return;
-        }
-
-        set_procesando_val(true);
-        const solicitado_val = await solicitar_vinculo(atleta, codigo_val); // La base valida el código
-        set_procesando_val(false);
-
-        if (solicitado_val)
-        {
-            set_codigo_val('');
-            vinculo_estado.recargar();
-        }
-    }
-
-    // Cancela la solicitud o termina el vínculo activo
-    async function manejar_terminar()
-    {
-        if (!vinculo_val || procesando_val)
-        {
-            return;
-        }
-
-        set_procesando_val(true);
-        const terminado_val = await terminar_vinculo(vinculo_val, vinculo_val.estado === 'pendiente' ? 'Solicitud cancelada' : 'Vínculo finalizado'); // El atleta puede salir cuando quiera
-        set_procesando_val(false);
-
-        if (terminado_val)
-        {
-            vinculo_estado.recargar();
-        }
-    }
-
     return (
         <>
             <EncabezadoVista antetitulo="Coach" titulo="Videos enviados." entradilla="Envías tu sesión con su contexto y un coach la revisa. VIRTUS te conecta con él; la opinión es suya, no de una IA." />
             <div className="stack">
-                <section className="card">
-                    <p className="card-t" style={{ margin: 0 }}>Mi coach</p>
-                    {vinculo_estado.cargando ? (
-                        <p className="muted small" style={{ margin: '12px 0 0' }}>Cargando tu vínculo…</p>
-                    ) : vinculado_val ? (
-                        <>
-                            <p style={{ margin: '12px 0 0' }}>Estás vinculado con <b>{nombre_coach}</b>. Puedes enviarle videos cuando quieras.</p>
-                            <button type="button" className="btn btn-ghost btn-sm" style={{ marginTop: 14 }} disabled={procesando_val} onClick={manejar_terminar}>{procesando_val ? 'Finalizando…' : 'Finalizar vínculo'}</button>
-                        </>
-                    ) : vinculo_val ? (
-                        <>
-                            <p style={{ margin: '12px 0 0' }}>Tu solicitud para <b>{nombre_coach}</b> está pendiente. Te avisaremos cuando la acepte.</p>
-                            <button type="button" className="btn btn-ghost btn-sm" style={{ marginTop: 14 }} disabled={procesando_val} onClick={manejar_terminar}>{procesando_val ? 'Cancelando…' : 'Cancelar solicitud'}</button>
-                        </>
-                    ) : (
-                        <>
-                            <p className="muted small" style={{ margin: '12px 0 14px' }}>Pídele a tu coach su código de vínculo y escríbelo aquí.</p>
-                            <form className="log-form" noValidate onSubmit={manejar_vincular}>
-                                <CampoFormulario etiqueta="Código de tu coach">
-                                    <input className="input" type="text" maxLength={20} placeholder="A1B2C3D4" autoComplete="off" value={codigo_val} onChange={(evento_val) => set_codigo_val(evento_val.target.value.toUpperCase())} />
-                                </CampoFormulario>
-                                <Boton type="submit" style={{ width: 'max-content' }} disabled={procesando_val}>{procesando_val ? 'Enviando…' : 'Vincularme'}</Boton>
-                            </form>
-                        </>
-                    )}
-                </section>
+                <TarjetaVinculos rol="atleta" onCambio={() => vinculo_estado.recargar()} />
 
                 {vinculado_val ? (
                     <form className="card log-form" id="video-form" noValidate onSubmit={manejar_envio}>
