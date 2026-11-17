@@ -73,8 +73,9 @@ describe('servicios/coach', () =>
     {
         const local_val = atleta_prueba({ id: uuid_atleta, correo: 'ana@test.virtus', nombre: 'Ana Torres', cargado_coach: false }); // Cuenta de este navegador
         const cargada_val = atleta_prueba({ id: uuid_atleta, nombre: 'Ana Torres', cargado_coach: true }); // Copia del coach
-        const otro_val = atleta_prueba({ id: '11111111-1111-4111-8111-111111111111', correo: 'bruno@test.virtus', nombre: 'Bruno Díaz' }); // Otro atleta
-        const usuarios_val: Record<string, UsuarioAtleta | UsuarioCoach> = { [correo_coach]: coach_guardado(), 'ana@test.virtus': local_val, [uuid_atleta]: cargada_val, 'bruno@test.virtus': otro_val }; // Store completo
+        const otro_val = atleta_prueba({ id: '11111111-1111-4111-8111-111111111111', correo: 'bruno@test.virtus', nombre: 'Bruno Díaz', cargado_coach: true }); // Otro atleta del coach
+        const ajeno_val = atleta_prueba({ id: '44444444-4444-4444-8444-444444444444', correo: 'carlos@test.virtus', nombre: 'Carlos Ruiz', cargado_coach: false }); // Cuenta local sin vínculo
+        const usuarios_val: Record<string, UsuarioAtleta | UsuarioCoach> = { [correo_coach]: coach_guardado(), 'ana@test.virtus': local_val, [uuid_atleta]: cargada_val, 'bruno@test.virtus': otro_val, 'carlos@test.virtus': ajeno_val }; // Store completo
 
         const clientes_val = lista_clientes(usuarios_val, correo_coach); // Lista del coach
 

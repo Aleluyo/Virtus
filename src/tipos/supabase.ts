@@ -695,9 +695,11 @@ export type Database = {
           actualizado_en: string
           atleta_id: string
           calificacion: number | null
+          carrera_id: string | null
           coach_id: string | null
           creado_en: string
-          ejercicio_id: string
+          ejercicio_id: string | null
+          escenario: string
           estado: Database["public"]["Enums"]["estado_revision"]
           id: string
           nota: string | null
@@ -713,9 +715,11 @@ export type Database = {
           actualizado_en?: string
           atleta_id: string
           calificacion?: number | null
+          carrera_id?: string | null
           coach_id?: string | null
           creado_en?: string
-          ejercicio_id: string
+          ejercicio_id?: string | null
+          escenario?: string
           estado?: Database["public"]["Enums"]["estado_revision"]
           id?: string
           nota?: string | null
@@ -731,9 +735,11 @@ export type Database = {
           actualizado_en?: string
           atleta_id?: string
           calificacion?: number | null
+          carrera_id?: string | null
           coach_id?: string | null
           creado_en?: string
-          ejercicio_id?: string
+          ejercicio_id?: string | null
+          escenario?: string
           estado?: Database["public"]["Enums"]["estado_revision"]
           id?: string
           nota?: string | null
@@ -746,6 +752,13 @@ export type Database = {
           vista_por_atleta?: boolean
         }
         Relationships: [
+          {
+            foreignKeyName: "revisiones_carrera_id_fkey"
+            columns: ["carrera_id"]
+            isOneToOne: false
+            referencedRelation: "carreras"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "revisiones_atleta_id_fkey"
             columns: ["atleta_id"]

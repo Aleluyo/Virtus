@@ -7,6 +7,7 @@ import { useSearchParams } from 'next/navigation'; // ?pestana= y ?s=
 import clsx from 'clsx'; // Composición de clases condicionales
 import GrupoChips from '@/componentes/ui/GrupoChips'; // Filtro de ángulo
 import FilaVideo from '@/componentes/coaching/FilaVideo'; // Video con retroalimentación
+import PestanaRunning from '@/componentes/coaching/PestanaRunning'; // Running del cliente
 import { useInterfazCoach } from '@/estado/useInterfazCoach'; // Ángulo elegido
 import { notificar } from '@/estado/useNotificacion'; // Avisos
 import { cumplimiento_atleta, eliminar_nota_coach, enviar_mensaje, guardar_nota_coach, href_ficha } from '@/servicios/coach'; // Datos del coach
@@ -49,6 +50,7 @@ interface PropsFichaAtleta
 // VARIABLES
 // Pestañas de la ficha: [clave, texto]; Mensajes viene de la sección aparte de legacy (D5)
 const pestanas_ficha = [['fotos', 'Fotos de Progreso'], ['rutina', 'Rutina y Pesos'], ['video', 'Vídeo y Feedback'], ['mensajes', 'Mensajes']] as const;
+const pestanas_running = [['fotos', 'Fotos de Progreso'], ['running', 'Running'], ['rutina', 'Rutina y Pesos'], ['video', 'Vídeo y Feedback'], ['mensajes', 'Mensajes']] as const;
 const angulos_filtro = ['Todas', 'Frontal', 'Lateral', 'Espalda']; // Filtro de fotos
 
 // FUNCIONES
@@ -281,7 +283,8 @@ export default function FichaAtleta({ atleta, coach, hoy }: PropsFichaAtleta)
 {
     const parametros_val = useSearchParams(); // Pestaña y sesión
     const pestana_param = parametros_val.get('pestana'); // Pestaña pedida
-    const pestana_val = pestanas_ficha.some(([clave_val]) => clave_val === pestana_param) ? pestana_param : 'fotos'; // Pestaña activa
+    const pestanas_val = atleta.disciplina === 'Running' ? pestanas_running : pestanas_ficha; // Running suma su pestaña
+    const pestana_val = pestanas_val.some(([clave_val]) => clave_val === pestana_param) ? pestana_param : 'fotos'; // Pestaña activa
     const mes_val = Math.max(1, Math.floor(dias_entre(fecha_de_clave(atleta.creado), hoy) / 30) + 1); // Mes del plan
 
     return (
@@ -291,12 +294,13 @@ export default function FichaAtleta({ atleta, coach, hoy }: PropsFichaAtleta)
                 <Link className="btn btn-ghost btn-sm" href="/coach/atletas">← Todos los clientes</Link>
             </div>
             <nav className="ftabs" aria-label="Secciones del cliente">
-                {pestanas_ficha.map(([clave_val, texto_val]) => (
+                {pestanas_val.map(([clave_val, texto_val]) => (
                     <Link key={clave_val} className={clsx('ftab', clave_val === pestana_val && 'on')} href={href_ficha(atleta, clave_val)} aria-current={clave_val === pestana_val ? 'page' : undefined}>{texto_val}</Link>
                 ))}
             </nav>
             <div className="ficha-body">
                 {pestana_val === 'fotos' ? <PestanaFotos atleta={atleta} /> : null}
+                {pestana_val === 'running' ? <PestanaRunning atleta={atleta} hoy={hoy} /> : null}
                 {pestana_val === 'rutina' ? <PestanaRutina atleta={atleta} coach={coach} hoy={hoy} sesion_elegida={parametros_val.get('s')} /> : null}
                 {pestana_val === 'video' ? <PestanaVideo atleta={atleta} /> : null}
                 {pestana_val === 'mensajes' ? <PestanaMensajes atleta={atleta} coach={coach} /> : null}

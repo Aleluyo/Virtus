@@ -8,6 +8,7 @@ import { cerrar_sesion, useCuentaHidratada, useUsuarioActivo, verificar_sesion }
 import { sincronizar_running } from '@/servicios/running_sincronizacion'; // Carga de Running desde Supabase
 import { sincronizar_fuerza } from '@/servicios/entrenamiento_sincronizacion'; // Carga de fuerza (sesiones, splits y plan) desde Supabase
 import { sincronizar_coach } from '@/servicios/coach_sincronizacion'; // Carga de atletas vinculados desde Supabase
+import { sincronizar_revisiones } from '@/servicios/revisiones_sincronizacion'; // Carga de videos revisados desde Supabase
 import type { Rol } from '@/tipos/dominio'; // Roles
 
 // TIPOS
@@ -79,7 +80,7 @@ export default function GuardiaSesion({ rol, children }: PropsGuardiaSesion)
             if (valida_val)
             {
                 set_verificada_val(true);
-                await Promise.all([sincronizar_running(), sincronizar_fuerza(), sincronizar_coach()]);
+                await Promise.all([sincronizar_running(), sincronizar_fuerza(), sincronizar_coach(), sincronizar_revisiones()]);
 
                 return;
             }

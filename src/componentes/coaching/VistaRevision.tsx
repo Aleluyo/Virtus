@@ -12,7 +12,8 @@ import FilaHistorial from '@/componentes/entrenamiento/FilaHistorial'; // Sesió
 import { notificar } from '@/estado/useNotificacion'; // Avisos
 import { href_ficha } from '@/servicios/coach'; // Enlace a la ficha
 import { useUsuarios } from '@/servicios/cuenta'; // Cuentas
-import { calificar_video, url_video } from '@/servicios/revisiones'; // Revisión y video local
+import { calificar_video, useUrlVideo } from '@/servicios/revisiones'; // Revisión y video
+import { texto_ritmo } from '@/lib/calculos_running'; // Ritmo de la carrera
 import { formatear_fecha } from '@/lib/fechas'; // Fechas
 import { formatear_kg, formatear_numero } from '@/lib/formato'; // Formato de números
 import { formatear_tiempo, parsear_tiempo } from '@/lib/formato_tiempo'; // Segundos a m:ss
@@ -39,7 +40,9 @@ function RevisionVideo({ atleta, video }: PropsFormularios)
 {
     const router = useRouter(); // Navegación
     const video_ref = useRef<HTMLVideoElement>(null); // Reproductor
-    const url_val = url_video(video.id); // Video subido en esta pestaña
+    const url_val = useUrlVideo(video); // Video local o URL firmada de Supabase
+    const es_running = video.escenario === 'Running'; // Video de running
+    const carrera_val = es_running ? atleta.datos.carreras.find((item_val) => item_val.id === video.carrera_id) : undefined; // Carrera vinculada
     const [notas_val, set_notas_val] = useState<[string, string][]>(() => video.comentarios.map(([tiempo_val, texto_val]) => [tiempo_val, texto_val])); // Comentarios por segundo
     const [segundo_val, set_segundo_val] = useState('0'); // Segundo del comentario
     const [comentario_val, set_comentario_val] = useState(''); // Texto del comentario
@@ -47,6 +50,7 @@ function RevisionVideo({ atleta, video }: PropsFormularios)
     const [general_val, set_general_val] = useState(video.retroalimentacion ?? ''); // Comentario general
     const [calificacion_val, set_calificacion_val] = useState(String(video.calificacion || 3)); // Calificación
     const [error_general, set_error_general] = useState(''); // Error de la retroalimentación
+    const [enviando_val, set_enviando_val] = useState(false); // Evita dobles envíos
 
     // Al pausar o adelantar, el segundo del comentario sigue al video
     function sincronizar_segundo()
@@ -89,9 +93,14 @@ function RevisionVideo({ atleta, video }: PropsFormularios)
     }
 
     // Valida y envía la revisión completa
-    function enviar_revision(evento_val: React.FormEvent<HTMLFormElement>)
+    async function enviar_revision(evento_val: React.FormEvent<HTMLFormElement>)
     {
         evento_val.preventDefault();
+
+        if (enviando_val)
+        {
+            return;
+        }
 
         if (!notas_val.length && general_val.trim().length < 3)
         {
@@ -100,7 +109,15 @@ function RevisionVideo({ atleta, video }: PropsFormularios)
             return;
         }
 
-        calificar_video(atleta.correo, video.id, { retroalimentacion: general_val.trim(), calificacion: Number(calificacion_val), comentarios: notas_val });
+        set_enviando_val(true);
+        const guardado_val = await calificar_video(atleta, video, { retroalimentacion: general_val.trim(), calificacion: Number(calificacion_val), comentarios: notas_val }); // Supabase y store
+        set_enviando_val(false);
+
+        if (!guardado_val)
+        {
+            return;
+        }
+
         notificar(`Enviado a ${atleta.nombre.split(' ')[0]}: aviso en su dashboard y correo`);
         router.push('/coach/bandeja');
     }
@@ -115,10 +132,26 @@ function RevisionVideo({ atleta, video }: PropsFormularios)
                         : video.imagen ? <img src={video.imagen} alt={`Fotograma del video de ${atleta.nombre}`} /> : <span className="rv-empty">Video de ejemplo sin archivo</span>}
                 </div>
                 <RejillaKpi columnas={3} style={{ marginTop: 16 }}>
-                    <div className="stat"><span>Ejercicio</span><b style={{ fontSize: 18, lineHeight: 1.2 }}>{video.ejercicio}</b></div>
-                    <Kpi etiqueta="Peso" valor={video.peso ? formatear_numero(video.peso, video.peso % 1 ? 1 : 0) : '—'} unidad="kg" />
-                    <Kpi etiqueta="Repeticiones" valor={video.reps || '—'} />
+                    <div className="stat"><span>{es_running ? 'Carrera' : 'Ejercicio'}</span><b style={{ fontSize: 18, lineHeight: 1.2 }}>{video.ejercicio}</b></div>
+                    {es_running ? (
+                        <>
+                            <Kpi etiqueta="Distancia" valor={carrera_val ? formatear_numero(carrera_val.km, 2) : '—'} unidad="km" />
+                            <Kpi etiqueta="Tiempo" valor={carrera_val ? formatear_tiempo(carrera_val.tiempo_seg) : '—'} />
+                        </>
+                    ) : (
+                        <>
+                            <Kpi etiqueta="Peso" valor={video.peso ? formatear_numero(video.peso, video.peso % 1 ? 1 : 0) : '—'} unidad="kg" />
+                            <Kpi etiqueta="Repeticiones" valor={video.reps || '—'} />
+                        </>
+                    )}
                 </RejillaKpi>
+                {es_running && carrera_val ? (
+                    <p className="muted small" style={{ margin: '12px 0 0' }}>
+                        {formatear_fecha(carrera_val.fecha)} · {texto_ritmo(carrera_val.tiempo_seg, carrera_val.km)} /km · Sensaciones {carrera_val.sensaciones}/10
+                        {carrera_val.pulso ? ` · ${carrera_val.pulso} lpm` : ''}
+                        {carrera_val.calorias ? ` · ${formatear_numero(carrera_val.calorias)} kcal` : ''}
+                    </p>
+                ) : null}
                 {video.nota ? <p className="muted" style={{ margin: '16px 0 0', lineHeight: 1.5 }}>Nota del atleta: «{video.nota}»</p> : null}
             </section>
             <form className="card log-form" noValidate onSubmit={agregar_comentario}>
@@ -146,7 +179,7 @@ function RevisionVideo({ atleta, video }: PropsFormularios)
                     <GrupoPildoras nombre="score" opciones={calificaciones_val} valor={calificacion_val} al_cambiar={set_calificacion_val} />
                 </fieldset>
                 <p className="form-msg" role="status" aria-live="polite">{error_general}</p>
-                <button className="btn btn-primary" type="submit" style={{ width: 'max-content' }}>{video.estado === 'Calificado' ? 'Actualizar retroalimentación' : 'Enviar retroalimentación'}</button>
+                <button className="btn btn-primary" type="submit" style={{ width: 'max-content' }} disabled={enviando_val}>{enviando_val ? 'Enviando…' : video.estado === 'Calificado' ? 'Actualizar retroalimentación' : 'Enviar retroalimentación'}</button>
                 <p className="muted small">El cliente recibe un aviso en su dashboard y un correo.</p>
             </form>
         </div>
@@ -189,10 +222,14 @@ export default function VistaRevision({ id_revision }: PropsVistaRevision)
                     <section className="card">
                         <p className="card-t">Historial de {atleta_val.nombre.split(' ')[0]}</p>
                         <div className="profile-tags" style={{ margin: '0 0 16px' }}><span className="tag neon">{atleta_val.disciplina}</span><span className="tag">{atleta_val.nivel}</span><span className="tag">{atleta_val.objetivo}</span></div>
-                        <p className="muted small" style={{ marginBottom: 16 }}>{record_val ? <>Mejor marca en {video_val.ejercicio}: <b style={{ color: 'var(--color-texto)' }}>{formatear_kg(record_val.valor)}</b></> : `Sin marca registrada en ${video_val.ejercicio}.`}</p>
+                        <p className="muted small" style={{ marginBottom: 16 }}>
+                            {video_val.escenario === 'Running'
+                                ? <>Carreras registradas: <b style={{ color: 'var(--color-texto)' }}>{atleta_val.datos.carreras.length}</b></>
+                                : record_val ? <>Mejor marca en {video_val.ejercicio}: <b style={{ color: 'var(--color-texto)' }}>{formatear_kg(record_val.valor)}</b></> : `Sin marca registrada en ${video_val.ejercicio}.`}
+                        </p>
                         <p className="card-t" style={{ margin: '0 0 4px' }}>Últimas sesiones</p>
                         {sesiones_val.length ? <ul className="list">{sesiones_val.map((sesion_val) => <FilaHistorial key={sesion_val.fecha + sesion_val.titulo} sesion={sesion_val} />)}</ul> : <p className="empty">Sin sesiones.</p>}
-                        <Link className="btn btn-ghost btn-sm" href={href_ficha(atleta_val, 'rutina')} style={{ marginTop: 16 }}>Ver ficha completa</Link>
+                        <Link className="btn btn-ghost btn-sm" href={href_ficha(atleta_val, video_val.escenario === 'Running' ? 'running' : 'rutina')} style={{ marginTop: 16 }}>Ver ficha completa</Link>
                     </section>
                 </aside>
             </div>

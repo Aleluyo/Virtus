@@ -181,6 +181,9 @@ export interface VideoTecnica
     archivo?: string;
     retroalimentacion?: string;
     revisado?: string;
+    ruta?: string; // Ruta del video en Supabase Storage
+    escenario?: 'Fuerza' | 'Running';
+    carrera_id?: string | null; // Carrera vinculada a un video de running
 }
 
 export interface Mensaje
@@ -266,6 +269,17 @@ export interface UsuarioCoach extends UsuarioBase
     especialidad: Especialidad;
     preferencias?: Partial<PreferenciasCoach>;
     notificaciones_vistas?: string[];
+    codigo_vinculo?: string; // Código que comparte con sus atletas
+    solicitudes_vinculo?: SolicitudVinculo[]; // Atletas que pidieron vincularse
+}
+
+// Solicitud de vínculo pendiente que ve el coach
+export interface SolicitudVinculo
+{
+    id: string;
+    atleta: UsuarioAtleta;
+    iniciado_por: string;
+    fecha: string;
 }
 
 export type Usuario = UsuarioAtleta | UsuarioCoach;

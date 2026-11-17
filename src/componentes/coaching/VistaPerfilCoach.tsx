@@ -53,6 +53,15 @@ export default function VistaPerfilCoach()
             <EncabezadoVista antetitulo="Coach" titulo="Perfil" />
             <div className="stack" style={{ maxWidth: 760 }}>
                 <TarjetaPerfil nombre={coach.nombre} correo={coach.correo} foto={coach.foto} etiquetas={[{ texto: 'Coach', destacada: true }, { texto: coach.especialidad || 'Fuerza' }]} />
+                <section className="card">
+                    <div className="row between wrap" style={{ gap: 12 }}>
+                        <div>
+                            <p className="card-t" style={{ margin: 0 }}>Código de vínculo</p>
+                            <p className="muted small" style={{ margin: '4px 0 0' }}>Compártelo con tus atletas para que te encuentren.</p>
+                        </div>
+                        <span className="tag neon" style={{ fontSize: 15, letterSpacing: 1 }}>{coach.codigo_vinculo ?? '—'}</span>
+                    </div>
+                </section>
                 <RejillaKpi columnas={3}>
                     <Kpi etiqueta="Clientes" valor={datos_val.clientes.length} />
                     <Kpi etiqueta="Pendientes" valor={datos_val.pendientes} />

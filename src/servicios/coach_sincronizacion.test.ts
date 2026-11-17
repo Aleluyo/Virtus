@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'; // Pru
 import { useCuenta } from '@/estado/useCuenta'; // Cuentas y sesión
 import { useNotificacion } from '@/estado/useNotificacion'; // Avisos
 import { cargar_atletas_bd, cargar_avisos_bd, cargar_carreras_bd, cargar_preferencias_bd, cargar_rutinas_bd, cargar_sesiones_bd, cargar_vinculos_bd, usuario_id_actual } from '@/servicios/coach_repositorio'; // Persistencia simulada
+import { cargar_revisiones_bd } from '@/servicios/revisiones_repositorio'; // Revisiones simuladas
+import { cargar_codigo_vinculo_bd, cargar_solicitudes_vinculo_bd } from '@/servicios/vinculos_repositorio'; // Vínculos simulados
 import { sincronizar_coach } from './coach_sincronizacion'; // Servicio a probar
 import type { DatosAtleta, UsuarioAtleta, UsuarioCoach } from '@/tipos/dominio'; // Tipos de dominio
 
@@ -17,6 +19,15 @@ vi.mock('@/servicios/coach_repositorio', () => ({
     cargar_rutinas_bd: vi.fn(),
     cargar_preferencias_bd: vi.fn(),
     cargar_avisos_bd: vi.fn(),
+}));
+
+vi.mock('@/servicios/vinculos_repositorio', () => ({
+    cargar_solicitudes_vinculo_bd: vi.fn(),
+    cargar_codigo_vinculo_bd: vi.fn(),
+}));
+
+vi.mock('@/servicios/revisiones_repositorio', () => ({
+    cargar_revisiones_bd: vi.fn(),
 }));
 
 // VARIABLES
@@ -65,6 +76,9 @@ describe('servicios/coach_sincronizacion', () =>
         vi.mocked(cargar_rutinas_bd).mockResolvedValue(new Map());
         vi.mocked(cargar_preferencias_bd).mockResolvedValue({ videos: true, entrenos: true, alertas: true, inactividad: 5 });
         vi.mocked(cargar_avisos_bd).mockResolvedValue([]);
+        vi.mocked(cargar_solicitudes_vinculo_bd).mockResolvedValue([]);
+        vi.mocked(cargar_codigo_vinculo_bd).mockResolvedValue('ABC123');
+        vi.mocked(cargar_revisiones_bd).mockResolvedValue(new Map());
     });
 
     afterEach(() =>
@@ -78,11 +92,13 @@ describe('servicios/coach_sincronizacion', () =>
     {
         const sesion_val = { fecha: '2026-10-01', tipo: 'Fuerza' as const, titulo: 'Fuerza A', duracion_min: 50, sensaciones: 8, series: 3, ejercicios: [{ nombre: 'Sentadilla', series_hechas: 3, reps: 5, peso: 100, peso_asignado: 100, reps_objetivo: '5', series: [{ peso_asignado: 100, peso: 100, reps: 5 }] }] }; // Sesión de la nube
         const carrera_val = { id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', fecha: '2026-10-10', km: 8, tiempo_seg: 2400, pulso: 150, titulo: 'Rodaje', tipo: 'Rodaje' as const, calorias: 576, calorias_auto: true, notas: '', sensaciones: 8 }; // Carrera de la nube
+        const video_val = { id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', fecha: '2026-10-11', ejercicio: 'Rodaje', peso: 0, reps: 0, estado: 'Pendiente' as const, calificacion: 0, comentarios: [], imagen: null, visto: false, ruta: `${uuid_atleta}/video.mp4`, escenario: 'Running' as const, carrera_id: carrera_val.id }; // Revisión de la nube
         const rutina_val = { id: 'rrrrrrrr-rrrr-4rrr-8rrr-rrrrrrrrrrrr', nombre: 'Upper A', tipo: 'Upper Body' as const, ejercicios: [] }; // Split de la nube
         const plan_val = [rutina_val.id, null, null, null, null, null, null]; // Plan semanal
         vi.mocked(cargar_sesiones_bd).mockResolvedValue(new Map([[uuid_atleta, [sesion_val]]]));
         vi.mocked(cargar_carreras_bd).mockResolvedValue(new Map([[uuid_atleta, [carrera_val]]]));
         vi.mocked(cargar_rutinas_bd).mockResolvedValue(new Map([[uuid_atleta, { rutinas: [rutina_val], plan: plan_val }]]));
+        vi.mocked(cargar_revisiones_bd).mockResolvedValue(new Map([[uuid_atleta, [video_val]]]));
         vi.mocked(cargar_preferencias_bd).mockResolvedValue({ videos: false, entrenos: true, alertas: false, inactividad: 9 });
         vi.mocked(cargar_avisos_bd).mockResolvedValue(['v:ana:1']);
 
@@ -92,6 +108,7 @@ describe('servicios/coach_sincronizacion', () =>
 
         expect(atleta_val.cargado_coach).toBe(true);
         expect(atleta_val.datos.carreras).toEqual([carrera_val]);
+        expect(atleta_val.datos.videos).toEqual([video_val]);
         expect(atleta_val.datos.rutinas).toEqual([rutina_val]);
         expect(atleta_val.datos.plan_semanal).toEqual(plan_val);
         expect(atleta_val.datos.historial.map((item_val) => item_val.tipo)).toEqual(['Fuerza', 'Running']);
@@ -100,6 +117,8 @@ describe('servicios/coach_sincronizacion', () =>
         expect(coach_val.id).toBe(uuid_coach);
         expect(coach_val.preferencias).toEqual({ videos: false, entrenos: true, alertas: false, inactividad: 9, fotos: true });
         expect(coach_val.notificaciones_vistas).toEqual(['v:ana:1']);
+        expect(coach_val.codigo_vinculo).toBe('ABC123');
+        expect(coach_val.solicitudes_vinculo).toEqual([]);
     });
 
     it('quita los atletas de ejemplo y los que ya no están vinculados', async () =>
@@ -123,6 +142,7 @@ describe('servicios/coach_sincronizacion', () =>
         const video_val = { id: 'v1', fecha: '2026-10-03', ejercicio: 'Sentadilla', peso: 100, reps: 5, estado: 'Pendiente' as const, calificacion: 0, comentarios: [], imagen: null, visto: false }; // Video local
         const local_val = atleta_prueba({ id: uuid_atleta, cargado_coach: true }, { videos: [video_val], notas_coach: [nota_val], mensajes: [{ id: 'm1', fecha: '2026-10-03', de: 'Coach', texto: 'Bien', visto: false }], plan_semanal: ['rrrrrrrr-rrrr-4rrr-8rrr-rrrrrrrrrrrr'] }); // Copia anterior
         useCuenta.setState({ usuarios: { [correo_coach]: coach_prueba(), [uuid_atleta]: local_val } });
+        vi.mocked(cargar_revisiones_bd).mockResolvedValue(null); // Sin lectura de la nube: se conserva lo local
 
         expect(await sincronizar_coach()).toBe(true);
         const datos_val = atleta_guardado().datos; // Datos nuevos

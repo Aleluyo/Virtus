@@ -71,7 +71,7 @@ export function lista_clientes(usuarios_val: Record<string, Usuario>, correo_coa
 
     for (const usuario_val of Object.values(usuarios_val))
     {
-        if (usuario_val.correo === correo_coach || usuario_val.rol !== 'atleta' || !usuario_val.datos.historial)
+        if (usuario_val.correo === correo_coach || usuario_val.rol !== 'atleta' || !usuario_val.datos.historial || !usuario_val.cargado_coach)
         {
             continue;
         }
@@ -114,7 +114,7 @@ export function eventos_coach(clientes_val: UsuarioAtleta[], preferencias_val: P
         {
             for (const video_val of atleta_val.datos.videos.filter((item_val) => item_val.estado === 'Pendiente'))
             {
-                eventos_val.push({ id: `v:${atleta_val.correo}:${video_val.id}`, tipo: 'video', fecha: video_val.fecha, atleta: atleta_val, texto: `${atleta_val.nombre} envió un video de ${video_val.ejercicio}`, detalle: `${texto_peso(video_val.peso)}${video_val.reps ? ` · ${video_val.reps} reps` : ''}`, href: href_ficha(atleta_val, 'video') });
+                eventos_val.push({ id: `v:${atleta_val.correo}:${video_val.id}`, tipo: 'video', fecha: video_val.fecha, atleta: atleta_val, texto: `${atleta_val.nombre} envió un video de ${video_val.ejercicio}`, detalle: video_val.escenario === 'Running' ? 'Video de running' : `${texto_peso(video_val.peso)}${video_val.reps ? ` · ${video_val.reps} reps` : ''}`, href: href_ficha(atleta_val, 'video') });
             }
         }
 

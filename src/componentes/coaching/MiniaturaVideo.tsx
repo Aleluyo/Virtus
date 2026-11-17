@@ -1,6 +1,6 @@
 // IMPORTACIONES
 import Image from 'next/image'; // Imagen optimizada
-import { url_video } from '@/servicios/revisiones'; // Video subido en esta pestaña
+import { useUrlVideo } from '@/servicios/revisiones'; // Video local o firmado
 import type { VideoTecnica } from '@/tipos/dominio'; // Video de técnica
 
 // TIPOS
@@ -13,7 +13,7 @@ interface PropsMiniaturaVideo
 // Miniatura del video: el archivo subido, su imagen de ejemplo o vacío (thumb de legacy)
 export default function MiniaturaVideo({ video }: PropsMiniaturaVideo)
 {
-    const url_val = url_video(video.id); // Video local si existe
+    const url_val = useUrlVideo(video); // Video local o URL firmada de Supabase
 
     return (
         <div className="thumb">

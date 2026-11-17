@@ -20,6 +20,14 @@ export async function guardar_carrera_bd(carrera_val: Carrera, atleta_id: string
     return !error;
 }
 
+// Corrige una carrera existente del atleta (el coach no puede crear carreras nuevas)
+export async function actualizar_carrera_bd(carrera_val: Carrera, atleta_id: string): Promise<boolean>
+{
+    const { error } = await obtener_supabase().from('carreras').update(carrera_a_bd(carrera_val, atleta_id)).eq('id', carrera_val.id).eq('atleta_id', atleta_id); // Solo la carrera indicada
+
+    return !error;
+}
+
 // Elimina una carrera del atleta
 export async function eliminar_carrera_bd(id_carrera: string, atleta_id: string): Promise<boolean>
 {

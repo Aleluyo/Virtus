@@ -5,11 +5,14 @@ import { notificar } from '@/estado/useNotificacion'; // Avisos
 import { useCuenta } from '@/estado/useCuenta'; // Cuenta activa
 import { modificar_activo } from '@/servicios/cuenta'; // Escritura del store
 import { cargar_atletas_bd, cargar_avisos_bd, cargar_carreras_bd, cargar_preferencias_bd, cargar_rutinas_bd, cargar_sesiones_bd, cargar_vinculos_bd, usuario_id_actual } from '@/servicios/coach_repositorio'; // Supabase
+import { cargar_codigo_vinculo_bd, cargar_solicitudes_vinculo_bd } from '@/servicios/vinculos_repositorio'; // Vínculos
+import { cargar_revisiones_bd } from '@/servicios/revisiones_repositorio'; // Videos de técnica
 import { historial_desde_nube } from '@/lib/coach_bd'; // Historial del atleta
+import { clave_fecha } from '@/lib/fechas'; // Fechas
 import { calcular_records, calcular_ultima_vez } from '@/lib/calculos_entrenamiento'; // Récords y última vez
 import type { PreferenciasCoachBd } from '@/servicios/coach_repositorio'; // Preferencias de la nube
 import type { RutinasNube } from '@/servicios/entrenamiento_repositorio'; // Splits y plan
-import type { Carrera, DatosAtleta, SesionHistorial, Usuario, UsuarioAtleta, UsuarioCoach } from '@/tipos/dominio'; // Tipos de dominio
+import type { Carrera, DatosAtleta, SesionHistorial, SolicitudVinculo, Usuario, UsuarioAtleta, UsuarioCoach, VideoTecnica } from '@/tipos/dominio'; // Tipos de dominio
 
 // VARIABLES
 const aviso_carga = 'No se pudieron cargar tus atletas desde la nube.';
@@ -23,7 +26,7 @@ function primero<T>(listas_val: T[][]): T[]
 }
 
 // Deja en el store los atletas vinculados al coach con lo que hay en Supabase
-function aplicar_atletas(atletas_val: UsuarioAtleta[], sesiones_val: Map<string, SesionHistorial[]>, carreras_val: Map<string, Carrera[]>, rutinas_val: Map<string, RutinasNube>)
+function aplicar_atletas(atletas_val: UsuarioAtleta[], sesiones_val: Map<string, SesionHistorial[]>, carreras_val: Map<string, Carrera[]>, rutinas_val: Map<string, RutinasNube>, revisiones_val: Map<string, VideoTecnica[]> | null)
 {
     const estado_val = useCuenta.getState(); // Estado actual
     const vinculados_val = new Set(atletas_val.map((atleta_val) => atleta_val.correo)); // Atletas de la nube
@@ -61,7 +64,7 @@ function aplicar_atletas(atletas_val: UsuarioAtleta[], sesiones_val: Map<string,
             records: calcular_records(historial_val, []),
             ultima_vez: calcular_ultima_vez(historial_val, datos_previos[0]?.ultima_vez ?? {}),
             rutinas: rutinas_nube?.rutinas ?? [],
-            videos: primero(datos_previos.map((datos_item) => datos_item.videos)),
+            videos: revisiones_val ? revisiones_val.get(atleta_id) ?? [] : primero(datos_previos.map((datos_item) => datos_item.videos)),
             fotos: primero(datos_previos.map((datos_item) => datos_item.fotos)),
             mensajes: primero(datos_previos.map((datos_item) => datos_item.mensajes)),
             notas_coach: primero(datos_previos.map((datos_item) => datos_item.notas_coach ?? [])),
@@ -85,8 +88,8 @@ function aplicar_atletas(atletas_val: UsuarioAtleta[], sesiones_val: Map<string,
     useCuenta.setState({ usuarios: usuarios_val });
 }
 
-// Guarda en el coach lo que vive en Supabase (id, preferencias y avisos leídos)
-function aplicar_coach(coach_id: string, preferencias_val: PreferenciasCoachBd | null, avisos_val: string[] | null)
+// Guarda en el coach lo que vive en Supabase (id, preferencias, avisos, código y solicitudes)
+function aplicar_coach(coach_id: string, preferencias_val: PreferenciasCoachBd | null, avisos_val: string[] | null, codigo_val: string | null, solicitudes_val: SolicitudVinculo[])
 {
     modificar_activo<UsuarioCoach>((copia_val) =>
     {
@@ -101,6 +104,13 @@ function aplicar_coach(coach_id: string, preferencias_val: PreferenciasCoachBd |
         {
             copia_val.notificaciones_vistas = avisos_val;
         }
+
+        if (codigo_val)
+        {
+            copia_val.codigo_vinculo = codigo_val;
+        }
+
+        copia_val.solicitudes_vinculo = solicitudes_val;
     });
 }
 
@@ -123,9 +133,13 @@ async function sincronizar_interno(): Promise<boolean>
         return false;
     }
 
-    const vinculos_val = await cargar_vinculos_bd(coach_id); // Atletas con vínculo activo
+    const [vinculos_val, solicitudes_val, codigo_val] = await Promise.all([
+        cargar_vinculos_bd(coach_id), // Atletas con vínculo activo
+        cargar_solicitudes_vinculo_bd(coach_id), // Solicitudes pendientes
+        cargar_codigo_vinculo_bd(coach_id), // Código para compartir
+    ]);
 
-    if (!vinculos_val)
+    if (!vinculos_val || !solicitudes_val)
     {
         notificar(aviso_carga, 'aviso');
 
@@ -133,24 +147,37 @@ async function sincronizar_interno(): Promise<boolean>
     }
 
     const ids_val = [...new Set(vinculos_val.map((vinculo_val) => vinculo_val.atleta_id))]; // Atletas sin repetir
-    const [atletas_val, sesiones_val, carreras_val, rutinas_val, preferencias_val, avisos_val] = await Promise.all([
+    const ids_solicitudes = [...new Set(solicitudes_val.map((solicitud_val) => solicitud_val.atleta_id))]; // Solicitudes sin repetir
+    const [atletas_val, atletas_solicitudes, sesiones_val, carreras_val, rutinas_val, revisiones_val, preferencias_val, avisos_val] = await Promise.all([
         cargar_atletas_bd(ids_val),
+        cargar_atletas_bd(ids_solicitudes),
         cargar_sesiones_bd(ids_val),
         cargar_carreras_bd(ids_val),
         cargar_rutinas_bd(ids_val),
+        cargar_revisiones_bd(ids_val),
         cargar_preferencias_bd(coach_id),
         cargar_avisos_bd(coach_id),
     ]); // Todo en paralelo
 
-    if (!atletas_val || !sesiones_val || !carreras_val || !rutinas_val)
+    if (!atletas_val || !atletas_solicitudes || !sesiones_val || !carreras_val || !rutinas_val)
     {
         notificar(aviso_carga, 'aviso');
 
         return false;
     }
 
-    aplicar_atletas(atletas_val, sesiones_val, carreras_val, rutinas_val);
-    aplicar_coach(coach_id, preferencias_val, avisos_val);
+    const por_id = new Map(atletas_solicitudes.map((atleta_val) => [atleta_val.id, atleta_val])); // Perfil de cada solicitud
+    const solicitudes_visible: SolicitudVinculo[] = solicitudes_val.flatMap((solicitud_val) =>
+    {
+        const atleta_val = por_id.get(solicitud_val.atleta_id); // Atleta que pidió el vínculo
+
+        return atleta_val
+            ? [{ id: solicitud_val.id, atleta: atleta_val, iniciado_por: solicitud_val.iniciado_por, fecha: clave_fecha(new Date(solicitud_val.creado_en)) }]
+            : [];
+    });
+
+    aplicar_atletas(atletas_val, sesiones_val, carreras_val, rutinas_val, revisiones_val);
+    aplicar_coach(coach_id, preferencias_val, avisos_val, codigo_val, solicitudes_visible);
 
     return true;
 }

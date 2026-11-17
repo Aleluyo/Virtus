@@ -9,39 +9,77 @@ import EncabezadoVista from '@/componentes/ui/EncabezadoVista'; // Encabezado de
 import MiniaturaVideo from '@/componentes/coaching/MiniaturaVideo'; // Miniatura
 import { useAtletaActivo } from '@/servicios/cuenta'; // Atleta con sesión
 import { enviar_video, marcar_revisiones_vistas, validar_archivo_video } from '@/servicios/revisiones'; // Videos de técnica
+import { sincronizar_revisiones } from '@/servicios/revisiones_sincronizacion'; // Videos de la nube
+import { solicitar_vinculo, terminar_vinculo, useEstadoVinculoAtleta } from '@/servicios/vinculos'; // Vínculo con el coach
 import { catalogo_ejercicios, texto_peso } from '@/lib/calculos_entrenamiento'; // Catálogo y peso
 import { formatear_fecha } from '@/lib/fechas'; // Fecha corta
+import type { Carrera } from '@/tipos/dominio'; // Carrera vinculada
 
 // VARIABLES
 const texto_archivo_base = 'MP4, MOV o WEBM · máximo 200 MB. De lado y de cuerpo completo.'; // Ayuda del selector de archivo
 
+// FUNCIONES
+// Texto de una carrera para el selector del video ("12 oct · Rodaje · 8 km")
+function texto_carrera(carrera_val: Carrera)
+{
+    return `${formatear_fecha(carrera_val.fecha)} · ${carrera_val.titulo} · ${carrera_val.km} km`;
+}
+
 // COMPONENTE PRINCIPAL
-// Envío de videos al coach y sus revisiones (VIEWS.coach de legacy)
+// Envío de videos al coach, sus revisiones y el vínculo con el coach (VIEWS.coach de legacy)
 export default function VistaCoachAtleta()
 {
     const atleta_val = useAtletaActivo(); // Atleta con sesión
+    const vinculo_estado = useEstadoVinculoAtleta(atleta_val); // Vínculo pendiente o activo
     const ref_archivo = useRef<HTMLInputElement>(null); // Input de archivo
     const [archivo_val, set_archivo_val] = useState<File | null>(null); // Video elegido
-    const [campos_val, set_campos_val] = useState({ ejercicio: '', peso: '', reps: '', nota: '' }); // Contexto del video
+    const [campos_val, set_campos_val] = useState({ ejercicio: '', peso: '', reps: '', carrera_id: '', nota: '' }); // Contexto del video
     const [error_val, set_error_val] = useState({ campo: '', mensaje: '' }); // Error visible
+    const [codigo_val, set_codigo_val] = useState(''); // Código del coach
+    const [guardando_val, set_guardando_val] = useState(false); // Evita dobles envíos
+    const [procesando_val, set_procesando_val] = useState(false); // Evita dobles cambios de vínculo
+    const atleta_id = atleta_val?.id ?? null; // Id de Supabase
 
-    // Al abrir la vista, las revisiones nuevas quedan vistas (BIND.coach de legacy)
+    // Al abrir la vista, se cargan las revisiones de la nube y las nuevas quedan vistas
     useEffect(() =>
     {
-        if (atleta_val?.datos.videos.some((video_val) => video_val.visto === false))
+        if (!atleta_id)
         {
-            marcar_revisiones_vistas();
+            return;
         }
-    }, [atleta_val]);
+
+        let vigente_val = true; // Evita actualizar un componente desmontado
+
+        (async () =>
+        {
+            const cargado_val = await sincronizar_revisiones(); // Videos guardados en Supabase
+
+            if (vigente_val && cargado_val)
+            {
+                await marcar_revisiones_vistas(atleta_id);
+            }
+        })();
+
+        return () =>
+        {
+            vigente_val = false;
+        };
+    }, [atleta_id]);
 
     if (!atleta_val)
     {
         return null;
     }
 
+    const atleta = atleta_val; // Atleta ya validado (los manejadores conservan el tipo)
+    const es_running = atleta.disciplina === 'Running'; // Sin ejercicio, peso ni reps
     const catalogo_val = catalogo_ejercicios(atleta_val); // Ejercicios disponibles
     const ejercicio_val = campos_val.ejercicio || catalogo_val[0]; // Ejercicio elegido
+    const carreras_val = atleta_val.datos.carreras.slice().sort((a_val, b_val) => b_val.fecha.localeCompare(a_val.fecha)); // Recientes primero
     const videos_val = atleta_val.datos.videos.slice().sort((a_val, b_val) => b_val.fecha.localeCompare(a_val.fecha)); // Recientes primero
+    const vinculo_val = vinculo_estado.vinculo; // Vínculo actual
+    const vinculado_val = vinculo_val?.estado === 'activa'; // Puede enviar videos
+    const nombre_coach = vinculo_estado.coach?.nombre ?? 'tu coach'; // Nombre visible
 
     // Valida el archivo al elegirlo
     function elegir_archivo(evento_val: React.ChangeEvent<HTMLInputElement>)
@@ -63,9 +101,14 @@ export default function VistaCoachAtleta()
     }
 
     // Valida y envía el video
-    function manejar_envio(evento_val: React.FormEvent)
+    async function manejar_envio(evento_val: React.FormEvent)
     {
         evento_val.preventDefault();
+
+        if (guardando_val)
+        {
+            return;
+        }
 
         if (!archivo_val)
         {
@@ -75,7 +118,6 @@ export default function VistaCoachAtleta()
         }
 
         const mensaje_val = validar_archivo_video(archivo_val); // Revisión final
-        const reps_val = parseInt(campos_val.reps, 10); // Repeticiones
 
         if (mensaje_val)
         {
@@ -84,16 +126,50 @@ export default function VistaCoachAtleta()
             return;
         }
 
-        if (!(reps_val >= 1))
+        if (es_running)
         {
-            set_error_val({ campo: 'reps', mensaje: 'Indica cuántas repeticiones hiciste.' });
+            const carrera_val = carreras_val.find((item_val) => item_val.id === campos_val.carrera_id) ?? null; // Carrera elegida
 
-            return;
+            set_guardando_val(true);
+            const enviado_val = await enviar_video(atleta, archivo_val, {
+                ejercicio: carrera_val?.titulo ?? 'Running',
+                peso: 0,
+                reps: 0,
+                nota: campos_val.nota.trim(),
+                escenario: 'Running',
+                carrera_id: carrera_val?.id ?? null,
+            }); // Video de running
+            set_guardando_val(false);
+
+            if (!enviado_val)
+            {
+                return;
+            }
+        }
+        else
+        {
+            const reps_val = parseInt(campos_val.reps, 10); // Repeticiones
+
+            if (!(reps_val >= 1))
+            {
+                set_error_val({ campo: 'reps', mensaje: 'Indica cuántas repeticiones hiciste.' });
+
+                return;
+            }
+
+            set_guardando_val(true);
+            const enviado_val = await enviar_video(atleta, archivo_val, { ejercicio: ejercicio_val, peso: parseFloat(campos_val.peso) || 0, reps: reps_val, nota: campos_val.nota.trim(), escenario: 'Fuerza' }); // Video de fuerza
+            set_guardando_val(false);
+
+            if (!enviado_val)
+            {
+                return;
+            }
         }
 
-        enviar_video(archivo_val, { ejercicio: ejercicio_val, peso: parseFloat(campos_val.peso) || 0, reps: reps_val, nota: campos_val.nota.trim() });
         set_archivo_val(null);
-        set_campos_val({ ejercicio: '', peso: '', reps: '', nota: '' });
+        set_campos_val({ ejercicio: '', peso: '', reps: '', carrera_id: '', nota: '' });
+        set_error_val({ campo: '', mensaje: '' });
 
         if (ref_archivo.current)
         {
@@ -101,36 +177,118 @@ export default function VistaCoachAtleta()
         }
     }
 
+    // Envía la solicitud con el código del coach
+    async function manejar_vincular(evento_val: React.FormEvent<HTMLFormElement>)
+    {
+        evento_val.preventDefault();
+
+        if (procesando_val)
+        {
+            return;
+        }
+
+        set_procesando_val(true);
+        const solicitado_val = await solicitar_vinculo(atleta, codigo_val); // La base valida el código
+        set_procesando_val(false);
+
+        if (solicitado_val)
+        {
+            set_codigo_val('');
+            vinculo_estado.recargar();
+        }
+    }
+
+    // Cancela la solicitud o termina el vínculo activo
+    async function manejar_terminar()
+    {
+        if (!vinculo_val || procesando_val)
+        {
+            return;
+        }
+
+        set_procesando_val(true);
+        const terminado_val = await terminar_vinculo(vinculo_val, vinculo_val.estado === 'pendiente' ? 'Solicitud cancelada' : 'Vínculo finalizado'); // El atleta puede salir cuando quiera
+        set_procesando_val(false);
+
+        if (terminado_val)
+        {
+            vinculo_estado.recargar();
+        }
+    }
+
     return (
         <>
-            <EncabezadoVista antetitulo="Coach" titulo="Videos enviados." entradilla="Envías tu serie con su contexto y un coach la revisa. VIRTUS te conecta con él; la opinión es suya, no de una IA." />
+            <EncabezadoVista antetitulo="Coach" titulo="Videos enviados." entradilla="Envías tu sesión con su contexto y un coach la revisa. VIRTUS te conecta con él; la opinión es suya, no de una IA." />
             <div className="stack">
-                <form className="card log-form" id="video-form" noValidate onSubmit={manejar_envio}>
-                    <p className="card-t" style={{ margin: 0 }}>Enviar un video</p>
-                    <label className="drop" id="drop">
-                        <input ref={ref_archivo} type="file" name="file" accept="video/mp4,video/quicktime,video/webm" onChange={elegir_archivo} />
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 15v5h16v-5" /></svg>
-                        <span><b style={{ display: 'block', fontSize: 15 }}>Elige el video de tu serie</b><span className="muted small" id="file-name">{archivo_val ? archivo_val.name : texto_archivo_base}</span></span>
-                    </label>
-                    <div className="grid2" style={{ gridTemplateColumns: 'repeat(3,minmax(0,1fr))' }}>
-                        <CampoFormulario etiqueta="Ejercicio">
-                            <Selector name="ex" value={ejercicio_val} onChange={(evento_val) => set_campos_val({ ...campos_val, ejercicio: evento_val.target.value })}>
-                                {catalogo_val.map((nombre_val) => <option key={nombre_val}>{nombre_val}</option>)}
-                            </Selector>
+                <section className="card">
+                    <p className="card-t" style={{ margin: 0 }}>Mi coach</p>
+                    {vinculo_estado.cargando ? (
+                        <p className="muted small" style={{ margin: '12px 0 0' }}>Cargando tu vínculo…</p>
+                    ) : vinculado_val ? (
+                        <>
+                            <p style={{ margin: '12px 0 0' }}>Estás vinculado con <b>{nombre_coach}</b>. Puedes enviarle videos cuando quieras.</p>
+                            <button type="button" className="btn btn-ghost btn-sm" style={{ marginTop: 14 }} disabled={procesando_val} onClick={manejar_terminar}>{procesando_val ? 'Finalizando…' : 'Finalizar vínculo'}</button>
+                        </>
+                    ) : vinculo_val ? (
+                        <>
+                            <p style={{ margin: '12px 0 0' }}>Tu solicitud para <b>{nombre_coach}</b> está pendiente. Te avisaremos cuando la acepte.</p>
+                            <button type="button" className="btn btn-ghost btn-sm" style={{ marginTop: 14 }} disabled={procesando_val} onClick={manejar_terminar}>{procesando_val ? 'Cancelando…' : 'Cancelar solicitud'}</button>
+                        </>
+                    ) : (
+                        <>
+                            <p className="muted small" style={{ margin: '12px 0 14px' }}>Pídele a tu coach su código de vínculo y escríbelo aquí.</p>
+                            <form className="log-form" noValidate onSubmit={manejar_vincular}>
+                                <CampoFormulario etiqueta="Código de tu coach">
+                                    <input className="input" type="text" maxLength={20} placeholder="A1B2C3D4" autoComplete="off" value={codigo_val} onChange={(evento_val) => set_codigo_val(evento_val.target.value.toUpperCase())} />
+                                </CampoFormulario>
+                                <Boton type="submit" style={{ width: 'max-content' }} disabled={procesando_val}>{procesando_val ? 'Enviando…' : 'Vincularme'}</Boton>
+                            </form>
+                        </>
+                    )}
+                </section>
+
+                {vinculado_val ? (
+                    <form className="card log-form" id="video-form" noValidate onSubmit={manejar_envio}>
+                        <p className="card-t" style={{ margin: 0 }}>Enviar un video</p>
+                        <label className="drop" id="drop">
+                            <input ref={ref_archivo} type="file" name="file" accept="video/mp4,video/quicktime,video/webm" onChange={elegir_archivo} />
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 15v5h16v-5" /></svg>
+                            <span><b style={{ display: 'block', fontSize: 15 }}>{es_running ? 'Elige el video de tu carrera' : 'Elige el video de tu serie'}</b><span className="muted small" id="file-name">{archivo_val ? archivo_val.name : texto_archivo_base}</span></span>
+                        </label>
+                        {es_running ? (
+                            <CampoFormulario etiqueta={<>Carrera <span className="opt">· opcional</span></>}>
+                                <Selector name="carrera" value={campos_val.carrera_id} onChange={(evento_val) => set_campos_val({ ...campos_val, carrera_id: evento_val.target.value })}>
+                                    <option value="">Sin carrera vinculada</option>
+                                    {carreras_val.map((carrera_val) => <option key={carrera_val.id} value={carrera_val.id}>{texto_carrera(carrera_val)}</option>)}
+                                </Selector>
+                            </CampoFormulario>
+                        ) : (
+                            <div className="grid2" style={{ gridTemplateColumns: 'repeat(3,minmax(0,1fr))' }}>
+                                <CampoFormulario etiqueta="Ejercicio">
+                                    <Selector name="ex" value={ejercicio_val} onChange={(evento_val) => set_campos_val({ ...campos_val, ejercicio: evento_val.target.value })}>
+                                        {catalogo_val.map((nombre_val) => <option key={nombre_val}>{nombre_val}</option>)}
+                                    </Selector>
+                                </CampoFormulario>
+                                <CampoFormulario etiqueta="Peso">
+                                    <ConUnidad unidad="kg"><input className="input" name="weight" type="number" step="0.5" min="0" max="500" inputMode="decimal" placeholder="100" value={campos_val.peso} onChange={(evento_val) => set_campos_val({ ...campos_val, peso: evento_val.target.value })} /></ConUnidad>
+                                </CampoFormulario>
+                                <CampoFormulario etiqueta="Repeticiones">
+                                    <input className={clsx('input', error_val.campo === 'reps' && 'is-invalid')} aria-invalid={error_val.campo === 'reps' || undefined} name="reps" type="number" min="1" max="100" inputMode="numeric" placeholder="5" value={campos_val.reps} onChange={(evento_val) => { set_error_val({ campo: '', mensaje: '' }); set_campos_val({ ...campos_val, reps: evento_val.target.value }); }} />
+                                </CampoFormulario>
+                            </div>
+                        )}
+                        <CampoFormulario etiqueta="Nota para tu coach (opcional)">
+                            <input className="input" name="note" type="text" maxLength={200} placeholder={es_running ? 'Cómo te sentiste, ruta, clima…' : 'Me molesta la rodilla derecha al subir.'} value={campos_val.nota} onChange={(evento_val) => set_campos_val({ ...campos_val, nota: evento_val.target.value })} />
                         </CampoFormulario>
-                        <CampoFormulario etiqueta="Peso">
-                            <ConUnidad unidad="kg"><input className="input" name="weight" type="number" step="0.5" min="0" max="500" inputMode="decimal" placeholder="100" value={campos_val.peso} onChange={(evento_val) => set_campos_val({ ...campos_val, peso: evento_val.target.value })} /></ConUnidad>
-                        </CampoFormulario>
-                        <CampoFormulario etiqueta="Repeticiones">
-                            <input className={clsx('input', error_val.campo === 'reps' && 'is-invalid')} aria-invalid={error_val.campo === 'reps' || undefined} name="reps" type="number" min="1" max="100" inputMode="numeric" placeholder="5" value={campos_val.reps} onChange={(evento_val) => { set_error_val({ campo: '', mensaje: '' }); set_campos_val({ ...campos_val, reps: evento_val.target.value }); }} />
-                        </CampoFormulario>
-                    </div>
-                    <CampoFormulario etiqueta="Nota para tu coach (opcional)">
-                        <input className="input" name="note" type="text" maxLength={200} placeholder="Me molesta la rodilla derecha al subir." value={campos_val.nota} onChange={(evento_val) => set_campos_val({ ...campos_val, nota: evento_val.target.value })} />
-                    </CampoFormulario>
-                    <p className="form-msg" role="status" aria-live="polite">{error_val.mensaje}</p>
-                    <Boton type="submit" style={{ width: 'max-content' }}>Enviar al coach</Boton>
-                </form>
+                        <p className="form-msg" role="status" aria-live="polite">{error_val.mensaje}</p>
+                        <Boton type="submit" style={{ width: 'max-content' }} disabled={guardando_val}>{guardando_val ? 'Enviando…' : 'Enviar al coach'}</Boton>
+                    </form>
+                ) : (
+                    <section className="card">
+                        <p className="empty" style={{ padding: 0 }}>Cuando tu coach acepte el vínculo podrás enviarle videos.</p>
+                    </section>
+                )}
+
                 <div className="videos">
                     {videos_val.map((video_val) => (
                         <article key={video_val.id} className="video">
@@ -138,7 +296,7 @@ export default function VistaCoachAtleta()
                             <div className="video-b">
                                 <div className="row between"><span className={clsx('tag', video_val.estado !== 'Pendiente' && 'neon')}>{video_val.estado}</span><span className="muted small">{formatear_fecha(video_val.fecha)}</span></div>
                                 <b>{video_val.ejercicio}</b>
-                                <span className="muted small">{texto_peso(video_val.peso)}{video_val.reps ? ` · ${video_val.reps} reps` : ''}</span>
+                                <span className="muted small">{video_val.escenario === 'Running' ? 'Running' : <>{texto_peso(video_val.peso)}{video_val.reps ? ` · ${video_val.reps} reps` : ''}</>}</span>
                                 {video_val.nota ? <span className="muted small">«{video_val.nota}»</span> : null}
                                 {video_val.estado === 'Calificado' ? (
                                     <>
