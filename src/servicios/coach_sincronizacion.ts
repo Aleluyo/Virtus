@@ -3,21 +3,24 @@
 // IMPORTACIONES
 import { notificar } from '@/estado/useNotificacion'; // Avisos
 import { useCuenta } from '@/estado/useCuenta'; // Cuenta activa
-import { modificar_activo } from '@/servicios/cuenta'; // Escritura del store
+import { modificar_usuario } from '@/servicios/cuenta'; // Escritura del store
 import { cargar_atletas_bd, cargar_avisos_bd, cargar_carreras_bd, cargar_preferencias_bd, cargar_rutinas_bd, cargar_sesiones_bd, cargar_vinculos_bd, usuario_id_actual } from '@/servicios/coach_repositorio'; // Supabase
 import { cargar_codigo_vinculo_bd, cargar_solicitudes_vinculo_bd } from '@/servicios/vinculos_repositorio'; // Vínculos
 import { cargar_revisiones_bd } from '@/servicios/revisiones_repositorio'; // Videos de técnica
 import { cargar_simulacros_atletas_bd } from '@/servicios/hyrox_repositorio'; // Simulacros HYROX
+import { cargar_comunicacion_bd } from '@/servicios/mensajes_repositorio'; // Mensajes y notas del coach
+import { sigue_activa, una_carga_por_cuenta } from '@/servicios/sincronizacion_comun'; // Una carga por cuenta
 import { historial_desde_nube } from '@/lib/coach_bd'; // Historial del atleta
 import { clave_fecha } from '@/lib/fechas'; // Fechas
 import { calcular_records, calcular_ultima_vez } from '@/lib/calculos_entrenamiento'; // Récords y última vez
+import type { ComunicacionCoach } from '@/lib/coach_bd'; // Mensajes y notas por atleta
 import type { PreferenciasCoachBd } from '@/servicios/coach_repositorio'; // Preferencias de la nube
 import type { RutinasNube } from '@/servicios/entrenamiento_repositorio'; // Splits y plan
 import type { Carrera, DatosAtleta, SesionHistorial, Simulacro, SolicitudVinculo, Usuario, UsuarioAtleta, UsuarioCoach, VideoTecnica } from '@/tipos/dominio'; // Tipos de dominio
 
 // VARIABLES
 const aviso_carga = 'No se pudieron cargar tus atletas desde la nube.';
-let en_curso: Promise<boolean> | null = null; // Evita dos cargas simultáneas
+const cargas_en_curso = new Map<string, Promise<boolean>>(); // Carga en curso de cada cuenta
 
 // FUNCIONES
 // Primer arreglo con contenido; sirve para conservar lo que solo vive en este navegador
@@ -27,7 +30,7 @@ function primero<T>(listas_val: T[][]): T[]
 }
 
 // Deja en el store los atletas vinculados al coach con lo que hay en Supabase
-function aplicar_atletas(atletas_val: UsuarioAtleta[], sesiones_val: Map<string, SesionHistorial[]>, carreras_val: Map<string, Carrera[]>, rutinas_val: Map<string, RutinasNube>, revisiones_val: Map<string, VideoTecnica[]> | null, simulacros_val: Map<string, Simulacro[]> | null)
+function aplicar_atletas(atletas_val: UsuarioAtleta[], sesiones_val: Map<string, SesionHistorial[]>, carreras_val: Map<string, Carrera[]>, rutinas_val: Map<string, RutinasNube>, revisiones_val: Map<string, VideoTecnica[]> | null, simulacros_val: Map<string, Simulacro[]> | null, comunicacion_val: ComunicacionCoach | null)
 {
     const estado_val = useCuenta.getState(); // Estado actual
     const vinculados_val = new Set(atletas_val.map((atleta_val) => atleta_val.correo)); // Atletas de la nube
@@ -67,8 +70,8 @@ function aplicar_atletas(atletas_val: UsuarioAtleta[], sesiones_val: Map<string,
             rutinas: rutinas_nube?.rutinas ?? [],
             videos: revisiones_val ? revisiones_val.get(atleta_id) ?? [] : primero(datos_previos.map((datos_item) => datos_item.videos)),
             fotos: primero(datos_previos.map((datos_item) => datos_item.fotos)),
-            mensajes: primero(datos_previos.map((datos_item) => datos_item.mensajes)),
-            notas_coach: primero(datos_previos.map((datos_item) => datos_item.notas_coach ?? [])),
+            mensajes: comunicacion_val ? comunicacion_val.mensajes.get(atleta_id) ?? [] : primero(datos_previos.map((datos_item) => datos_item.mensajes)),
+            notas_coach: comunicacion_val ? comunicacion_val.notas.get(atleta_id) ?? [] : primero(datos_previos.map((datos_item) => datos_item.notas_coach ?? [])),
             plan_carreras: primero(datos_previos.map((datos_item) => datos_item.plan_carreras)),
             metas_carrera: primero(datos_previos.map((datos_item) => datos_item.metas_carrera)),
             simulacros: simulacros_val ? simulacros_val.get(atleta_id) ?? [] : primero(datos_previos.map((datos_item) => datos_item.simulacros)), // Si la lectura falló se conserva lo que ya había
@@ -90,9 +93,9 @@ function aplicar_atletas(atletas_val: UsuarioAtleta[], sesiones_val: Map<string,
 }
 
 // Guarda en el coach lo que vive en Supabase (id, preferencias, avisos, código y solicitudes)
-function aplicar_coach(coach_id: string, preferencias_val: PreferenciasCoachBd | null, avisos_val: string[] | null, codigo_val: string | null, solicitudes_val: SolicitudVinculo[])
+function aplicar_coach(correo_val: string, coach_id: string, preferencias_val: PreferenciasCoachBd | null, avisos_val: string[] | null, codigo_val: string | null, solicitudes_val: SolicitudVinculo[])
 {
-    modificar_activo<UsuarioCoach>((copia_val) =>
+    modificar_usuario<UsuarioCoach>(correo_val, (copia_val) =>
     {
         copia_val.id = coach_id;
 
@@ -116,13 +119,11 @@ function aplicar_coach(coach_id: string, preferencias_val: PreferenciasCoachBd |
 }
 
 // Carga los atletas vinculados y lo propio del coach desde Supabase
-async function sincronizar_interno(): Promise<boolean>
+async function sincronizar_interno(correo_val: string): Promise<boolean>
 {
-    const estado_val = useCuenta.getState(); // Estado actual
-    const correo_val = estado_val.correo_activo; // Sesión de la app
-    const coach_val = correo_val ? estado_val.usuarios[correo_val] : undefined; // Usuario activo
+    const coach_val = useCuenta.getState().usuarios[correo_val]; // Usuario de la cuenta que pidió la carga
 
-    if (!correo_val || coach_val?.rol !== 'coach')
+    if (coach_val?.rol !== 'coach')
     {
         return false;
     }
@@ -149,7 +150,7 @@ async function sincronizar_interno(): Promise<boolean>
 
     const ids_val = [...new Set(vinculos_val.map((vinculo_val) => vinculo_val.atleta_id))]; // Atletas sin repetir
     const ids_solicitudes = [...new Set(solicitudes_val.map((solicitud_val) => solicitud_val.atleta_id))]; // Solicitudes sin repetir
-    const [atletas_val, atletas_solicitudes, sesiones_val, carreras_val, rutinas_val, revisiones_val, simulacros_val, preferencias_val, avisos_val] = await Promise.all([
+    const [atletas_val, atletas_solicitudes, sesiones_val, carreras_val, rutinas_val, revisiones_val, simulacros_val, preferencias_val, avisos_val, comunicacion_val] = await Promise.all([
         cargar_atletas_bd(ids_val),
         cargar_atletas_bd(ids_solicitudes),
         cargar_sesiones_bd(ids_val),
@@ -159,6 +160,7 @@ async function sincronizar_interno(): Promise<boolean>
         cargar_simulacros_atletas_bd(ids_val),
         cargar_preferencias_bd(coach_id),
         cargar_avisos_bd(coach_id),
+        cargar_comunicacion_bd(vinculos_val),
     ]); // Todo en paralelo
 
     if (!atletas_val || !atletas_solicitudes || !sesiones_val || !carreras_val || !rutinas_val)
@@ -178,24 +180,20 @@ async function sincronizar_interno(): Promise<boolean>
             : [];
     });
 
-    aplicar_atletas(atletas_val, sesiones_val, carreras_val, rutinas_val, revisiones_val, simulacros_val);
-    aplicar_coach(coach_id, preferencias_val, avisos_val, codigo_val, solicitudes_visible);
+    // Las copias de los atletas son de toda la pestaña: si en medio entró otra cuenta, no se tocan
+    if (!sigue_activa(correo_val))
+    {
+        return false;
+    }
+
+    aplicar_atletas(atletas_val, sesiones_val, carreras_val, rutinas_val, revisiones_val, simulacros_val, comunicacion_val);
+    aplicar_coach(correo_val, coach_id, preferencias_val, avisos_val, codigo_val, solicitudes_visible);
 
     return true;
 }
 
-// Punto de entrada: una sola carga a la vez por pestaña
+// Punto de entrada: una sola carga a la vez por cuenta
 export function sincronizar_coach(): Promise<boolean>
 {
-    if (en_curso)
-    {
-        return en_curso;
-    }
-
-    en_curso = sincronizar_interno().finally(() =>
-    {
-        en_curso = null;
-    });
-
-    return en_curso;
+    return una_carga_por_cuenta(cargas_en_curso, sincronizar_interno);
 }

@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'; // Pru
 import { useCuenta } from '@/estado/useCuenta'; // Cuentas y sesión
 import { useNotificacion } from '@/estado/useNotificacion'; // Avisos
 import { guardar_preferencias_bd, marcar_avisos_bd, usuario_id_actual } from '@/servicios/coach_repositorio'; // Persistencia simulada
-import { guardar_preferencias, lista_clientes, marcar_evento_visto, marcar_todo_visto } from './coach'; // Servicio a probar
+import { borrar_nota_bd, enviar_mensaje_bd, guardar_nota_bd, vinculo_activo_bd } from '@/servicios/mensajes_repositorio'; // Mensajes y notas simulados
+import { eliminar_nota_coach, enviar_mensaje, guardar_nota_coach, guardar_preferencias, lista_clientes, marcar_evento_visto, marcar_todo_visto } from './coach'; // Servicio a probar
 import type { DatosAtleta, PreferenciasCoach, UsuarioAtleta, UsuarioCoach } from '@/tipos/dominio'; // Tipos de dominio
 
 // SIMULACIÓN
@@ -12,6 +13,13 @@ vi.mock('@/servicios/coach_repositorio', () => ({
     usuario_id_actual: vi.fn(),
     marcar_avisos_bd: vi.fn(),
     guardar_preferencias_bd: vi.fn(),
+}));
+
+vi.mock('@/servicios/mensajes_repositorio', () => ({
+    vinculo_activo_bd: vi.fn(),
+    enviar_mensaje_bd: vi.fn(),
+    guardar_nota_bd: vi.fn(),
+    borrar_nota_bd: vi.fn(),
 }));
 
 // VARIABLES
@@ -30,6 +38,12 @@ function datos_vacios(): DatosAtleta
 function atleta_prueba(cambios_val: Partial<UsuarioAtleta> = {}): UsuarioAtleta
 {
     return { nombre: 'Ana Torres', correo: uuid_atleta, hash: null, foto: null, creado: '2026-01-01', rol: 'atleta', disciplina: 'Hipertrofia', nivel: 'Intermedio', objetivo: 'Volumen', rutina: 'plantilla', peso: 70, estatura: 170, datos: datos_vacios(), ...cambios_val };
+}
+
+// Atleta guardado en el store
+function atleta_guardado()
+{
+    return useCuenta.getState().usuarios[uuid_atleta] as UsuarioAtleta;
 }
 
 // Coach de prueba
@@ -150,5 +164,75 @@ describe('servicios/coach', () =>
         expect(await marcar_evento_visto('v:ana:1')).toBe(false);
         expect(marcar_avisos_bd).not.toHaveBeenCalled();
         expect(guardar_preferencias_bd).not.toHaveBeenCalled();
+    });
+
+    describe('mensajes y notas al atleta', () =>
+    {
+        const id_mensaje = 'mmmmmmmm-mmmm-4mmm-8mmm-mmmmmmmmmmmm'; // Mensaje creado en Supabase
+        const id_nota = '12345678-1234-4123-8123-123456789abc'; // Nota creada en Supabase
+
+        beforeEach(() =>
+        {
+            useCuenta.setState({ usuarios: { [correo_coach]: coach_prueba(), [uuid_atleta]: atleta_prueba({ id: uuid_atleta, correo: uuid_atleta }) }, correo_activo: correo_coach });
+            vi.mocked(vinculo_activo_bd).mockResolvedValue({ id: 'v1', coach_id: uuid_coach });
+            vi.mocked(enviar_mensaje_bd).mockResolvedValue({ id: id_mensaje, creado_en: '2026-10-05T12:00:00Z' });
+            vi.mocked(guardar_nota_bd).mockResolvedValue({ id: id_nota, creado_en: '2026-10-05T12:00:00Z' });
+            vi.mocked(borrar_nota_bd).mockResolvedValue(true);
+        });
+
+        // Lo guardado en Supabase es lo que ve el atleta en su propio dispositivo
+        it('guarda el mensaje en Supabase con el vínculo activo y lo muestra con el id de la nube', async () =>
+        {
+            expect(await enviar_mensaje(atleta_guardado(), 'Coach', 'Buen trabajo')).toBe(true);
+            expect(enviar_mensaje_bd).toHaveBeenCalledWith('v1', uuid_coach, 'Buen trabajo');
+            expect(atleta_guardado().datos.mensajes).toEqual([{ id: id_mensaje, fecha: '2026-10-05', de: 'Coach', texto: 'Buen trabajo', visto: false }]);
+        });
+
+        it('sin vínculo activo no envía y avisa', async () =>
+        {
+            vi.mocked(vinculo_activo_bd).mockResolvedValue(null);
+
+            expect(await enviar_mensaje(atleta_guardado(), 'Coach', 'Hola')).toBe(false);
+            expect(enviar_mensaje_bd).not.toHaveBeenCalled();
+            expect(useNotificacion.getState().tipo).toBe('aviso');
+        });
+
+        it('si Supabase no guarda el mensaje, no lo muestra como enviado', async () =>
+        {
+            vi.mocked(enviar_mensaje_bd).mockResolvedValue(null);
+
+            expect(await enviar_mensaje(atleta_guardado(), 'Coach', 'Hola')).toBe(false);
+            expect(atleta_guardado().datos.mensajes).toEqual([]);
+        });
+
+        it('guarda y borra notas en Supabase', async () =>
+        {
+            expect(await guardar_nota_coach(atleta_guardado(), 'Coach', 'Sentadilla', 'Rodillas fuera')).toBe(true);
+            expect(guardar_nota_bd).toHaveBeenCalledWith({ vinculo_id: 'v1', atleta_id: uuid_atleta, coach_id: uuid_coach, ejercicio: 'Sentadilla', texto: 'Rodillas fuera' });
+            expect(atleta_guardado().datos.notas_coach).toHaveLength(1);
+
+            expect(await eliminar_nota_coach(uuid_atleta, id_nota)).toBe(true);
+            expect(borrar_nota_bd).toHaveBeenCalledWith(id_nota);
+            expect(atleta_guardado().datos.notas_coach).toEqual([]);
+        });
+
+        // Notas de antes de la nube: su id no es UUID y no existen en Supabase
+        it('borra solo en el navegador las notas viejas que nunca subieron', async () =>
+        {
+            useCuenta.setState({ usuarios: { ...useCuenta.getState().usuarios, [uuid_atleta]: atleta_prueba({ id: uuid_atleta, correo: uuid_atleta, datos: { ...datos_vacios(), notas_coach: [{ id: 'n123', fecha: '2026-10-01', coach: 'Coach', ejercicio: null, texto: 'Vieja' }] } }) } });
+
+            expect(await eliminar_nota_coach(uuid_atleta, 'n123')).toBe(true);
+            expect(borrar_nota_bd).not.toHaveBeenCalled();
+            expect(atleta_guardado().datos.notas_coach).toEqual([]);
+        });
+
+        it('si Supabase no borra la nota, se queda en pantalla', async () =>
+        {
+            await guardar_nota_coach(atleta_guardado(), 'Coach', null, 'General');
+            vi.mocked(borrar_nota_bd).mockResolvedValue(false);
+
+            expect(await eliminar_nota_coach(uuid_atleta, id_nota)).toBe(false);
+            expect(atleta_guardado().datos.notas_coach).toHaveLength(1);
+        });
     });
 });

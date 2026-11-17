@@ -1,7 +1,7 @@
 'use client';
 
 // IMPORTACIONES
-import { useState } from 'react'; // Texto del mensaje
+import { useState } from 'react'; // Texto del mensaje y envío en curso
 import Link from 'next/link'; // Navegación interna
 import { useSearchParams } from 'next/navigation'; // ?pestana= y ?s=
 import clsx from 'clsx'; // Composición de clases condicionales
@@ -91,10 +91,11 @@ function NotasCoach({ atleta, coach, ejercicios }: PropsNotasCoach)
     const [ejercicio_val, set_ejercicio_val] = useState(''); // '' = general
     const [texto_val, set_texto_val] = useState(''); // Indicación nueva
     const [error_val, set_error_val] = useState(''); // Error visible
-    const notas_val = (atleta.datos.notas_coach ?? []).filter((nota_val) => nota_val.coach === coach.nombre).sort((a_val, b_val) => b_val.fecha.localeCompare(a_val.fecha) || b_val.id.localeCompare(a_val.id)); // Notas de este coach
+    const [ocupado_val, set_ocupado_val] = useState(false); // Guardando o borrando: evita el doble clic
+    const notas_val = (atleta.datos.notas_coach ?? []).filter((nota_val) => nota_val.coach === coach.nombre).reverse().sort((a_val, b_val) => b_val.fecha.localeCompare(a_val.fecha)); // Notas de este coach, la más reciente primero
 
     // Valida y guarda la indicación
-    function manejar_enviar(evento_val: React.FormEvent<HTMLFormElement>)
+    async function manejar_enviar(evento_val: React.FormEvent<HTMLFormElement>)
     {
         evento_val.preventDefault();
 
@@ -105,10 +106,38 @@ function NotasCoach({ atleta, coach, ejercicios }: PropsNotasCoach)
             return;
         }
 
-        guardar_nota_coach(atleta.correo, coach.nombre, ejercicio_val || null, texto_val.trim());
+        if (ocupado_val)
+        {
+            return;
+        }
+
+        set_ocupado_val(true);
+
+        const guardada_val = await guardar_nota_coach(atleta, coach.nombre, ejercicio_val || null, texto_val.trim()); // ¿Se guardó en Supabase?
+
+        set_ocupado_val(false);
+
+        if (!guardada_val)
+        {
+            return;
+        }
+
         set_texto_val('');
         set_error_val('');
         notificar(`Nota guardada para ${atleta.nombre.split(' ')[0]}`);
+    }
+
+    // Borra una nota una sola vez aunque se pulse dos veces
+    async function borrar(id_nota: string)
+    {
+        if (ocupado_val)
+        {
+            return;
+        }
+
+        set_ocupado_val(true);
+        await eliminar_nota_coach(atleta.correo, id_nota);
+        set_ocupado_val(false);
     }
 
     return (
@@ -120,7 +149,7 @@ function NotasCoach({ atleta, coach, ejercicios }: PropsNotasCoach)
                     {notas_val.map((nota_val) => (
                         <li key={nota_val.id}>
                             <span><b>{nota_val.ejercicio ?? 'General'}:</b> {nota_val.texto}</span>
-                            <small>{formatear_fecha(nota_val.fecha)} · <button type="button" className="link-btn small" onClick={() => eliminar_nota_coach(atleta.correo, nota_val.id)} aria-label={`Borrar nota de ${nota_val.ejercicio ?? 'General'}`}>Borrar</button></small>
+                            <small>{formatear_fecha(nota_val.fecha)} · <button type="button" className="link-btn small" disabled={ocupado_val} onClick={() => borrar(nota_val.id)} aria-label={`Borrar nota de ${nota_val.ejercicio ?? 'General'}`}>Borrar</button></small>
                         </li>
                     ))}
                 </ul>
@@ -137,7 +166,7 @@ function NotasCoach({ atleta, coach, ejercicios }: PropsNotasCoach)
                 </label>
                 <textarea className="input reg-notes" rows={2} maxLength={300} placeholder="Baja 2.5 kg y cuida la profundidad…" aria-label="Indicación" value={texto_val} onChange={(evento) => { set_error_val(''); set_texto_val(evento.target.value); }} />
                 <p className="form-msg" role="status" aria-live="polite">{error_val}</p>
-                <button className="btn btn-primary" type="submit" style={{ width: 'max-content' }}>Guardar nota</button>
+                <button className="btn btn-primary" type="submit" disabled={ocupado_val} style={{ width: 'max-content' }}>{ocupado_val ? 'Guardando…' : 'Guardar nota'}</button>
             </form>
         </section>
     );
@@ -241,10 +270,11 @@ function PestanaMensajes({ atleta, coach }: PropsPestanaMensajes)
 {
     const [texto_val, set_texto_val] = useState(''); // Mensaje nuevo
     const [error_val, set_error_val] = useState(''); // Error visible
-    const mensajes_val = atleta.datos.mensajes.filter((mensaje_val) => mensaje_val.de === coach.nombre).sort((a_val, b_val) => a_val.id.localeCompare(b_val.id)); // Hilo con este coach
+    const [enviando_val, set_enviando_val] = useState(false); // Esperando a Supabase: evita el doble envío
+    const mensajes_val = atleta.datos.mensajes.filter((mensaje_val) => mensaje_val.de === coach.nombre).sort((a_val, b_val) => a_val.fecha.localeCompare(b_val.fecha)); // Hilo con este coach
 
     // Valida y envía el mensaje
-    function manejar_enviar(evento_val: React.FormEvent<HTMLFormElement>)
+    async function manejar_enviar(evento_val: React.FormEvent<HTMLFormElement>)
     {
         evento_val.preventDefault();
 
@@ -255,7 +285,22 @@ function PestanaMensajes({ atleta, coach }: PropsPestanaMensajes)
             return;
         }
 
-        enviar_mensaje(atleta.correo, coach.nombre, texto_val.trim());
+        if (enviando_val)
+        {
+            return;
+        }
+
+        set_enviando_val(true);
+
+        const enviado_val = await enviar_mensaje(atleta, coach.nombre, texto_val.trim()); // ¿Se guardó en Supabase?
+
+        set_enviando_val(false);
+
+        if (!enviado_val)
+        {
+            return;
+        }
+
         set_texto_val('');
         set_error_val('');
         notificar(`Mensaje enviado a ${atleta.nombre.split(' ')[0]}`);
@@ -273,7 +318,7 @@ function PestanaMensajes({ atleta, coach }: PropsPestanaMensajes)
             <form className="log-form" noValidate onSubmit={manejar_enviar}>
                 <textarea className="input reg-notes" rows={3} maxLength={300} placeholder="Escribe un mensaje breve…" aria-label="Mensaje" value={texto_val} onChange={(evento) => set_texto_val(evento.target.value)} />
                 <p className="form-msg" role="status" aria-live="polite">{error_val}</p>
-                <button className="btn btn-primary" type="submit" style={{ width: 'max-content' }}>Enviar mensaje</button>
+                <button className="btn btn-primary" type="submit" disabled={enviando_val} style={{ width: 'max-content' }}>{enviando_val ? 'Enviando…' : 'Enviar mensaje'}</button>
             </form>
         </>
     );

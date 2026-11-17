@@ -1,6 +1,6 @@
 // IMPORTACIONES
 import { describe, expect, it } from 'vitest'; // Pruebas unitarias
-import { atleta_desde_bd, historial_desde_nube } from './coach_bd'; // Adaptador del coach
+import { atleta_desde_bd, comunicacion_desde_bd, historial_desde_nube } from './coach_bd'; // Adaptador del coach
 import type { FilaPerfilAtletaCoach } from './coach_bd'; // Fila de Supabase
 import type { Carrera, SesionHistorial } from '@/tipos/dominio'; // Tipos de dominio
 
@@ -96,5 +96,45 @@ describe('lib/coach_bd', () =>
         const carrera_val = carrera_prueba();
 
         expect(historial_desde_nube([], [sesion_val], [carrera_val])).toHaveLength(2);
+    });
+
+    describe('comunicacion_desde_bd', () =>
+    {
+        const uuid_coach = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'; // Coach de Supabase
+        const vinculos_val = [{ id: 'v1', atleta_id: uuid_atleta }]; // Vínculo coach–atleta
+        const nombres_val = new Map([[uuid_coach, 'Carlos'], [uuid_atleta, 'Ana']]); // Nombres de los perfiles
+
+        it('agrupa los mensajes del coach por atleta, en orden de envío, y marca los leídos', () =>
+        {
+            const mensajes_val = [
+                { id: 'm2', vinculo_id: 'v1', autor_id: uuid_coach, texto: 'Segundo', leido_en: null, creado_en: '2026-01-16T10:00:00Z' },
+                { id: 'm1', vinculo_id: 'v1', autor_id: uuid_coach, texto: 'Primero', leido_en: '2026-01-15T11:00:00Z', creado_en: '2026-01-15T10:00:00Z' },
+            ];
+
+            const resultado_val = comunicacion_desde_bd(vinculos_val, mensajes_val, [], nombres_val);
+
+            expect(resultado_val.mensajes.get(uuid_atleta)).toMatchObject([
+                { id: 'm1', de: 'Carlos', texto: 'Primero', visto: true },
+                { id: 'm2', de: 'Carlos', texto: 'Segundo', visto: false },
+            ]);
+        });
+
+        // La app solo tiene mensajes coach → atleta; los del atleta (por ejemplo, de la semilla) no se muestran
+        it('ignora los mensajes que escribe el atleta y los de vínculos ajenos', () =>
+        {
+            const mensajes_val = [
+                { id: 'm1', vinculo_id: 'v1', autor_id: uuid_atleta, texto: 'Hola coach', leido_en: null, creado_en: '2026-01-15T10:00:00Z' },
+                { id: 'm2', vinculo_id: 'v9', autor_id: uuid_coach, texto: 'Otro vínculo', leido_en: null, creado_en: '2026-01-15T10:00:00Z' },
+            ];
+
+            expect(comunicacion_desde_bd(vinculos_val, mensajes_val, [], nombres_val).mensajes.size).toBe(0);
+        });
+
+        it('agrupa las notas por atleta con el nombre del coach', () =>
+        {
+            const notas_val = [{ id: 'n1', vinculo_id: 'v1', atleta_id: uuid_atleta, coach_id: uuid_coach, ejercicio: 'Sentadilla', texto: 'Baja más la cadera', creado_en: '2026-01-15T10:00:00Z' }];
+
+            expect(comunicacion_desde_bd(vinculos_val, [], notas_val, nombres_val).notas.get(uuid_atleta)).toMatchObject([{ id: 'n1', coach: 'Carlos', ejercicio: 'Sentadilla', texto: 'Baja más la cadera' }]);
+        });
     });
 });

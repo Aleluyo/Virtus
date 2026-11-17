@@ -7,7 +7,7 @@ import { notificar } from '@/estado/useNotificacion'; // Avisos
 import { modificar_activo, modificar_usuario } from '@/servicios/cuenta'; // Escritura de usuarios
 import { usuario_id_actual } from '@/servicios/coach_repositorio'; // Coach de respaldo
 import { borrar_video_bd, calificar_revision_bd, cargar_ejercicio_id_bd, guardar_comentarios_bd, insertar_revision_bd, marcar_revisiones_vistas_bd, subir_video_bd, url_firmada_bd } from '@/servicios/revisiones_repositorio'; // Supabase
-import { cargar_vinculo_atleta_bd } from '@/servicios/vinculos_repositorio'; // Coach activo
+import { vinculo_activo_bd } from '@/servicios/mensajes_repositorio'; // Coach activo
 import { clave_fecha, obtener_hoy } from '@/lib/fechas'; // Fechas
 import { formatear_numero } from '@/lib/formato'; // Formato de números
 import { parsear_tiempo } from '@/lib/formato_tiempo'; // Comentarios por segundo
@@ -139,9 +139,9 @@ export async function enviar_video(atleta: UsuarioAtleta, archivo_val: File, dat
 
     if (es_nube)
     {
-        const vinculo_val = await cargar_vinculo_atleta_bd(atleta.id!); // Coach activo
+        const vinculo_val = await vinculo_activo_bd(atleta.id!); // Coach activo (una solicitud pendiente a otro coach no cuenta)
 
-        if (!vinculo_val || vinculo_val.estado !== 'activa')
+        if (!vinculo_val)
         {
             notificar(aviso_sin_coach, 'aviso');
 

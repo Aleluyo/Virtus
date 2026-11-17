@@ -6,10 +6,11 @@ import { notificar } from '@/estado/useNotificacion'; // Avisos
 import { useCuenta } from '@/estado/useCuenta'; // Sesión activa
 import { modificar_activo, modificar_usuario, useCoachActivo, useUsuarios } from '@/servicios/cuenta'; // Cuentas
 import { guardar_preferencias_bd, marcar_avisos_bd, usuario_id_actual } from '@/servicios/coach_repositorio'; // Persistencia del coach
+import { borrar_nota_bd, enviar_mensaje_bd, guardar_nota_bd, vinculo_activo_bd } from '@/servicios/mensajes_repositorio'; // Mensajes y notas en Supabase
 import { calc_cumplimiento, resultado_ejercicio, sesiones_fuerza, texto_peso } from '@/lib/calculos_entrenamiento'; // Cumplimiento
 import { clave_fecha, dias_entre, fecha_de_clave, fecha_mas_reciente, formatear_fecha, sumar_dias } from '@/lib/fechas'; // Fechas
 import { formatear_kg } from '@/lib/formato'; // Formato de texto
-import { crear_id } from '@/lib/numeros'; // Ids de las notas
+import { es_uuid } from '@/lib/numeros'; // Ids de Supabase
 import type { PreferenciasCoach, Usuario, UsuarioAtleta, UsuarioCoach, VideoTecnica } from '@/tipos/dominio'; // Tipos de dominio
 
 // TIPOS
@@ -274,34 +275,90 @@ export async function guardar_preferencias(preferencias_val: PreferenciasCoach):
     return true;
 }
 
-// Envía un mensaje breve a un atleta; lo verá en Hoy (sendMessage de legacy).
-// ponytail: igual que las notas, el hilo vive en este navegador hasta que el módulo del atleta migre.
-export function enviar_mensaje(correo_atleta: string, nombre_coach: string, texto_val: string)
+// Vínculo activo con el atleta; avisa si no existe (por ejemplo, si el atleta terminó el vínculo)
+async function vinculo_con(atleta_val: UsuarioAtleta)
 {
-    modificar_usuario<UsuarioAtleta>(correo_atleta, (copia_val) =>
+    const vinculo_val = atleta_val.id ? await vinculo_activo_bd(atleta_val.id) : null; // Vínculo en Supabase
+
+    if (!vinculo_val)
     {
-        copia_val.datos.mensajes.push({ id: 'm' + Date.now(), fecha: clave_fecha(new Date()), de: nombre_coach, texto: texto_val, visto: false });
-    });
+        notificar(`Ya no tienes un vínculo activo con ${atleta_val.nombre.split(' ')[0]}.`, 'aviso');
+    }
+
+    return vinculo_val;
 }
 
-// Deja una indicación al atleta para un ejercicio (o general si ejercicio_val es null); la ve al registrar.
-// ponytail: notas, mensajes y revisiones siguen en este navegador porque el módulo del atleta aún no los lee de
-// Supabase (videos y fotos necesitan Storage); pasan a la nube cuando ese módulo se migre.
-export function guardar_nota_coach(correo_atleta: string, nombre_coach: string, ejercicio_val: string | null, texto_val: string)
+// Envía un mensaje breve a un atleta; lo verá en Hoy en cualquier dispositivo (sendMessage de legacy). Devuelve si se envió.
+export async function enviar_mensaje(atleta_val: UsuarioAtleta, nombre_coach: string, texto_val: string): Promise<boolean>
 {
-    modificar_usuario<UsuarioAtleta>(correo_atleta, (copia_val) =>
+    const vinculo_val = await vinculo_con(atleta_val); // Vínculo coach–atleta
+
+    if (!vinculo_val)
     {
-        copia_val.datos.notas_coach = [...(copia_val.datos.notas_coach ?? []), { id: crear_id('n'), fecha: clave_fecha(new Date()), coach: nombre_coach, ejercicio: ejercicio_val, texto: texto_val }];
+        return false;
+    }
+
+    const fila_val = await enviar_mensaje_bd(vinculo_val.id, vinculo_val.coach_id, texto_val); // Mensaje en Supabase
+
+    if (!fila_val)
+    {
+        notificar('No se pudo enviar el mensaje. Revisa tu conexión e inténtalo de nuevo.', 'aviso');
+
+        return false;
+    }
+
+    modificar_usuario<UsuarioAtleta>(atleta_val.correo, (copia_val) =>
+    {
+        copia_val.datos.mensajes.push({ id: fila_val.id, fecha: clave_fecha(new Date(fila_val.creado_en)), de: nombre_coach, texto: texto_val, visto: false });
     });
+
+    return true;
 }
 
-// Borra una indicación del coach
-export function eliminar_nota_coach(correo_atleta: string, id_nota: string)
+// Deja una indicación al atleta para un ejercicio (o general si ejercicio_val es null); la ve al registrar. Devuelve si se guardó.
+export async function guardar_nota_coach(atleta_val: UsuarioAtleta, nombre_coach: string, ejercicio_val: string | null, texto_val: string): Promise<boolean>
 {
+    const vinculo_val = await vinculo_con(atleta_val); // Vínculo coach–atleta
+
+    if (!vinculo_val || !atleta_val.id)
+    {
+        return false;
+    }
+
+    const fila_val = await guardar_nota_bd({ vinculo_id: vinculo_val.id, atleta_id: atleta_val.id, coach_id: vinculo_val.coach_id, ejercicio: ejercicio_val, texto: texto_val }); // Nota en Supabase
+
+    if (!fila_val)
+    {
+        notificar('No se pudo guardar la nota. Revisa tu conexión e inténtalo de nuevo.', 'aviso');
+
+        return false;
+    }
+
+    modificar_usuario<UsuarioAtleta>(atleta_val.correo, (copia_val) =>
+    {
+        copia_val.datos.notas_coach = [...(copia_val.datos.notas_coach ?? []), { id: fila_val.id, fecha: clave_fecha(new Date(fila_val.creado_en)), coach: nombre_coach, ejercicio: ejercicio_val, texto: texto_val }];
+    });
+
+    return true;
+}
+
+// Borra una indicación del coach en Supabase y en el navegador. Devuelve si se borró.
+export async function eliminar_nota_coach(correo_atleta: string, id_nota: string): Promise<boolean>
+{
+    // Las notas viejas que solo vivían en este navegador (id sin formato UUID) no existen en Supabase
+    if (es_uuid(id_nota) && !(await borrar_nota_bd(id_nota)))
+    {
+        notificar('No se pudo borrar la nota. Inténtalo de nuevo.', 'aviso');
+
+        return false;
+    }
+
     modificar_usuario<UsuarioAtleta>(correo_atleta, (copia_val) =>
     {
         copia_val.datos.notas_coach = (copia_val.datos.notas_coach ?? []).filter((nota_val) => nota_val.id !== id_nota);
     });
+
+    return true;
 }
 
 // Cumplimiento de un atleta en las últimas 4 semanas

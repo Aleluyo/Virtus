@@ -75,7 +75,7 @@ export default function GuardiaSesion({ rol, children }: PropsGuardiaSesion)
             if (valida_val)
             {
                 set_verificada_val(true);
-                await Promise.all([sincronizar_running(), sincronizar_hyrox(), sincronizar_fuerza(),sincronizar_coach(), sincronizar_revisiones()]);
+                await Promise.all([sincronizar_running(), sincronizar_hyrox(), sincronizar_fuerza(), sincronizar_coach(), sincronizar_revisiones()]);
 
                 return;
             }

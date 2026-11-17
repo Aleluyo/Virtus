@@ -4,6 +4,7 @@ import { useCuenta } from '@/estado/useCuenta'; // Cuentas y sesión
 import { useNotificacion } from '@/estado/useNotificacion'; // Avisos
 import { cargar_atletas_bd, cargar_avisos_bd, cargar_carreras_bd, cargar_preferencias_bd, cargar_rutinas_bd, cargar_sesiones_bd, cargar_vinculos_bd, usuario_id_actual } from '@/servicios/coach_repositorio'; // Persistencia simulada
 import { cargar_simulacros_atletas_bd } from '@/servicios/hyrox_repositorio'; // Simulacros simulados
+import { cargar_comunicacion_bd } from '@/servicios/mensajes_repositorio'; // Mensajes y notas simulados
 import { cargar_revisiones_bd } from '@/servicios/revisiones_repositorio'; // Revisiones simuladas
 import { cargar_codigo_vinculo_bd, cargar_solicitudes_vinculo_bd } from '@/servicios/vinculos_repositorio'; // Vínculos simulados
 import { sincronizar_coach } from './coach_sincronizacion'; // Servicio a probar
@@ -33,6 +34,10 @@ vi.mock('@/servicios/revisiones_repositorio', () => ({
 
 vi.mock('@/servicios/hyrox_repositorio', () => ({
     cargar_simulacros_atletas_bd: vi.fn(),
+}));
+
+vi.mock('@/servicios/mensajes_repositorio', () => ({
+    cargar_comunicacion_bd: vi.fn(),
 }));
 
 // VARIABLES
@@ -85,6 +90,7 @@ describe('servicios/coach_sincronizacion', () =>
         vi.mocked(cargar_codigo_vinculo_bd).mockResolvedValue('ABC123');
         vi.mocked(cargar_revisiones_bd).mockResolvedValue(new Map());
         vi.mocked(cargar_simulacros_atletas_bd).mockResolvedValue(new Map());
+        vi.mocked(cargar_comunicacion_bd).mockResolvedValue(null); // Sin lectura: se conserva lo local
     });
 
     afterEach(() =>
@@ -157,6 +163,23 @@ describe('servicios/coach_sincronizacion', () =>
         expect(datos_val.notas_coach).toEqual([nota_val]);
         expect(datos_val.mensajes).toHaveLength(1);
         expect(datos_val.plan_semanal).toBeUndefined();
+    });
+
+    // Lo que escribe el coach vive en Supabase: así lo ve el atleta en cualquier dispositivo
+    it('trae de la nube los mensajes y notas del coach y reemplaza las copias locales', async () =>
+    {
+        const nota_nube = { id: 'nnnnnnnn-nnnn-4nnn-8nnn-nnnnnnnnnnnn', fecha: '2026-10-05', coach: 'Coach', ejercicio: 'Sentadilla', texto: 'Rodillas fuera' }; // Nota guardada en Supabase
+        const mensaje_nube = { id: 'mmmmmmmm-mmmm-4mmm-8mmm-mmmmmmmmmmmm', fecha: '2026-10-05', de: 'Coach', texto: 'Buen trabajo', visto: true }; // Mensaje guardado en Supabase
+        const local_val = atleta_prueba({ id: uuid_atleta, cargado_coach: true }, { notas_coach: [{ id: 'n-local', fecha: '2026-10-01', coach: 'Coach', ejercicio: null, texto: 'Solo aquí' }], mensajes: [] }); // Copia anterior
+        useCuenta.setState({ usuarios: { [correo_coach]: coach_prueba(), [uuid_atleta]: local_val } });
+        vi.mocked(cargar_comunicacion_bd).mockResolvedValue({ mensajes: new Map([[uuid_atleta, [mensaje_nube]]]), notas: new Map([[uuid_atleta, [nota_nube]]]) });
+
+        expect(await sincronizar_coach()).toBe(true);
+        const datos_val = atleta_guardado().datos; // Datos nuevos
+
+        expect(datos_val.notas_coach).toEqual([nota_nube]);
+        expect(datos_val.mensajes).toEqual([mensaje_nube]);
+        expect(cargar_comunicacion_bd).toHaveBeenCalledWith([{ id: 'v1', atleta_id: uuid_atleta }]);
     });
 
     it('deja el store intacto si Supabase no responde', async () =>

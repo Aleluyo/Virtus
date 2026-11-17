@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'; // Pru
 import { completar_perfil, eliminar_cuenta, guardar_ajustes_cuenta, iniciar_sesion, registrar_coach, verificar_sesion } from './cuenta'; // Funciones a probar
 import { useCuenta } from '@/estado/useCuenta'; // Cuentas y sesión del navegador
 import { useSesionEntrenamiento } from '@/estado/useSesionEntrenamiento'; // Borradores de fuerza
+import { useNotificacion } from '@/estado/useNotificacion'; // Avisos
 import type { User } from '@supabase/supabase-js'; // Usuario de Supabase Auth
 import type { Borrador, DatosAtleta, UsuarioAtleta } from '@/tipos/dominio'; // Tipos de dominio
 
@@ -11,7 +12,7 @@ import type { Borrador, DatosAtleta, UsuarioAtleta } from '@/tipos/dominio'; // 
 interface Escritura
 {
     tabla: string;
-    operacion: 'update' | 'insert';
+    operacion: 'update' | 'insert' | 'upsert';
     datos: Record<string, unknown>;
     filtro?: Record<string, unknown>;
 }
@@ -23,6 +24,7 @@ const { estado_mock } = vi.hoisted(() => ({
         escrituras: [] as Escritura[], // Escrituras hechas en cada prueba
         perfil_bd: { rol: 'atleta', onboarding_completado: false }, // Fila que lee completar_perfil
         lectura_perfil: { data: null, error: null } as { data: unknown; error: unknown }, // Fila que lee cargar_usuario
+        principal_bd: null as { id: string } | null, // Disciplina principal que ya tiene el atleta
         error_escritura: null as { message: string } | null, // Error que devuelven las escrituras
         auth: {
             signInWithPassword: vi.fn(),
@@ -86,7 +88,15 @@ function crear_consulta(tabla_val: string)
 
             return consulta_val;
         },
+        upsert: (datos_val: Record<string, unknown>) =>
+        {
+            escritura_val = { tabla: tabla_val, operacion: 'upsert', datos: datos_val };
+            estado_mock.escrituras.push(escritura_val);
+
+            return consulta_val;
+        },
         single: () => Promise.resolve(columnas_val.includes('creado_en') ? estado_mock.lectura_perfil : { data: { ...estado_mock.perfil_bd }, error: null }),
+        maybeSingle: () => Promise.resolve({ data: estado_mock.principal_bd, error: null }),
         then: (resolver_val: (resultado_val: { error: { message: string } | null }) => void) => resolver_val({ error: estado_mock.error_escritura }),
     }; // Misma forma que el query builder
 
@@ -137,6 +147,7 @@ describe('servicios/cuenta', () =>
         estado_mock.escrituras.length = 0;
         estado_mock.perfil_bd.onboarding_completado = false;
         estado_mock.lectura_perfil = { data: null, error: null };
+        estado_mock.principal_bd = null;
         estado_mock.error_escritura = null;
         vi.resetAllMocks();
         estado_mock.auth.signInWithPassword.mockResolvedValue({ data: { user: null }, error: null });
@@ -148,6 +159,7 @@ describe('servicios/cuenta', () =>
         vi.stubGlobal('window', { localStorage: almacenamiento_simulado() });
         useCuenta.setState({ usuarios: { [correo_val]: atleta_local() }, correo_activo: correo_val, hidratado: true });
         useSesionEntrenamiento.setState({ borradores: { [correo_val]: {} as Borrador }, temporal: null, abiertos: null, enfocado: 0 });
+        useNotificacion.setState({ mensaje: null, tipo: 'ok', contador_val: 0 });
     });
 
     afterEach(() =>
@@ -165,8 +177,8 @@ describe('servicios/cuenta', () =>
             await completar_perfil(crear_usuario(meta_atleta));
 
             expect(estado_mock.escrituras).toContainEqual({ tabla: 'perfiles_atleta', operacion: 'update', datos: { nivel: 'intermedio', objetivo: 'volumen', estatura_cm: 170 }, filtro: { id: 'u1' } });
-            expect(estado_mock.escrituras).toContainEqual({ tabla: 'perfiles_disciplinas', operacion: 'insert', datos: { atleta_id: 'u1', disciplina: 'hyrox', es_principal: true } });
-            expect(estado_mock.escrituras).toContainEqual({ tabla: 'registros_peso', operacion: 'insert', datos: { atleta_id: 'u1', peso_kg: 70 } });
+            expect(estado_mock.escrituras).toContainEqual({ tabla: 'perfiles_disciplinas', operacion: 'upsert', datos: { atleta_id: 'u1', disciplina: 'hyrox', es_principal: true } });
+            expect(estado_mock.escrituras).toContainEqual({ tabla: 'registros_peso', operacion: 'upsert', datos: { atleta_id: 'u1', peso_kg: 70 } });
             expect(estado_mock.escrituras).toContainEqual({ tabla: 'perfiles', operacion: 'update', datos: { onboarding_completado: true }, filtro: { id: 'u1' } });
             expect(escribe_rol()).toBe(false);
         });
@@ -193,12 +205,48 @@ describe('servicios/cuenta', () =>
             expect(estado_mock.escrituras).toEqual([]);
         });
 
-        it('si una escritura falla, propaga el error', async () =>
+        // Si se marcara antes, un fallo dejaría el perfil con datos por defecto para siempre
+        it('si una escritura falla, propaga el error y no marca el onboarding (se reintenta al volver a entrar)', async () =>
         {
             estado_mock.perfil_bd.rol = 'atleta';
             estado_mock.error_escritura = { message: 'sin permiso' };
 
             await expect(completar_perfil(crear_usuario(meta_atleta))).rejects.toEqual({ message: 'sin permiso' });
+            expect(estado_mock.escrituras.some((escritura_val) => 'onboarding_completado' in escritura_val.datos)).toBe(false);
+        });
+
+        // Reintento después de que el atleta eligió otra disciplina en Perfil: no debe chocar ni pisarla
+        it('en un reintento no toca la disciplina si el atleta ya tiene una principal', async () =>
+        {
+            estado_mock.perfil_bd.rol = 'atleta';
+            estado_mock.principal_bd = { id: 'd1' };
+
+            await completar_perfil(crear_usuario(meta_atleta));
+
+            expect(estado_mock.escrituras.some((escritura_val) => escritura_val.tabla === 'perfiles_disciplinas')).toBe(false);
+            expect(estado_mock.escrituras).toContainEqual({ tabla: 'perfiles', operacion: 'update', datos: { onboarding_completado: true }, filtro: { id: 'u1' } });
+        });
+
+        it('descarta estatura y peso fuera de los rangos de la base', async () =>
+        {
+            estado_mock.perfil_bd.rol = 'atleta';
+
+            await completar_perfil(crear_usuario({ ...meta_atleta, estatura: 900, peso: 700 }));
+
+            expect(estado_mock.escrituras).toContainEqual({ tabla: 'perfiles_atleta', operacion: 'update', datos: { nivel: 'intermedio', objetivo: 'volumen' }, filtro: { id: 'u1' } });
+            expect(estado_mock.escrituras.some((escritura_val) => escritura_val.tabla === 'registros_peso')).toBe(false);
+        });
+
+        // user_metadata lo escribe el cliente: un valor fuera de las opciones no llega a la BD
+        it('descarta los valores del registro que no son opciones de la app', async () =>
+        {
+            estado_mock.perfil_bd.rol = 'atleta';
+
+            await completar_perfil(crear_usuario({ ...meta_atleta, nivel: 'experto', disciplina: 'ajedrez', peso: 'mucho' }));
+
+            expect(estado_mock.escrituras).toContainEqual({ tabla: 'perfiles_atleta', operacion: 'update', datos: { objetivo: 'volumen', estatura_cm: 170 }, filtro: { id: 'u1' } });
+            expect(estado_mock.escrituras.some((escritura_val) => escritura_val.tabla === 'perfiles_disciplinas' || escritura_val.tabla === 'registros_peso')).toBe(false);
+            expect(estado_mock.escrituras).toContainEqual({ tabla: 'perfiles', operacion: 'update', datos: { onboarding_completado: true }, filtro: { id: 'u1' } });
         });
     });
 
@@ -295,6 +343,17 @@ describe('servicios/cuenta', () =>
             estado_mock.auth.signInWithPassword.mockResolvedValue({ data: { user: null }, error: { code: codigo_val } });
 
             expect(await iniciar_sesion(correo_val, 'Virtus2026')).toEqual({ estado: 'error', error: { campo: campo_val, mensaje: mensaje_val } });
+        });
+
+        it('entra aunque no se pueda guardar el registro, y avisa que se reintentará', async () =>
+        {
+            estado_mock.auth.signInWithPassword.mockResolvedValue({ data: { user: crear_usuario(meta_atleta) }, error: null });
+            estado_mock.error_escritura = { message: 'sin conexión' };
+            estado_mock.lectura_perfil = { data: { nombre: 'Ana', rol: 'atleta', creado_en: '2026-01-01T12:00:00Z', perfiles_atleta: null, perfiles_coach: null }, error: null };
+
+            expect(await iniciar_sesion(correo_val, 'Virtus2026')).toMatchObject({ estado: 'ok' });
+            expect(useNotificacion.getState().tipo).toBe('aviso');
+            expect(useCuenta.getState().correo_activo).toBe(correo_val);
         });
 
         it('si Supabase no responde avisa de la conexión', async () =>

@@ -1,6 +1,6 @@
 // IMPORTACIONES
 import { describe, expect, it } from 'vitest'; // Pruebas unitarias
-import { a_valor_bd, decidir_redireccion, desde_valor_bd, leer_rol, validar_contrasena, validar_correo, validar_siguiente } from './cuenta'; // Funciones a probar
+import { a_valor_bd, decidir_redireccion, desde_valor_bd, leer_rol, validar_contrasena, validar_correo, validar_siguiente, valor_de_opcion } from './cuenta'; // Funciones a probar
 
 // COMPONENTE PRINCIPAL
 describe('cuenta', () =>
@@ -38,6 +38,16 @@ describe('cuenta', () =>
         expect(a_valor_bd('HYROX')).toBe('hyrox');
         expect(desde_valor_bd(['Volumen', 'Definición'] as const, 'definicion', 'Volumen')).toBe('Definición');
         expect(desde_valor_bd(['Volumen', 'Definición'] as const, null, 'Volumen')).toBe('Volumen');
+    });
+
+    // user_metadata lo escribe el cliente: un valor fuera de la lista no debe llegar a la BD
+    it('acepta un valor de enum solo si es una opción de la app', () =>
+    {
+        expect(valor_de_opcion(['Volumen', 'Definición'], 'definicion')).toBe('definicion');
+        expect(valor_de_opcion(['Volumen', 'Definición'], 'Definición')).toBeNull();
+        expect(valor_de_opcion(['Volumen', 'Definición'], 'admin')).toBeNull();
+        expect(valor_de_opcion(['Volumen', 'Definición'], 3)).toBeNull();
+        expect(valor_de_opcion(['Volumen', 'Definición'], undefined)).toBeNull();
     });
 
     it('solo reconoce los roles atleta y coach escritos tal cual', () =>

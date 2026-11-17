@@ -117,6 +117,12 @@ export function a_valor_bd(texto_val: string)
     return texto_val.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 }
 
+// Valor de enum de la base de datos solo si corresponde a una opción de la app; null si no (texto libre de user_metadata)
+export function valor_de_opcion<T extends string>(opciones_val: readonly string[], valor_val: unknown): T | null
+{
+    return typeof valor_val === 'string' && opciones_val.some((opcion_val) => a_valor_bd(opcion_val) === valor_val) ? valor_val as T : null;
+}
+
 // Valor de enum de la base de datos a su texto visible, buscándolo en la lista de opciones
 export function desde_valor_bd<T extends string>(opciones_val: readonly T[], valor_val: string | null | undefined, respaldo_val: T)
 {
