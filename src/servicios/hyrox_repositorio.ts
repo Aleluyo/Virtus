@@ -1,6 +1,6 @@
 // IMPORTACIONES
 import { obtener_supabase } from '@/servicios/supabase'; // Cliente de Supabase del navegador
-import { simulacro_a_bd, simulacros_desde_bd } from '@/lib/hyrox_bd'; // Adaptador dominio ↔ tablas
+import { simulacro_a_bd, simulacro_desde_bd, simulacros_desde_bd } from '@/lib/hyrox_bd'; // Adaptador dominio ↔ tablas
 import type { Simulacro } from '@/tipos/dominio'; // Tipos de dominio
 
 // FUNCIONES
@@ -39,4 +39,38 @@ export async function cargar_simulacros_bd(atleta_id: string): Promise<Simulacro
         .order('fecha', { ascending: true }); // Filas del atleta
 
     return error ? null : simulacros_desde_bd(data);
+}
+
+// Simulacros y bloques de varios atletas (los vinculados al coach; la RLS los limita), agrupados por atleta; null si falla la lectura
+export async function cargar_simulacros_atletas_bd(atleta_ids: string[]): Promise<Map<string, Simulacro[]> | null>
+{
+    const mapa_val = new Map<string, Simulacro[]>(); // Atleta → simulacros
+
+    if (!atleta_ids.length)
+    {
+        return mapa_val;
+    }
+
+    const { data, error } = await obtener_supabase()
+        .from('simulacros')
+        .select('id, atleta_id, fecha, categoria, notas, simulacros_tramos(tipo_tramo, orden, tiempo_seg)')
+        .in('atleta_id', atleta_ids)
+        .order('fecha', { ascending: true }); // Filas de los atletas vinculados
+
+    if (error)
+    {
+        return null;
+    }
+
+    for (const fila_val of data)
+    {
+        const simulacro_val = simulacro_desde_bd(fila_val); // Simulacro con sus tramos
+
+        if (simulacro_val)
+        {
+            mapa_val.set(fila_val.atleta_id, [...(mapa_val.get(fila_val.atleta_id) ?? []), simulacro_val]);
+        }
+    }
+
+    return mapa_val;
 }

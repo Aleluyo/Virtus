@@ -18,6 +18,7 @@ export interface FilaTramo
 export interface FilaSimulacro
 {
     id: string;
+    atleta_id?: string;
     fecha: string;
     categoria: string;
     notas: string | null;
