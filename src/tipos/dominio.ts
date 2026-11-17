@@ -219,7 +219,7 @@ export interface VideoTecnica
     retroalimentacion?: string;
     revisado?: string;
     ruta?: string; // Ruta del video en Supabase Storage
-    escenario?: 'Fuerza' | 'Running';
+    escenario?: 'Fuerza' | 'Running' | 'HYROX'; // HYROX: video de una estación; en la base es un video de fuerza de ese ejercicio
     carrera_id?: string | null; // Carrera vinculada a un video de running
 }
 

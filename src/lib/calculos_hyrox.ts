@@ -56,6 +56,32 @@ export function detalle_estacion(estacion_val: EstacionHyrox, categoria_val: Cat
     return estacion_val.carga === 'farmers' ? `2 × ${kilos_val} kg` : `${kilos_val} kg`;
 }
 
+// Peso oficial de una estación en kg para su categoría y rama (farmers: cada mancuerna); null si la estación no lleva peso
+export function carga_estacion(estacion_val: EstacionHyrox, categoria_val: CategoriaHyrox, rama_val: RamaHyrox = 'Hombres')
+{
+    return estacion_val.carga ? cargas_de(categoria_val, rama_val)[estacion_val.carga] : null;
+}
+
+// Estación por su nombre en el catálogo de ejercicios ("Sled push"); undefined si el ejercicio no es una estación de HYROX
+export function estacion_de_catalogo(nombre_val: string)
+{
+    return estaciones_hyrox.find((estacion_val) => estacion_val.catalogo === nombre_val);
+}
+
+// Mejor tiempo de una estación en cualquier simulacro o bloque parcial que la incluya; null si nunca la registró
+export function mejor_tiempo_estacion(simulacros_val: Simulacro[], estacion_val: EstacionHyrox)
+{
+    const tiempos_val = simulacros_val.map((simulacro_val) => simulacro_val.tiempos_estaciones[estacion_val.numero - 1]).filter((segundos_val) => segundos_val > 0); // Veces que la hizo
+
+    return tiempos_val.length ? Math.min(...tiempos_val) : null;
+}
+
+// Categoría del registro más reciente; Open si no hay registros
+export function categoria_reciente(simulacros_val: Simulacro[]): CategoriaHyrox
+{
+    return simulacros_val.reduce<Simulacro | null>((reciente_val, simulacro_val) => (!reciente_val || simulacro_val.fecha >= reciente_val.fecha ? simulacro_val : reciente_val), null)?.categoria ?? 'Open';
+}
+
 // Rama del registro más reciente (para precargar el formulario); Hombres si no hay registros
 export function rama_reciente(simulacros_val: Simulacro[]): RamaHyrox
 {

@@ -13,6 +13,8 @@ import { enviar_video, marcar_revisiones_vistas, validar_archivo_video } from '@
 import { sincronizar_revisiones } from '@/servicios/revisiones_sincronizacion'; // Videos de la nube
 import { useEstadoVinculoAtleta } from '@/servicios/vinculos'; // Vínculo con el coach
 import { catalogo_ejercicios, texto_peso } from '@/lib/calculos_entrenamiento'; // Catálogo y peso
+import { carga_estacion, categoria_reciente, detalle_estacion, rama_reciente } from '@/lib/calculos_hyrox'; // Pesos oficiales de las estaciones
+import { estaciones_hyrox } from '@/datos/estaciones_hyrox'; // Estaciones de HYROX
 import { formatear_fecha } from '@/lib/fechas'; // Fecha corta
 import type { Carrera } from '@/tipos/dominio'; // Carrera vinculada
 
@@ -34,7 +36,7 @@ export default function VistaCoachAtleta()
     const vinculo_estado = useEstadoVinculoAtleta(atleta_val); // Vínculo pendiente o activo
     const ref_archivo = useRef<HTMLInputElement>(null); // Input de archivo
     const [archivo_val, set_archivo_val] = useState<File | null>(null); // Video elegido
-    const [campos_val, set_campos_val] = useState({ ejercicio: '', peso: '', reps: '', carrera_id: '', nota: '' }); // Contexto del video
+    const [campos_val, set_campos_val] = useState({ ejercicio: '', estacion: '', peso: '', reps: '', carrera_id: '', nota: '' }); // Contexto del video
     const [error_val, set_error_val] = useState({ campo: '', mensaje: '' }); // Error visible
     const [guardando_val, set_guardando_val] = useState(false); // Evita dobles envíos
     const atleta_id = atleta_val?.id ?? null; // Id de Supabase
@@ -72,6 +74,11 @@ export default function VistaCoachAtleta()
 
     const atleta = atleta_val; // Atleta ya validado (los manejadores conservan el tipo)
     const es_running = atleta.disciplina === 'Running'; // Sin ejercicio, peso ni reps
+    const es_hyrox = atleta.disciplina === 'HYROX'; // Video de una estación
+    const categoria_hyrox = categoria_reciente(atleta.datos.simulacros); // Categoría con la que compite
+    const rama_hyrox = rama_reciente(atleta.datos.simulacros); // Rama con la que compite
+    const estacion_val = estaciones_hyrox.find((item_val) => item_val.catalogo === campos_val.estacion) ?? estaciones_hyrox[0]; // Estación elegida
+    const carga_oficial = carga_estacion(estacion_val, categoria_hyrox, rama_hyrox); // Peso oficial de la estación, si lleva
     const catalogo_val = catalogo_ejercicios(atleta_val); // Ejercicios disponibles
     const ejercicio_val = campos_val.ejercicio || catalogo_val[0]; // Ejercicio elegido
     const carreras_val = atleta_val.datos.carreras.slice().sort((a_val, b_val) => b_val.fecha.localeCompare(a_val.fecha)); // Recientes primero
@@ -124,7 +131,24 @@ export default function VistaCoachAtleta()
             return;
         }
 
-        if (es_running)
+        if (es_hyrox)
+        {
+            set_guardando_val(true);
+            const enviado_val = await enviar_video(atleta, archivo_val, {
+                ejercicio: estacion_val.catalogo,
+                peso: carga_oficial == null ? 0 : parseFloat(campos_val.peso) || carga_oficial,
+                reps: parseInt(campos_val.reps, 10) || 0,
+                nota: campos_val.nota.trim(),
+                escenario: 'HYROX',
+            }); // Video de una estación; sin peso escrito se usa el oficial
+            set_guardando_val(false);
+
+            if (!enviado_val)
+            {
+                return;
+            }
+        }
+        else if (es_running)
         {
             const carrera_val = carreras_val.find((item_val) => item_val.id === campos_val.carrera_id) ?? null; // Carrera elegida
 
@@ -166,7 +190,7 @@ export default function VistaCoachAtleta()
         }
 
         set_archivo_val(null);
-        set_campos_val({ ejercicio: '', peso: '', reps: '', carrera_id: '', nota: '' });
+        set_campos_val({ ejercicio: '', estacion: '', peso: '', reps: '', carrera_id: '', nota: '' });
         set_error_val({ campo: '', mensaje: '' });
 
         if (ref_archivo.current)
@@ -187,9 +211,25 @@ export default function VistaCoachAtleta()
                         <label className="drop" id="drop">
                             <input ref={ref_archivo} type="file" name="file" accept="video/mp4,video/quicktime,video/webm" onChange={elegir_archivo} />
                             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 15v5h16v-5" /></svg>
-                            <span><b style={{ display: 'block', fontSize: 15 }}>{es_running ? 'Elige el video de tu carrera' : 'Elige el video de tu serie'}</b><span className="muted small" id="file-name">{archivo_val ? archivo_val.name : texto_archivo_base}</span></span>
+                            <span><b style={{ display: 'block', fontSize: 15 }}>{es_running ? 'Elige el video de tu carrera' : es_hyrox ? 'Elige el video de tu estación' : 'Elige el video de tu serie'}</b><span className="muted small" id="file-name">{archivo_val ? archivo_val.name : texto_archivo_base}</span></span>
                         </label>
-                        {es_running ? (
+                        {es_hyrox ? (
+                            <div className="grid2" style={{ gridTemplateColumns: 'repeat(3,minmax(0,1fr))' }}>
+                                <CampoFormulario etiqueta="Estación">
+                                    <Selector name="estacion" value={estacion_val.catalogo} onChange={(evento_val) => set_campos_val({ ...campos_val, estacion: evento_val.target.value, peso: '' })}>
+                                        {estaciones_hyrox.map((item_val) => <option key={item_val.numero} value={item_val.catalogo}>{item_val.nombre}</option>)}
+                                    </Selector>
+                                </CampoFormulario>
+                                <CampoFormulario etiqueta={carga_oficial == null ? 'Peso' : <>Peso <span className="opt">· {categoria_hyrox} {rama_hyrox}: {detalle_estacion(estacion_val, categoria_hyrox, rama_hyrox)}</span></>}>
+                                    {carga_oficial == null
+                                        ? <input className="input" type="text" value="Sin peso" disabled aria-label="Peso" />
+                                        : <ConUnidad unidad="kg"><input className="input" name="weight" type="number" step="0.5" min="0" max="500" inputMode="decimal" placeholder={String(carga_oficial)} value={campos_val.peso} onChange={(evento_val) => set_campos_val({ ...campos_val, peso: evento_val.target.value })} /></ConUnidad>}
+                                </CampoFormulario>
+                                <CampoFormulario etiqueta={<>Repeticiones <span className="opt">· opcional</span></>}>
+                                    <input className="input" name="reps" type="number" min="1" max="300" inputMode="numeric" placeholder="—" value={campos_val.reps} onChange={(evento_val) => set_campos_val({ ...campos_val, reps: evento_val.target.value })} />
+                                </CampoFormulario>
+                            </div>
+                        ) : es_running ? (
                             <CampoFormulario etiqueta={<>Carrera <span className="opt">· opcional</span></>}>
                                 <Selector name="carrera" value={campos_val.carrera_id} onChange={(evento_val) => set_campos_val({ ...campos_val, carrera_id: evento_val.target.value })}>
                                     <option value="">Sin carrera vinculada</option>
@@ -212,7 +252,7 @@ export default function VistaCoachAtleta()
                             </div>
                         )}
                         <CampoFormulario etiqueta="Nota para tu coach (opcional)">
-                            <input className="input" name="note" type="text" maxLength={200} placeholder={es_running ? 'Cómo te sentiste, ruta, clima…' : 'Me molesta la rodilla derecha al subir.'} value={campos_val.nota} onChange={(evento_val) => set_campos_val({ ...campos_val, nota: evento_val.target.value })} />
+                            <input className="input" name="note" type="text" maxLength={200} placeholder={es_running ? 'Cómo te sentiste, ruta, clima…' : es_hyrox ? 'Se me cae la cadera al empujar el trineo.' : 'Me molesta la rodilla derecha al subir.'} value={campos_val.nota} onChange={(evento_val) => set_campos_val({ ...campos_val, nota: evento_val.target.value })} />
                         </CampoFormulario>
                         <p className="form-msg" role="status" aria-live="polite">{error_val.mensaje}</p>
                         <Boton type="submit" style={{ width: 'max-content' }} disabled={guardando_val}>{guardando_val ? 'Enviando…' : 'Enviar al coach'}</Boton>
@@ -230,7 +270,7 @@ export default function VistaCoachAtleta()
                             <div className="video-b">
                                 <div className="row between"><span className={clsx('tag', video_val.estado !== 'Pendiente' && 'neon')}>{video_val.estado}</span><span className="muted small">{formatear_fecha(video_val.fecha)}</span></div>
                                 <b>{video_val.ejercicio}</b>
-                                <span className="muted small">{video_val.escenario === 'Running' ? 'Running' : <>{texto_peso(video_val.peso)}{video_val.reps ? ` · ${video_val.reps} reps` : ''}</>}</span>
+                                <span className="muted small">{video_val.escenario === 'Running' ? 'Running' : <>{video_val.escenario === 'HYROX' ? 'Estación HYROX · ' : ''}{video_val.peso || video_val.escenario !== 'HYROX' ? texto_peso(video_val.peso) : 'Sin peso'}{video_val.reps ? ` · ${video_val.reps} reps` : ''}</>}</span>
                                 {video_val.nota ? <span className="muted small">«{video_val.nota}»</span> : null}
                                 {video_val.estado === 'Calificado' ? (
                                     <>

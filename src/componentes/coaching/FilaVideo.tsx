@@ -73,7 +73,7 @@ export default function FilaVideo({ atleta, video, mostrar_atleta }: PropsFilaVi
                 <div className="row between wrap" style={{ gap: 8 }}><b>{nombre_archivo(video)}</b><span className={clsx('tag', video.estado !== 'Pendiente' && 'neon')}>{video.estado}</span></div>
                 <span className="muted small">
                     {mostrar_atleta ? `${atleta.nombre} · ` : ''}
-                    {es_running ? `Running · ${video.ejercicio}` : `${video.ejercicio} · ${texto_peso(video.peso)}${video.reps ? ` · ${video.reps} reps` : ''}`}
+                    {es_running ? `Running · ${video.ejercicio}` : `${video.escenario === 'HYROX' ? 'HYROX · ' : ''}${video.ejercicio} · ${video.peso || video.escenario !== 'HYROX' ? texto_peso(video.peso) : 'Sin peso'}${video.reps ? ` · ${video.reps} reps` : ''}`}
                     {' · '}Enviado el {formatear_fecha(video.fecha)}
                 </span>
                 {video.nota ? <span className="muted small">«{video.nota}»</span> : null}
