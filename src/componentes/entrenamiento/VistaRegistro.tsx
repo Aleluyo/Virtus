@@ -17,7 +17,7 @@ import { notificar } from '@/estado/useNotificacion'; // Avisos
 import { useAtletaActivo } from '@/servicios/cuenta'; // Atleta con sesión
 import { useHoy } from '@/servicios/fecha_actual'; // Fecha de referencia
 import { cambiar_acordeon, descartar_borrador, editar_sesion, finalizar_borrador, guardar_borrador, registrar_dia, useAcordeonRegistro, useBorradorActual, useBorradorGuardado } from '@/servicios/entrenamiento'; // Sesión en curso
-import { catalogo_ejercicios, catalogo_por_tipo, construir_ejercicios, dia_plan_atleta, tipo_de_sesion, crear_ejercicio_borrador, info_split, opciones_sesion, resumen_sesion, series_hechas, sesion_fuerza_del_dia, sin_splits_propios, texto_ultima_vez, titulo_de_clave } from '@/lib/calculos_entrenamiento'; // Lógica de la sesión
+import { catalogo_ejercicios, catalogo_por_tipo, construir_ejercicios, dia_plan_atleta, falta_split_virtus, tipo_de_sesion, crear_ejercicio_borrador, info_split, opciones_sesion, resumen_sesion, series_hechas, sesion_fuerza_del_dia, sin_splits_propios, texto_ultima_vez, titulo_de_clave } from '@/lib/calculos_entrenamiento'; // Lógica de la sesión
 import { clave_fecha, fecha_de_clave, formatear_fecha, formatear_fecha_larga, sumar_dias } from '@/lib/fechas'; // Fechas
 import { formatear_hh_mm, parsear_hh_mm } from '@/lib/formato_tiempo'; // Duración
 import type { Borrador, EjercicioBorrador, SesionHistorial, UsuarioAtleta } from '@/tipos/dominio'; // Tipos de dominio
@@ -147,12 +147,23 @@ export default function VistaRegistro()
         return <DiaDescanso atleta={atleta} hoy={hoy_val} detalle={detalle_hoy} />;
     }
 
+    // Usa la plantilla de VIRTUS pero aún no elige un split de su nivel: no se impone uno
+    if (!guardado_val && !editando_val && falta_split_virtus(atleta))
+    {
+        return (
+            <>
+                <EncabezadoVista antetitulo="Registrar entrenamiento" titulo="Aún no eliges tu split." entradilla={`Para registrar, elige en Plan uno de los splits de VIRTUS para tu nivel (${atleta.nivel}).`} />
+                <EstadoVacio><Link href="/atleta/plan">Elegir mi split</Link></EstadoVacio>
+            </>
+        );
+    }
+
     // Eligió personalizar pero aún no arma ningún split: no se ofrece uno que no personalizó
     if (!guardado_val && !editando_val && sin_splits_propios(atleta))
     {
         return (
             <>
-                <EncabezadoVista antetitulo="Registrar entrenamiento" titulo="Aún no personalizas tu plan." entradilla="Para registrar, primero crea tus splits de Upper Body y Lower Body con sus ejercicios." />
+                <EncabezadoVista antetitulo="Registrar entrenamiento" titulo="Aún no personalizas tu plan." entradilla="Para registrar, primero crea tus splits (Upper, Lower, Push, Pull…) con sus ejercicios." />
                 <EstadoVacio><Link href="/atleta/plan">Personalizar mi plan</Link></EstadoVacio>
             </>
         );

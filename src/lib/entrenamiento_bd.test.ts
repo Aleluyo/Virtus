@@ -1,5 +1,6 @@
 // IMPORTACIONES
 import { describe, expect, it } from 'vitest'; // Pruebas unitarias
+import { marca_de_tipo } from './calculos_entrenamiento'; // Marcas de cada tipo
 import { combinar_historial_fuerza, es_fila_plan, marcador_plan, nombres_ejercicios, plan_a_bd, plan_desde_bd, rutina_a_bd, rutina_desde_bd, sesion_a_bd, sesion_desde_bd } from './entrenamiento_bd'; // Funciones a probar
 import { constructor_sesion } from './constructor_sesion'; // Sesiones de prueba
 import { dia_lower, dia_upper } from './calculos_entrenamiento'; // Días del plan personalizado
@@ -107,6 +108,19 @@ describe('entrenamiento_bd', () =>
 
         // Una variante que ya no existe queda como descanso
         expect(plan_desde_bd(fila_val, [])[0]).toBeNull();
+    });
+
+    it('guarda y recupera variantes y días de los demás tipos (Push, Full Body…)', () =>
+    {
+        const push_val = { id: 'p-1', nombre: 'Push (Hombro)', tipo: 'Push' as const, grupos: ['Hombro'], ejercicios: [{ nombre: 'Press militar', series: 3, reps: 10, peso: 40 }] }; // Variante de Push
+        const plan_val = ['p-1', marca_de_tipo['Full Body'], null, null, null, null, null]; // Push y Full Body sin armar
+        const filas_val = plan_a_bd(plan_val, [push_val], 'plan-1', atleta_id, generador_ids()); // Filas
+        const fila_val: FilaRutina = { id: 'plan-1', nombre: 'Plan semanal', descripcion: marcador_plan, rutinas_dias: filas_val.dias.map((dia_val) => ({ ...dia_val, rutinas_ejercicios: [] })) }; // Fila de vuelta
+        const rutina_bd = rutina_a_bd(push_val, atleta_id, new Map([['Press militar', 'e-1']]), generador_ids()); // Variante a la BD
+
+        expect(plan_desde_bd(fila_val, [push_val])).toEqual(['p-1', 'tipo:full_body', null, null, null, null, null]);
+        expect(rutina_bd.dia.detalle).toBe('Push');
+        expect(rutina_desde_bd({ ...rutina_bd.rutina, rutinas_dias: [{ ...rutina_bd.dia, rutinas_ejercicios: [] }] } as FilaRutina).tipo).toBe('Push');
     });
 
     it('junta los nombres de ejercicio sin repetir', () =>

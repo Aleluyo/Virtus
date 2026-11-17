@@ -11,6 +11,35 @@ export type Especialidad = 'Fuerza' | 'Running' | 'HYROX';
 export type TipoDia = 'fuerza' | 'running' | 'hyrox' | 'descanso';
 export type DiaPlan = readonly [TipoDia, string, string];
 
+// Catálogo de splits de VIRTUS (Hipertrofia): días de entrenamiento y splits que los acomodan en la semana
+export interface EjercicioDia
+{
+    nombre: string;
+    series: number;
+    reps: string; // Rango: "6–8"
+    musculo: string; // Músculo principal
+    descanso_seg: number; // Descanso entre series
+    peso: number; // Peso base en kg (nivel Intermedio); 0 = lo captura el atleta
+}
+
+export interface DiaEntrenamiento
+{
+    nombre: string; // Único: identifica al día
+    musculos: readonly string[];
+    ejercicios: readonly EjercicioDia[];
+}
+
+export interface SplitVirtus
+{
+    id: string;
+    nombre: string;
+    descripcion: string;
+    nivel: string;
+    dias_semana: number;
+    frecuencia: string;
+    semana: readonly (string | null)[]; // Lunes a domingo: nombre del día de entrenamiento o null (descanso)
+}
+
 // Historial de sesiones
 export type TipoSesion = 'Fuerza' | 'Running' | 'HYROX';
 
@@ -136,7 +165,7 @@ export interface EjercicioRutina
 }
 
 // Tipo de split del plan personalizado
-export type TipoSplit = 'Upper Body' | 'Lower Body';
+export type TipoSplit = 'Upper Body' | 'Lower Body' | 'Full Body' | 'Push' | 'Pull' | 'Legs' | 'Pecho' | 'Espalda' | 'Hombro' | 'Brazos' | 'Pierna';
 
 // Split: rutina de un día con sus grupos musculares; puede haber varias variantes del mismo tipo (Upper A, Upper B)
 export interface Rutina
@@ -258,6 +287,7 @@ export interface UsuarioAtleta extends UsuarioBase
     nivel: Nivel;
     objetivo: Objetivo;
     rutina: ModoRutina;
+    split?: string; // Split de la plantilla de VIRTUS (id de splits_virtus); sin valor = aún no elige (no hay predeterminado)
     peso: number;
     estatura: number;
     datos: DatosAtleta;
