@@ -310,3 +310,49 @@ export function datos_categoria(simulacros_val: Simulacro[], categoria_val: Cate
 
     return { todos: todos_val, lista: lista_val, ultimo: lista_val[0] ?? null, anterior: lista_val[1] ?? null, record: mejor_simulacro(lista_val) };
 }
+
+// Simulacros completos anteriores al indicado en su categoría (fecha previa; mismo día cuenta si se registró antes en la lista)
+function anteriores_de(simulacros_val: Simulacro[], simulacro_val: Simulacro)
+{
+    return simulacros_val.filter((item_val) => item_val.id !== simulacro_val.id && item_val.categoria === simulacro_val.categoria && es_completo(item_val) && item_val.fecha <= simulacro_val.fecha);
+}
+
+// Estaciones de un simulacro completo claramente más lentas que la mejor marca previa de esa estación en su categoría:
+// al menos 10 s y 5 % más lentas. Es el equivalente de HYROX al "peso no logrado" de fuerza.
+export function estaciones_mas_lentas(simulacros_val: Simulacro[], simulacro_val: Simulacro)
+{
+    const previos_val = anteriores_de(simulacros_val, simulacro_val); // Contra qué se compara
+
+    if (!es_completo(simulacro_val) || !previos_val.length)
+    {
+        return [];
+    }
+
+    return estaciones_hyrox.flatMap((estacion_val, indice_val) =>
+    {
+        const tiempo_val = simulacro_val.tiempos_estaciones[indice_val]; // Tiempo actual
+        const mejor_val = Math.min(...previos_val.map((previo_val) => previo_val.tiempos_estaciones[indice_val])); // Mejor marca previa
+        const diferencia_val = tiempo_val - mejor_val; // Segundos de más
+
+        return diferencia_val >= 10 && diferencia_val >= mejor_val * 0.05 ? [{ estacion: estacion_val, tiempo_seg: tiempo_val, mejor_seg: mejor_val, diferencia_seg: diferencia_val }] : [];
+    });
+}
+
+// Diferencia del total contra el simulacro completo anterior de su categoría; null si es el primero o es parcial
+export function delta_contra_anterior(simulacros_val: Simulacro[], simulacro_val: Simulacro)
+{
+    const previos_val = anteriores_de(simulacros_val, simulacro_val).sort((a_val, b_val) => b_val.fecha.localeCompare(a_val.fecha)); // Del más reciente al más antiguo
+
+    return es_completo(simulacro_val) && previos_val.length ? tiempo_total(simulacro_val) - tiempo_total(previos_val[0]) : null;
+}
+
+// Qué tan cerca está el atleta de su objetivo: su mejor simulacro completo de los últimos 28 días contra el objetivo de esa
+// categoría, en %, con 100 como máximo (100 = lo logró). null si no hay simulacros completos en ese periodo.
+export function cumplimiento_hyrox(simulacros_val: Simulacro[], metas_val: MetasHyrox | undefined, hoy_val: Date, dias_val = 28)
+{
+    const desde_val = clave_fecha(new Date(hoy_val.getFullYear(), hoy_val.getMonth(), hoy_val.getDate() - dias_val)); // Primer día que cuenta
+    const recientes_val = simulacros_val.filter((simulacro_val) => es_completo(simulacro_val) && simulacro_val.fecha >= desde_val); // Del periodo
+    const mejor_val = mejor_simulacro(recientes_val); // Mejor del periodo
+
+    return mejor_val ? Math.min(100, Math.round(objetivo_categoria(metas_val, mejor_val.categoria) / tiempo_total(mejor_val) * 100)) : null;
+}
