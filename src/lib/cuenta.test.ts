@@ -65,6 +65,21 @@ describe('cuenta', () =>
         expect(validar_siguiente(null, 'atleta')).toBeNull();
     });
 
+    // El navegador resuelve .. y %2e%2e: /atleta/../coach termina en el área del otro rol
+    it('rechaza como siguiente las rutas que salen de su sección con ..', () =>
+    {
+        expect(validar_siguiente('/atleta/../coach/bandeja', 'atleta')).toBeNull();
+        expect(validar_siguiente('/atleta/%2e%2e/coach', 'atleta')).toBeNull();
+        expect(validar_siguiente('/atleta/../../\\evil.com', 'atleta')).toBeNull();
+        expect(validar_siguiente('/atleta/hoy/../historial', 'atleta')).toBe('/atleta/historial');
+    });
+
+    it('conserva query y fragmento de un siguiente válido', () =>
+    {
+        expect(validar_siguiente('/atleta/hoy?vista=semana#dia', 'atleta')).toBe('/atleta/hoy?vista=semana#dia');
+        expect(validar_siguiente('/atleta?next=//evil.com', 'atleta')).toBe('/atleta?next=//evil.com');
+    });
+
     it('sin sesión manda las rutas privadas al login con la ruta pedida', () =>
     {
         expect(decidir_redireccion('/atleta/hoy', '', null)).toBe('/acceso?siguiente=%2Fatleta%2Fhoy');
@@ -90,5 +105,19 @@ describe('cuenta', () =>
         expect(decidir_redireccion('/acceso/recuperar/nueva', '', { rol: 'atleta' })).toBeNull();
         expect(decidir_redireccion('/acceso/callback', '?code=x', { rol: 'atleta' })).toBeNull();
         expect(decidir_redireccion('/coach/bandeja', '', { rol: null })).toBeNull();
+        expect(decidir_redireccion('/acceso', '', { rol: null })).toBeNull();
+    });
+
+    it('trata la raíz de cada sección y la barra final como parte de la sección', () =>
+    {
+        expect(decidir_redireccion('/coach', '', { rol: 'atleta' })).toBe('/atleta/hoy');
+        expect(decidir_redireccion('/atleta', '', { rol: 'coach' })).toBe('/coach/bandeja');
+        expect(decidir_redireccion('/atleta/', '', null)).toBe('/acceso?siguiente=%2Fatleta%2F');
+        expect(decidir_redireccion('/coach-falso', '', { rol: 'atleta' })).toBeNull();
+    });
+
+    it('codifica el siguiente aunque la query ya venga codificada', () =>
+    {
+        expect(decidir_redireccion('/atleta/hoy', '?b=%2F%2Fevil', null)).toBe('/acceso?siguiente=%2Fatleta%2Fhoy%3Fb%3D%252F%252Fevil');
     });
 });

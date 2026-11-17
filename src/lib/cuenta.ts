@@ -24,17 +24,23 @@ export function leer_rol(valor_val: unknown): Rol | null
     return valor_val === 'atleta' || valor_val === 'coach' ? valor_val : null;
 }
 
-// Ruta interna del propio rol, o null. Evita redirecciones abiertas (//evil.com, /\evil.com, https://…)
+// Ruta interna del propio rol, ya normalizada, o null. Evita redirecciones abiertas (//evil.com, /\evil.com, https://…)
+// y saltos de sección (/atleta/../coach), porque compara la ruta tal como la resolverá el navegador.
 export function validar_siguiente(ruta_val: string | null, rol_val: Rol)
 {
-    if (!ruta_val || ruta_val.startsWith('//') || ruta_val.startsWith('/\\'))
+    if (!ruta_val?.startsWith('/'))
     {
         return null;
     }
 
-    const solo_ruta = ruta_val.split(/[?#]/)[0]; // Sin query ni fragmento
+    const url_val = new URL(ruta_val, 'http://virtus.local'); // Resuelve .., %2e%2e y \ como el navegador
 
-    return en_seccion(solo_ruta, '/' + rol_val) ? ruta_val : null;
+    if (url_val.origin !== 'http://virtus.local' || !en_seccion(url_val.pathname, '/' + rol_val))
+    {
+        return null;
+    }
+
+    return url_val.pathname + url_val.search + url_val.hash;
 }
 
 // Redirección que aplica proxy según la ruta y la sesión, o null si la petición sigue.

@@ -8,10 +8,11 @@ import type { Carrera } from '@/tipos/dominio'; // Tipo de carrera
 const encabezados_csv = ['Fecha', 'Nombre', 'Tipo', 'Distancia (km)', 'Tiempo', 'Tiempo (s)', 'Ritmo (min/km)', 'Calorías (kcal)', 'Calorías estimadas', 'Pulso medio (lpm)', 'Notas'];
 
 // FUNCIONES
-// Escapa un valor: comillas dobles si tiene coma, comillas o salto de línea
+// Escapa un valor: comillas dobles si tiene coma, comillas o salto de línea.
+// Un texto que empieza con = + - @ tab o retorno lleva ' delante para que la hoja de cálculo no lo ejecute como fórmula.
 function escapar_celda(valor_val: string | number)
 {
-    const texto_val = String(valor_val ?? ''); // Valor como texto
+    const texto_val = typeof valor_val === 'string' && /^[=+\-@\t\r]/.test(valor_val) ? '\'' + valor_val : String(valor_val ?? ''); // Valor como texto
 
     return /[",\n\r]/.test(texto_val) ? `"${texto_val.replace(/"/g, '""')}"` : texto_val;
 }

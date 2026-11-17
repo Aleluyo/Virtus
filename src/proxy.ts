@@ -16,6 +16,7 @@ export const config = {
 export async function proxy(peticion_val: NextRequest)
 {
     let respuesta_val = NextResponse.next({ request: peticion_val }); // Respuesta que lleva las cookies renovadas
+    let encabezados_cache: Record<string, string> = {}; // Encabezados anti-caché de la renovación, para la redirección
 
     const supabase = createServerClient<Database>(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
         cookies: {
@@ -36,6 +37,8 @@ export async function proxy(peticion_val: NextRequest)
                 }
 
                 // Encabezados de caché que pide @supabase/ssr para no guardar respuestas con sesión
+                encabezados_cache = encabezados_val;
+
                 for (const [clave_val, valor_val] of Object.entries(encabezados_val))
                 {
                     respuesta_val.headers.set(clave_val, valor_val);
@@ -55,12 +58,17 @@ export async function proxy(peticion_val: NextRequest)
         return respuesta_val;
     }
 
-    // La redirección conserva las cookies renovadas
+    // La redirección conserva las cookies renovadas y sus encabezados anti-caché (un CDN no debe guardar un Set-Cookie de sesión)
     const redireccion_val = NextResponse.redirect(new URL(destino_val, peticion_val.url));
 
     for (const cookie_val of respuesta_val.cookies.getAll())
     {
         redireccion_val.cookies.set(cookie_val);
+    }
+
+    for (const [clave_val, valor_val] of Object.entries(encabezados_cache))
+    {
+        redireccion_val.headers.set(clave_val, valor_val);
     }
 
     return redireccion_val;

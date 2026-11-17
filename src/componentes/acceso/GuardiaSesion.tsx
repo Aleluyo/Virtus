@@ -10,6 +10,7 @@ import { sincronizar_hyrox } from '@/servicios/hyrox_sincronizacion'; // Carga d
 import { sincronizar_fuerza } from '@/servicios/entrenamiento_sincronizacion'; // Carga de fuerza (sesiones, splits y plan) desde Supabase
 import { sincronizar_coach } from '@/servicios/coach_sincronizacion'; // Carga de atletas vinculados desde Supabase
 import { sincronizar_revisiones } from '@/servicios/revisiones_sincronizacion'; // Carga de videos revisados desde Supabase
+import { inicio_rol } from '@/lib/cuenta'; // Área de inicio de cada rol (la misma que usa proxy)
 import type { Rol } from '@/tipos/dominio'; // Roles
 
 // TIPOS
@@ -19,17 +20,10 @@ interface PropsGuardiaSesion
     children: React.ReactNode;
 }
 
-// VARIABLES
-// Área de inicio de cada rol
-const inicio_rol: Record<Rol, string> = {
-    atleta: '/atleta/hoy',
-    coach: '/coach/bandeja',
-};
-
 // COMPONENTE PRINCIPAL
 // Sin sesión manda a /acceso; con otro rol manda a su área. Mientras carga localStorage y se confirma
 // la sesión de Supabase no muestra nada.
-// shortcut: la protección vive solo en el cliente; falta middleware en el servidor (la RLS ya protege los datos en Supabase).
+// Solo es UX: proxy ya redirige en el servidor según el rol del JWT y la RLS protege los datos en Supabase.
 export default function GuardiaSesion({ rol, children }: PropsGuardiaSesion)
 {
     const router = useRouter(); // Navegación

@@ -630,7 +630,14 @@ export async function guardar_ajustes_cuenta(nombre_val: string, contrasena_actu
         }
 
         const { data: datos_val } = await supabase.auth.getUser(); // Id del usuario en Supabase
-        const { error: error_nombre } = await supabase.from('perfiles').update({ nombre: nombre_val }).eq('id', datos_val.user?.id ?? ''); // Nombre en la BD
+
+        // Sin usuario el update no encontraría filas y tampoco daría error: el nombre no se guardaría
+        if (!datos_val.user)
+        {
+            return { campo: '', mensaje: 'Tu sesión venció. Vuelve a iniciar sesión.' };
+        }
+
+        const { error: error_nombre } = await supabase.from('perfiles').update({ nombre: nombre_val }).eq('id', datos_val.user.id); // Nombre en la BD
 
         if (error_nombre)
         {

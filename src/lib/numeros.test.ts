@@ -1,7 +1,7 @@
 // IMPORTACIONES
 import { describe, expect, it } from 'vitest'; // Pruebas unitarias
 import { crear_aleatorio, crear_id, crear_uuid, es_uuid, redondear_2_5 } from './numeros'; // Funciones a probar
-import { formatear_kg, iniciales, normalizar, plural, primer_entero } from './formato'; // Formato de texto
+import { capitalizar, formatear_kg, formatear_numero, iniciales, normalizar, plural, primer_entero } from './formato'; // Formato de texto
 
 // COMPONENTE PRINCIPAL
 describe('numeros y formato', () =>
@@ -52,5 +52,10 @@ describe('numeros y formato', () =>
         expect(plural(1, 'video', 'videos')).toBe('1 video');
         expect(plural(3, 'video', 'videos')).toBe('3 videos');
         expect(primer_entero('10–12')).toBe(10);
+        expect(primer_entero('abc')).toBe(0);
+        expect(formatear_numero(1234.5, 1)).toBe('1,234.5');
+        expect(capitalizar('hola')).toBe('Hola');
+        expect(capitalizar('')).toBe('');
+        expect(iniciales('')).toBe('');
     });
 });
