@@ -1,7 +1,7 @@
 // IMPORTACIONES
 import { describe, expect, it } from 'vitest'; // Pruebas unitarias
 import { estaciones_hyrox, simulacros_semilla } from '@/datos/estaciones_hyrox'; // Datos de ejemplo
-import { crear_simulacro, datos_categoria, estado_roxzone, filas_comparacion, mejor_simulacro, puntos_fuertes, ritmo_estacion, simulacro_referencia, simulacros_categoria, texto_diferencia, tiempo_total } from './calculos_hyrox'; // Funciones a probar
+import { crear_simulacro, datos_categoria, estado_roxzone, filas_comparacion, mejor_simulacro, puntos_fuertes, ritmo_estacion, simulacro_referencia, simulacros_categoria, texto_diferencia, tiempo_total, volumen_mes } from './calculos_hyrox'; // Funciones a probar
 import { clave_fecha, sumar_dias } from './fechas'; // Fechas de ejemplo
 import type { Simulacro } from '@/tipos/dominio'; // Tipo de simulacro
 
@@ -64,5 +64,13 @@ describe('calculos_hyrox', () =>
         expect(estado_roxzone(36)).toBe('lenta');
         expect(estado_roxzone(28)).toBe('rapida');
         expect(puntos_fuertes(simulacros_val[0], simulacros_val[1])[2].valor).toBe('32s por transición');
+    });
+
+    it('acumula el volumen de los simulacros del mes', () =>
+    {
+        // Los simulacros de ejemplo caen el 12 oct, 28 sep, 14 sep, 31 ago y 17 ago de 2026
+        expect(volumen_mes(simulacros_val, new Date(2026, 8, 30))).toEqual({ simulacros: 2, carrera_km: 16, sled_kg: 640, erg_m: 4000 });
+        expect(volumen_mes(simulacros_val, new Date(2026, 9, 1))).toEqual({ simulacros: 1, carrera_km: 8, sled_kg: 320, erg_m: 2000 });
+        expect(volumen_mes(simulacros_val, new Date(2026, 10, 16))).toEqual({ simulacros: 0, carrera_km: 0, sled_kg: 0, erg_m: 0 });
     });
 });

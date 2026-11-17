@@ -36,6 +36,7 @@ export default function ModalSimulacro({ categoria, ultimo, hoy, al_cerrar }: Pr
     const [roxzone_val, set_roxzone_val] = useState(() => ocho_val.map((indice_val) => (ultimo ? String(ultimo.tiempos_roxzone[indice_val]) : ''))); // Roxzone
     const [notas_val, set_notas_val] = useState(''); // Notas
     const [invalidas_val, set_invalidas_val] = useState<boolean[]>([]); // Estaciones con error
+    const [guardando_val, set_guardando_val] = useState(false); // Escritura en Supabase en curso
 
     // Cambia un valor de una de las tres listas
     function cambiar_lista(set_lista: React.Dispatch<React.SetStateAction<string[]>>, indice_val: number, valor_val: string)
@@ -43,9 +44,14 @@ export default function ModalSimulacro({ categoria, ultimo, hoy, al_cerrar }: Pr
         set_lista((lista_val) => lista_val.map((item_val, posicion_val) => (posicion_val === indice_val ? valor_val : item_val)));
     }
 
-    // Valida las estaciones y guarda; la fábrica de simulacros completa los splits y Roxzone vacíos
-    function manejar_guardar()
+    // Valida las estaciones y guarda en Supabase; la fábrica de simulacros completa los splits y Roxzone vacíos
+    async function manejar_guardar()
     {
+        if (guardando_val)
+        {
+            return;
+        }
+
         const tiempos_val = estaciones_val.map(parsear_tiempo); // Segundos por estación
         const errores_val = tiempos_val.map((segundos_val) => Number.isNaN(segundos_val) || segundos_val <= 0); // Estaciones inválidas
 
@@ -58,15 +64,23 @@ export default function ModalSimulacro({ categoria, ultimo, hoy, al_cerrar }: Pr
             return;
         }
 
-        guardar_simulacro({
+        set_guardando_val(true);
+
+        const guardado_val = await guardar_simulacro({
             fecha: fecha_val || clave_fecha(hoy),
             categoria: categoria_val,
             tiempos_estaciones: tiempos_val,
             splits_carrera: splits_val.map(parsear_tiempo),
             tiempos_roxzone: roxzone_val.map((texto_val) => parseInt(texto_val)),
             notas: notas_val.trim(),
-        });
-        al_cerrar();
+        }); // Si falla, el modal sigue abierto con lo capturado
+
+        set_guardando_val(false);
+
+        if (guardado_val)
+        {
+            al_cerrar();
+        }
     }
 
     return (
@@ -76,7 +90,7 @@ export default function ModalSimulacro({ categoria, ultimo, hoy, al_cerrar }: Pr
             clase_zona="zona-hyrox"
             al_cerrar={al_cerrar}
             al_enviar={manejar_guardar}
-            pie={<><button type="button" className="btn btn-ghost" data-cerrar>Cancelar</button><button type="submit" className="btn btn-primary">Guardar Simulacro</button></>}
+            pie={<><button type="button" className="btn btn-ghost" data-cerrar>Cancelar</button><button type="submit" className="btn btn-primary" disabled={guardando_val}>{guardando_val ? 'Guardando…' : 'Guardar Simulacro'}</button></>}
         >
             <div className="modal-sec">
                 <div className="modal-sec-title">Información general</div>

@@ -10,7 +10,8 @@ import { IconoMas } from '@/componentes/running/Iconos'; // Ícono de agregar
 import { useInterfazHyrox } from '@/estado/useInterfazHyrox'; // Categoría elegida
 import { useAtletaActivo } from '@/servicios/cuenta'; // Atleta con sesión
 import { useHoy } from '@/servicios/fecha_actual'; // Fecha de referencia
-import { datos_categoria, promedio_roxzone, tiempo_total } from '@/lib/calculos_hyrox'; // Lógica de HYROX
+import { datos_categoria, promedio_roxzone, tiempo_total, volumen_mes } from '@/lib/calculos_hyrox'; // Lógica de HYROX
+import { formatear_numero, plural } from '@/lib/formato'; // Números y plurales
 import { formatear_fecha_anio } from '@/lib/fechas'; // Fechas
 import { formatear_tiempo } from '@/lib/formato_tiempo'; // Tiempos
 import { categorias_hyrox } from '@/datos/estaciones_hyrox'; // Categorías
@@ -30,7 +31,8 @@ export default function VistaResumen()
         return null;
     }
 
-    const { ultimo, anterior, record } = datos_categoria(atleta_val.datos.simulacros, categoria_val); // Simulacros de la categoría
+    const { lista, ultimo, anterior, record } = datos_categoria(atleta_val.datos.simulacros, categoria_val); // Simulacros de la categoría
+    const mes_val = volumen_mes(lista, hoy_val); // Volumen acumulado del mes en la categoría
     const total_ultimo = ultimo ? tiempo_total(ultimo) : 0; // Tiempo del último
     const total_record = record ? tiempo_total(record) : total_ultimo; // Tiempo del PR
     const delta_val = ultimo && anterior ? total_ultimo - tiempo_total(anterior) : null; // Diferencia con el anterior
@@ -78,21 +80,20 @@ export default function VistaResumen()
                     <div className="s-sub">{record ? formatear_fecha_anio(record.fecha) : '—'}</div>
                 </div>
             </div>
-            {/* shortcut: volumen del mes fijo como en legacy (no hay registro de sleds ni ergs); calcularlo cuando el registro de HYROX los capture */}
             <div className="month-grid">
                 <div className="month-card">
                     <span className="m-label">Distancia de Carrera Acumulada</span>
-                    <div className="m-val tnum">42.5<small>km</small></div>
-                    <div className="m-sub">Este mes · 5 sesiones</div>
+                    <div className="m-val tnum">{formatear_numero(mes_val.carrera_km)}<small>km</small></div>
+                    <div className="m-sub">Este mes · {plural(mes_val.simulacros, 'simulacro', 'simulacros')}</div>
                 </div>
                 <div className="month-card">
                     <span className="m-label">Volumen Sleds</span>
-                    <div className="m-val tnum">3,200<small>kg</small></div>
+                    <div className="m-val tnum">{formatear_numero(mes_val.sled_kg)}<small>kg</small></div>
                     <div className="m-sub">Empuje + tracción acumulado</div>
                 </div>
                 <div className="month-card">
                     <span className="m-label">Metros Ergs (Ski + Row)</span>
-                    <div className="m-val tnum">12,000<small>m</small></div>
+                    <div className="m-val tnum">{formatear_numero(mes_val.erg_m)}<small>m</small></div>
                     <div className="m-sub">Este mes</div>
                 </div>
             </div>

@@ -491,7 +491,7 @@ export async function eliminar_cuenta(contrasena_val: string): Promise<ErrorCamp
     });
 
     // Marcas de "datos locales ya subidos": si alguien vuelve a registrarse con ese correo, empieza de cero
-    for (const clave_val of ['virtus.fuerza.importado', 'virtus.running.importado'])
+    for (const clave_val of ['virtus.fuerza.importado', 'virtus.running.importado', 'virtus.hyrox.importado'])
     {
         try
         {

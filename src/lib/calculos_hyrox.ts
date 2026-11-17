@@ -1,5 +1,6 @@
 // IMPORTACIONES
 import { estaciones_hyrox } from '@/datos/estaciones_hyrox'; // Estaciones en orden
+import { clave_fecha, rango_periodo } from './fechas'; // Mes de referencia
 import { formatear_ritmo, formatear_tiempo } from './formato_tiempo'; // Tiempos
 import type { EstacionHyrox } from '@/datos/estaciones_hyrox'; // Tipo de estación
 import type { CategoriaHyrox, Simulacro } from '@/tipos/dominio'; // Tipos de dominio
@@ -23,6 +24,9 @@ export interface FilaComparacion
 const factor_objetivo = 0.9; // El objetivo Sub-1:15h se modela como 10 % más rápido que la referencia
 const split_defecto = 252; // Segundos de un km sin capturar (4:12)
 const roxzone_defecto = 32; // Segundos de una transición sin capturar
+const km_simulacro = estaciones_hyrox.length; // Un km de carrera antes de cada estación
+const sled_simulacro = estaciones_hyrox.reduce((suma_val, estacion_val) => suma_val + (estacion_val.carga_kg ?? 0), 0); // Kilos de empuje + tracción por simulacro
+const erg_simulacro = estaciones_hyrox.reduce((suma_val, estacion_val) => suma_val + (estacion_val.metros_erg ?? 0), 0); // Metros de SkiErg + remo por simulacro
 
 // Estrategias de ritmo (patrón Strategy): una por tipo de estación, todas con la misma firma.
 // Al ser un Record, TypeScript obliga a definir la estrategia de cualquier unidad nueva.
@@ -180,6 +184,15 @@ export function estado_roxzone(segundos_val: number)
     }
 
     return segundos_val <= 28 ? 'rapida' : 'normal';
+}
+
+// Volumen acumulado en el mes de la fecha de referencia: simulacros, km de carrera, kilos de sled y metros de ergómetro
+export function volumen_mes(simulacros_val: Simulacro[], hoy_val: Date)
+{
+    const [inicio_val, fin_val] = rango_periodo('mes', hoy_val).map(clave_fecha); // Primer día del mes y del siguiente
+    const cantidad_val = simulacros_val.filter((simulacro_val) => simulacro_val.fecha >= inicio_val && simulacro_val.fecha < fin_val).length; // Simulacros del mes
+
+    return { simulacros: cantidad_val, carrera_km: cantidad_val * km_simulacro, sled_kg: cantidad_val * sled_simulacro, erg_m: cantidad_val * erg_simulacro };
 }
 
 // Simulacros de la categoría con el último, el anterior y el récord (filtered, getLast, getPrev y getPR de legacy)

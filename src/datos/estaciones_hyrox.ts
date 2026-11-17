@@ -9,16 +9,18 @@ export interface EstacionHyrox
     detalle: string;
     unidad: 'erg' | 'sled' | 'body' | 'carry';
     critica?: boolean;
+    metros_erg?: number;
+    carga_kg?: number;
 }
 
 // VARIABLES
 // Las 8 estaciones en orden de carrera (ST_DEF de legacy)
 export const estaciones_hyrox: readonly EstacionHyrox[] = [
-    { numero: 1, nombre: 'SkiErg 1000m', detalle: 'Ski ergómetro', unidad: 'erg', critica: true },
-    { numero: 2, nombre: 'Sled Push 50m', detalle: '160 kg', unidad: 'sled', critica: true },
-    { numero: 3, nombre: 'Sled Pull 50m', detalle: '160 kg', unidad: 'sled' },
+    { numero: 1, nombre: 'SkiErg 1000m', detalle: 'Ski ergómetro', unidad: 'erg', critica: true, metros_erg: 1000 },
+    { numero: 2, nombre: 'Sled Push 50m', detalle: '160 kg', unidad: 'sled', critica: true, carga_kg: 160 },
+    { numero: 3, nombre: 'Sled Pull 50m', detalle: '160 kg', unidad: 'sled', carga_kg: 160 },
     { numero: 4, nombre: 'Burpee Broad Jumps 80m', detalle: 'Sin peso', unidad: 'body', critica: true },
-    { numero: 5, nombre: 'Remo 1000m', detalle: 'Remo ergómetro', unidad: 'erg' },
+    { numero: 5, nombre: 'Remo 1000m', detalle: 'Remo ergómetro', unidad: 'erg', metros_erg: 1000 },
     { numero: 6, nombre: 'Farmers Carry 200m', detalle: '24 kg c/u', unidad: 'carry' },
     { numero: 7, nombre: 'Sandbag Lunges 100m', detalle: '15 kg', unidad: 'carry' },
     { numero: 8, nombre: 'Wall Balls 100 reps', detalle: '6 kg', unidad: 'body' },
