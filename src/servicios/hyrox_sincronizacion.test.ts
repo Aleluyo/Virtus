@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'; // Pruebas unitarias
 import { useCuenta } from '@/estado/useCuenta'; // Cuentas y sesión
 import { useNotificacion } from '@/estado/useNotificacion'; // Avisos
-import { cargar_simulacros_bd, crear_simulacro_bd } from '@/servicios/hyrox_repositorio'; // Persistencia simulada
+import { cargar_metas_hyrox_bd, cargar_simulacros_bd, crear_simulacro_bd } from '@/servicios/hyrox_repositorio'; // Persistencia simulada
 import { atleta_id_actual } from '@/servicios/running_repositorio'; // Sesión simulada
 import { sincronizar_hyrox } from './hyrox_sincronizacion'; // Servicio a probar
 import { es_uuid } from '@/lib/numeros'; // Forma de los ids
@@ -10,7 +10,7 @@ import type { DatosAtleta, Simulacro, UsuarioAtleta } from '@/tipos/dominio'; //
 
 // SIMULACIÓN
 // La sincronización solo habla con los repositorios; Supabase no se toca en las pruebas
-vi.mock('@/servicios/hyrox_repositorio', () => ({ cargar_simulacros_bd: vi.fn(), crear_simulacro_bd: vi.fn() }));
+vi.mock('@/servicios/hyrox_repositorio', () => ({ cargar_metas_hyrox_bd: vi.fn(), cargar_simulacros_bd: vi.fn(), crear_simulacro_bd: vi.fn() }));
 vi.mock('@/servicios/running_repositorio', () => ({ atleta_id_actual: vi.fn() }));
 
 // VARIABLES
@@ -66,6 +66,7 @@ describe('servicios/hyrox_sincronizacion', () =>
         vi.mocked(atleta_id_actual).mockResolvedValue(uuid_atleta);
         vi.mocked(cargar_simulacros_bd).mockResolvedValue([]);
         vi.mocked(crear_simulacro_bd).mockResolvedValue(true);
+        vi.mocked(cargar_metas_hyrox_bd).mockResolvedValue({});
     });
 
     afterEach(() =>
@@ -144,5 +145,18 @@ describe('servicios/hyrox_sincronizacion', () =>
 
         expect(await sincronizar_hyrox()).toBe(false);
         expect(atleta_id_actual).not.toHaveBeenCalled();
+    });
+
+    it('carga los objetivos por categoría y conserva los que había si su lectura falla', async () =>
+    {
+        vi.mocked(cargar_metas_hyrox_bd).mockResolvedValue({ Open: 4200, Pro: 3900 }); // Objetivos en la nube
+
+        expect(await sincronizar_hyrox()).toBe(true);
+        expect((useCuenta.getState().usuarios[correo_val] as UsuarioAtleta).datos.metas_hyrox).toEqual({ Open: 4200, Pro: 3900 });
+
+        vi.mocked(cargar_metas_hyrox_bd).mockResolvedValue(null); // Error de lectura
+
+        expect(await sincronizar_hyrox()).toBe(true); // Los simulacros se cargan igual
+        expect((useCuenta.getState().usuarios[correo_val] as UsuarioAtleta).datos.metas_hyrox).toEqual({ Open: 4200, Pro: 3900 });
     });
 });

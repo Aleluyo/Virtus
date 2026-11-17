@@ -1,7 +1,7 @@
 // IMPORTACIONES
 import { describe, expect, it } from 'vitest'; // Pruebas unitarias
 import { estaciones_hyrox, simulacros_semilla } from '@/datos/estaciones_hyrox'; // Datos de ejemplo
-import { crear_bloque, crear_simulacro, datos_categoria, es_completo, estaciones_hechas, estado_roxzone, filas_comparacion, mejor_simulacro, puntos_fuertes, ritmo_estacion, simulacro_referencia, simulacros_categoria, texto_diferencia, tiempo_total, volumen_mes } from './calculos_hyrox'; // Funciones a probar
+import { crear_bloque, crear_simulacro, datos_categoria, es_completo, estaciones_hechas, objetivo_categoria, objetivo_defecto_seg, objetivo_valido, estado_roxzone, filas_comparacion, mejor_simulacro, puntos_fuertes, ritmo_estacion, simulacro_referencia, simulacros_categoria, texto_diferencia, tiempo_total, volumen_mes } from './calculos_hyrox'; // Funciones a probar
 import { clave_fecha, sumar_dias } from './fechas'; // Fechas de ejemplo
 import type { Simulacro } from '@/tipos/dominio'; // Tipo de simulacro
 
@@ -105,5 +105,23 @@ describe('calculos_hyrox', () =>
         expect(datos_val.lista.map((simulacro_val) => simulacro_val.id)).not.toContain('b');
         expect(datos_val).toMatchObject({ ultimo: { id: 's0' }, anterior: { id: 's1' }, record: { id: 's1' } });
         expect(volumen_mes(datos_val.todos, new Date(2026, 9, 20))).toEqual({ registros: 2, carrera_km: 10, sled_kg: 480, erg_m: 3000 }); // Simulacro del 12 oct + SkiErg, Sled Push y 2 km del bloque
+    });
+
+    it('compara contra el objetivo real repartiéndolo en proporción a la referencia', () =>
+    {
+        const ultimo_val = simulacros_val[0]; // Último simulacro
+        const objetivo_seg = 3600; // Objetivo de 1:00:00
+        const filas_val = filas_comparacion(ultimo_val, ultimo_val, 'objetivo', objetivo_seg); // Tabla contra el objetivo
+        const factor_val = objetivo_seg / tiempo_total(ultimo_val); // Proporción para llegar a 1:00:00
+
+        expect(filas_val[1].diferencia_seg).toBeCloseTo(268 - 268 * factor_val, 6);
+        expect(filas_val[0].diferencia_seg).toBeCloseTo(2045 - 2045 * factor_val, 6); // La carrera completa
+        expect(objetivo_categoria(undefined, 'Open')).toBe(objetivo_defecto_seg);
+        expect(objetivo_categoria({ Pro: 3900 }, 'Open')).toBe(4500);
+        expect(objetivo_categoria({ Pro: 3900 }, 'Pro')).toBe(3900);
+        expect(objetivo_valido(4500)).toBe(true);
+        expect(objetivo_valido(1199)).toBe(false);
+        expect(objetivo_valido(14401)).toBe(false);
+        expect(objetivo_valido(NaN)).toBe(false);
     });
 });

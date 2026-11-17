@@ -511,6 +511,38 @@ export type Database = {
           },
         ]
       }
+      metas_hyrox: {
+        Row: {
+          actualizado_en: string
+          atleta_id: string
+          categoria: Database["public"]["Enums"]["categoria_hyrox"]
+          creado_en: string
+          objetivo_seg: number
+        }
+        Insert: {
+          actualizado_en?: string
+          atleta_id: string
+          categoria: Database["public"]["Enums"]["categoria_hyrox"]
+          creado_en?: string
+          objetivo_seg: number
+        }
+        Update: {
+          actualizado_en?: string
+          atleta_id?: string
+          categoria?: Database["public"]["Enums"]["categoria_hyrox"]
+          creado_en?: string
+          objetivo_seg?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "metas_hyrox_atleta_id_fkey"
+            columns: ["atleta_id"]
+            isOneToOne: false
+            referencedRelation: "perfiles_atleta"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       metas_running: {
         Row: {
           actualizado_en: string

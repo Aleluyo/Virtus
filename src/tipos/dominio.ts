@@ -126,6 +126,9 @@ export interface MetaCarrera
 // HYROX
 export type CategoriaHyrox = 'Open' | 'Pro' | 'Doubles' | 'Relay';
 
+// Tiempo total objetivo de un simulacro, en segundos, por categoría (sin valor: el objetivo por defecto)
+export type MetasHyrox = Partial<Record<CategoriaHyrox, number>>;
+
 export interface Simulacro
 {
     id: string;
@@ -246,6 +249,7 @@ export interface DatosAtleta
     historial: SesionHistorial[];
     carreras: Carrera[];
     simulacros: Simulacro[];
+    metas_hyrox?: MetasHyrox;
     records: RecordPersonal[];
     videos: VideoTecnica[];
     pesos: RegistroPeso[];

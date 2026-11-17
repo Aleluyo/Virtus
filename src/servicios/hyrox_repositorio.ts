@@ -1,7 +1,7 @@
 // IMPORTACIONES
 import { obtener_supabase } from '@/servicios/supabase'; // Cliente de Supabase del navegador
-import { simulacro_a_bd, simulacro_desde_bd, simulacros_desde_bd } from '@/lib/hyrox_bd'; // Adaptador dominio ↔ tablas
-import type { Simulacro } from '@/tipos/dominio'; // Tipos de dominio
+import { categoria_a_bd, categoria_desde_bd, simulacro_a_bd, simulacro_desde_bd, simulacros_desde_bd } from '@/lib/hyrox_bd'; // Adaptador dominio ↔ tablas
+import type { CategoriaHyrox, MetasHyrox, Simulacro } from '@/tipos/dominio'; // Tipos de dominio
 
 // FUNCIONES
 // Guarda un simulacro con sus 24 tramos (función crear_simulacro: una sola transacción, a nombre del atleta con sesión).
@@ -73,4 +73,32 @@ export async function cargar_simulacros_atletas_bd(atleta_ids: string[]): Promis
     }
 
     return mapa_val;
+}
+
+// Objetivos de tiempo del atleta, por categoría; null si falla la lectura
+export async function cargar_metas_hyrox_bd(atleta_id: string): Promise<MetasHyrox | null>
+{
+    const { data, error } = await obtener_supabase().from('metas_hyrox').select('categoria, objetivo_seg').eq('atleta_id', atleta_id); // Filas del atleta
+
+    if (error)
+    {
+        return null;
+    }
+
+    const metas_val: MetasHyrox = {}; // Categoría → segundos
+
+    for (const fila_val of data)
+    {
+        metas_val[categoria_desde_bd(fila_val.categoria)] = fila_val.objetivo_seg;
+    }
+
+    return metas_val;
+}
+
+// Guarda (alta o cambio) el objetivo de tiempo de una categoría
+export async function guardar_meta_hyrox_bd(atleta_id: string, categoria_val: CategoriaHyrox, objetivo_seg: number): Promise<boolean>
+{
+    const { error } = await obtener_supabase().from('metas_hyrox').upsert({ atleta_id, categoria: categoria_a_bd(categoria_val), objetivo_seg }, { onConflict: 'atleta_id,categoria' }); // Una fila por categoría
+
+    return !error;
 }

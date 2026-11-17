@@ -4,7 +4,7 @@
 import { notificar } from '@/estado/useNotificacion'; // Avisos
 import { useCuenta } from '@/estado/useCuenta'; // Cuenta activa
 import { modificar_activo } from '@/servicios/cuenta'; // Escritura del store
-import { cargar_simulacros_bd, crear_simulacro_bd } from '@/servicios/hyrox_repositorio'; // Supabase
+import { cargar_metas_hyrox_bd, cargar_simulacros_bd, crear_simulacro_bd } from '@/servicios/hyrox_repositorio'; // Supabase
 import { atleta_id_actual } from '@/servicios/running_repositorio'; // Atleta con sesión
 import { crear_bloque, estaciones_hechas } from '@/lib/calculos_hyrox'; // Fábrica de simulacros y bloques
 import { crear_uuid, es_uuid } from '@/lib/numeros'; // Ids de Supabase
@@ -87,7 +87,7 @@ async function importar_locales(correo_val: string, simulacros_nube: Simulacro[]
     return correcto_val;
 }
 
-// Carga los simulacros desde Supabase; en la primera visita sube los que ya estaban en este navegador
+// Carga los simulacros y los objetivos desde Supabase; en la primera visita sube los simulacros que ya estaban en este navegador
 async function sincronizar_interno(): Promise<boolean>
 {
     const estado_val = useCuenta.getState(); // Estado actual
@@ -130,10 +130,16 @@ async function sincronizar_interno(): Promise<boolean>
     }
 
     const simulacros_nube = simulacros_val; // Lista definitiva
+    const metas_nube = await cargar_metas_hyrox_bd(atleta_id); // Objetivos por categoría; si la lectura falla se conservan los que había
 
     modificar_activo<UsuarioAtleta>((copia_val) =>
     {
         copia_val.datos.simulacros = simulacros_nube;
+
+        if (metas_nube)
+        {
+            copia_val.datos.metas_hyrox = metas_nube;
+        }
     });
 
     return true;

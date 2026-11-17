@@ -4,11 +4,11 @@
 import { useInterfazHyrox } from '@/estado/useInterfazHyrox'; // Categoría elegida
 import { notificar } from '@/estado/useNotificacion'; // Avisos
 import { modificar_activo } from '@/servicios/cuenta'; // Escritura del usuario activo
-import { actualizar_simulacro_bd, crear_simulacro_bd, eliminar_simulacro_bd } from '@/servicios/hyrox_repositorio'; // Persistencia en Supabase
+import { actualizar_simulacro_bd, crear_simulacro_bd, eliminar_simulacro_bd, guardar_meta_hyrox_bd } from '@/servicios/hyrox_repositorio'; // Persistencia en Supabase
 import { atleta_id_actual } from '@/servicios/running_repositorio'; // Atleta con sesión
-import { crear_bloque, crear_simulacro, es_completo } from '@/lib/calculos_hyrox'; // Fábricas de simulacros y bloques parciales
+import { crear_bloque, crear_simulacro, es_completo, objetivo_valido } from '@/lib/calculos_hyrox'; // Fábricas de simulacros y bloques parciales
 import { crear_uuid, es_uuid } from '@/lib/numeros'; // Ids de Supabase
-import type { Simulacro, UsuarioAtleta } from '@/tipos/dominio'; // Tipos de dominio
+import type { CategoriaHyrox, Simulacro, UsuarioAtleta } from '@/tipos/dominio'; // Tipos de dominio
 
 // VARIABLES
 // Avisos cuando no se puede escribir en Supabase
@@ -103,6 +103,41 @@ export async function eliminar_simulacro(id_simulacro: string): Promise<boolean>
         copia_val.datos.simulacros = copia_val.datos.simulacros.filter((item_val) => item_val.id !== id_simulacro);
     });
     notificar('Registro eliminado');
+
+    return true;
+}
+
+// Guarda en Supabase y en el store el tiempo total objetivo de una categoría
+export async function guardar_objetivo(categoria_val: CategoriaHyrox, objetivo_seg: number): Promise<boolean>
+{
+    if (!objetivo_valido(objetivo_seg))
+    {
+        notificar('El objetivo debe estar entre 20 minutos y 4 horas', 'aviso');
+
+        return false;
+    }
+
+    const atleta_id = await atleta_id_actual(); // Dueño de la fila
+
+    if (!atleta_id)
+    {
+        notificar(aviso_sesion, 'aviso');
+
+        return false;
+    }
+
+    if (!(await guardar_meta_hyrox_bd(atleta_id, categoria_val, objetivo_seg)))
+    {
+        notificar(aviso_guardado, 'aviso');
+
+        return false;
+    }
+
+    modificar_activo<UsuarioAtleta>((copia_val) =>
+    {
+        copia_val.datos.metas_hyrox = { ...copia_val.datos.metas_hyrox, [categoria_val]: objetivo_seg };
+    });
+    notificar('Objetivo guardado');
 
     return true;
 }

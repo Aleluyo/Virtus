@@ -3,7 +3,7 @@ import { estaciones_hyrox } from '@/datos/estaciones_hyrox'; // Estaciones en or
 import { clave_fecha, rango_periodo } from './fechas'; // Mes de referencia
 import { formatear_ritmo, formatear_tiempo } from './formato_tiempo'; // Tiempos
 import type { EstacionHyrox } from '@/datos/estaciones_hyrox'; // Tipo de estación
-import type { CategoriaHyrox, Simulacro } from '@/tipos/dominio'; // Tipos de dominio
+import type { CategoriaHyrox, MetasHyrox, Simulacro } from '@/tipos/dominio'; // Tipos de dominio
 
 // TIPOS
 export type ModoComparacion = 'anterior' | 'pr' | 'objetivo';
@@ -21,7 +21,9 @@ export interface FilaComparacion
 }
 
 // VARIABLES
-const factor_objetivo = 0.9; // El objetivo Sub-1:15h se modela como 10 % más rápido que la referencia
+export const objetivo_defecto_seg = 4500; // Objetivo de quien no ha definido el suyo: 1:15:00 (el "Sub-1:15h" de legacy)
+export const objetivo_minimo_seg = 1200; // 20 minutos
+export const objetivo_maximo_seg = 14400; // 4 horas
 const split_defecto = 252; // Segundos de un km sin capturar (4:12)
 const roxzone_defecto = 32; // Segundos de una transición sin capturar
 
@@ -126,6 +128,18 @@ export function crear_bloque<TipoDatos extends Omit<Simulacro, 'id'>>(datos_val:
     return { ...datos_val, tiempos_estaciones: estaciones_val, splits_carrera: tramos_val(datos_val.splits_carrera), tiempos_roxzone: tramos_val(datos_val.tiempos_roxzone) };
 }
 
+// Tiempo total objetivo de la categoría; el de por defecto si el atleta no lo ha definido
+export function objetivo_categoria(metas_val: MetasHyrox | undefined, categoria_val: CategoriaHyrox)
+{
+    return metas_val?.[categoria_val] ?? objetivo_defecto_seg;
+}
+
+// ¿El tiempo sirve como objetivo? (entero dentro del rango que acepta la base)
+export function objetivo_valido(segundos_val: number)
+{
+    return Number.isInteger(segundos_val) && segundos_val >= objetivo_minimo_seg && segundos_val <= objetivo_maximo_seg;
+}
+
 // Referencia de comparación según el modo elegido
 export function simulacro_referencia(modo_val: ModoComparacion, ultimo_val: Simulacro, anterior_val: Simulacro | null, record_val: Simulacro | null)
 {
@@ -137,10 +151,11 @@ export function simulacro_referencia(modo_val: ModoComparacion, ultimo_val: Simu
     return modo_val === 'pr' ? record_val ?? ultimo_val : ultimo_val;
 }
 
-// Filas de la tabla estación por estación (renderTable de legacy)
-export function filas_comparacion(ultimo_val: Simulacro, referencia_val: Simulacro, modo_val: ModoComparacion): FilaComparacion[]
+// Filas de la tabla estación por estación (renderTable de legacy).
+// Contra el objetivo, el tiempo meta de cada tramo es el de la referencia escalado para que el total dé el objetivo.
+export function filas_comparacion(ultimo_val: Simulacro, referencia_val: Simulacro, modo_val: ModoComparacion, objetivo_seg = objetivo_defecto_seg): FilaComparacion[]
 {
-    const factor_val = modo_val === 'objetivo' ? factor_objetivo : 1; // Ajuste del objetivo
+    const factor_val = modo_val === 'objetivo' ? objetivo_seg / tiempo_total(referencia_val) : 1; // Proporción para llegar al objetivo
     const carrera_seg = sumar(ultimo_val.splits_carrera); // Carrera total
     const filas_val: FilaComparacion[] = [{
         clave: 'RUN',

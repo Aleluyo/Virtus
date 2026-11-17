@@ -1,25 +1,77 @@
 'use client';
 
 // IMPORTACIONES
-import { Fragment } from 'react'; // Fila de estación + fila de Roxzone
+import { Fragment, useState } from 'react'; // Fila de estación + fila de Roxzone, y campo del objetivo
 import clsx from 'clsx'; // Composición de clases condicionales
 import EncabezadoVista from '@/componentes/ui/EncabezadoVista'; // Encabezado de la vista
 import GraficaPacing from '@/componentes/graficas/GraficaPacing'; // Ritmo por km
 import { useInterfazHyrox } from '@/estado/useInterfazHyrox'; // Categoría y modo de comparación
 import { useAtletaActivo } from '@/servicios/cuenta'; // Atleta con sesión
-import { datos_categoria, estado_roxzone, filas_comparacion, puntos_fuertes, simulacro_referencia, texto_diferencia } from '@/lib/calculos_hyrox'; // Lógica de HYROX
-import { formatear_tiempo } from '@/lib/formato_tiempo'; // Tiempos
+import { guardar_objetivo } from '@/servicios/hyrox'; // Objetivo por categoría
+import { datos_categoria, estado_roxzone, filas_comparacion, objetivo_categoria, objetivo_valido, puntos_fuertes, simulacro_referencia, texto_diferencia, tiempo_total } from '@/lib/calculos_hyrox'; // Lógica de HYROX
+import { formatear_tiempo, parsear_tiempo } from '@/lib/formato_tiempo'; // Tiempos
 import type { ModoComparacion } from '@/lib/calculos_hyrox'; // Modo de la tabla
+import type { CategoriaHyrox } from '@/tipos/dominio'; // Categoría
 
 // VARIABLES
-// Opciones de comparación: [valor, texto]
-const opciones_comparacion: [ModoComparacion, string][] = [
-    ['anterior', 'vs. Simulacro Anterior'],
-    ['pr', 'vs. Récord Personal (PR)'],
-    ['objetivo', 'vs. Objetivo (Sub‑1:15h)'],
-];
+// TIPOS
+interface PropsCampoObjetivo
+{
+    categoria: CategoriaHyrox;
+    objetivo_seg: number;
+    definido: boolean;
+    ultimo_seg: number | null;
+}
 
 // FUNCIONES
+// Opciones de comparación: [valor, texto]; el objetivo muestra el tiempo meta de la categoría
+function opciones_comparacion(objetivo_seg: number): [ModoComparacion, string][]
+{
+    return [
+        ['anterior', 'vs. Simulacro Anterior'],
+        ['pr', 'vs. Récord Personal (PR)'],
+        ['objetivo', `vs. Objetivo (${formatear_tiempo(objetivo_seg)})`],
+    ];
+}
+
+// Campo para fijar el tiempo objetivo de la categoría y lo que falta para lograrlo
+function CampoObjetivo({ categoria, objetivo_seg, definido, ultimo_seg }: PropsCampoObjetivo)
+{
+    const [texto_val, set_texto_val] = useState(formatear_tiempo(objetivo_seg)); // h:mm:ss capturado
+    const [guardando_val, set_guardando_val] = useState(false); // Escritura en Supabase en curso
+    const segundos_val = parsear_tiempo(texto_val); // Objetivo capturado en segundos
+    const invalido_val = !objetivo_valido(segundos_val); // Fuera de formato o de rango
+    const diferencia_val = ultimo_seg == null ? null : ultimo_seg - objetivo_seg; // Lo que falta (o sobra) con el último simulacro
+
+    // Guarda el objetivo capturado
+    async function manejar_guardar(evento_val: React.FormEvent<HTMLFormElement>)
+    {
+        evento_val.preventDefault();
+
+        if (guardando_val || invalido_val)
+        {
+            return;
+        }
+
+        set_guardando_val(true);
+        await guardar_objetivo(categoria, segundos_val);
+        set_guardando_val(false);
+    }
+
+    return (
+        <form className="vs-item" style={{ marginBottom: 14, gap: 12, flexWrap: 'wrap' }} noValidate onSubmit={manejar_guardar}>
+            <div>
+                <div className="vk">Objetivo {categoria}{definido ? '' : ' · por defecto'}</div>
+                <div className="vv">{diferencia_val == null ? 'Registra un simulacro completo' : diferencia_val <= 0 ? `Logrado por ${formatear_tiempo(-diferencia_val)}` : `Te faltan ${formatear_tiempo(diferencia_val)}`}</div>
+            </div>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                <input className={clsx('st-row-input', invalido_val && 'is-invalid')} style={{ width: 96 }} type="text" inputMode="numeric" placeholder="1:15:00" aria-label={`Tiempo objetivo ${categoria} (h:mm:ss)`} aria-invalid={invalido_val || undefined} value={texto_val} onChange={(evento) => set_texto_val(evento.target.value)} />
+                <button type="submit" className="btn btn-primary btn-sm" disabled={guardando_val || invalido_val || segundos_val === objetivo_seg}>{guardando_val ? 'Guardando…' : 'Guardar'}</button>
+            </div>
+        </form>
+    );
+}
+
 // Clase de color de una diferencia: más rápido en lima, más lento en rojo
 function estilo_diferencia(diferencia_seg: number)
 {
@@ -40,7 +92,8 @@ export default function VistaSimulacro()
     }
 
     const { ultimo, anterior, record } = datos_categoria(atleta_val.datos.simulacros, categoria_val); // Simulacros de la categoría
-    const filas_val = ultimo ? filas_comparacion(ultimo, simulacro_referencia(modo_val, ultimo, anterior, record), modo_val) : []; // Tabla
+    const objetivo_seg = objetivo_categoria(atleta_val.datos.metas_hyrox, categoria_val); // Tiempo meta de la categoría
+    const filas_val = ultimo ? filas_comparacion(ultimo, simulacro_referencia(modo_val, ultimo, anterior, record), modo_val, objetivo_seg) : []; // Tabla
 
     return (
         <section id="simulacro">
@@ -51,10 +104,11 @@ export default function VistaSimulacro()
                         <h2>Desglose de sesión</h2>
                         <div className="select-wrap" style={{ minWidth: 196 }}>
                             <select aria-label="Comparar contra" value={modo_val} onChange={(evento) => useInterfazHyrox.setState({ comparacion: evento.target.value as ModoComparacion })}>
-                                {opciones_comparacion.map(([valor_val, texto_val]) => <option key={valor_val} value={valor_val}>{texto_val}</option>)}
+                                {opciones_comparacion(objetivo_seg).map(([valor_val, texto_val]) => <option key={valor_val} value={valor_val}>{texto_val}</option>)}
                             </select>
                         </div>
                     </div>
+                    {modo_val === 'objetivo' ? <CampoObjetivo key={`${categoria_val}:${objetivo_seg}`} categoria={categoria_val} objetivo_seg={objetivo_seg} definido={atleta_val.datos.metas_hyrox?.[categoria_val] != null} ultimo_seg={ultimo ? tiempo_total(ultimo) : null} /> : null}
                     <div className="table-wrap">
                         <table>
                             <thead>
