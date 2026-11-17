@@ -6,8 +6,7 @@ import { useCuenta } from '@/estado/useCuenta'; // Cuenta activa
 import { modificar_activo } from '@/servicios/cuenta'; // Escritura del store
 import { cargar_simulacros_bd, crear_simulacro_bd } from '@/servicios/hyrox_repositorio'; // Supabase
 import { atleta_id_actual } from '@/servicios/running_repositorio'; // Atleta con sesión
-import { estaciones_hyrox } from '@/datos/estaciones_hyrox'; // Estaciones de un simulacro
-import { crear_simulacro } from '@/lib/calculos_hyrox'; // Fábrica de simulacros
+import { crear_bloque, estaciones_hechas } from '@/lib/calculos_hyrox'; // Fábrica de simulacros y bloques
 import { crear_uuid, es_uuid } from '@/lib/numeros'; // Ids de Supabase
 import type { Simulacro, UsuarioAtleta } from '@/tipos/dominio'; // Tipos de dominio
 
@@ -62,12 +61,6 @@ function simulacros_locales(correo_val: string)
     return (useCuenta.getState().usuarios[correo_val] as UsuarioAtleta | undefined)?.datos.simulacros ?? [];
 }
 
-// ¿El simulacro local trae sus 8 estaciones con tiempo? (los incompletos no se pueden guardar)
-function es_completo(simulacro_val: Simulacro)
-{
-    return simulacro_val.tiempos_estaciones.length === estaciones_hyrox.length && simulacro_val.tiempos_estaciones.every((segundos_val) => segundos_val > 0);
-}
-
 // Sube una sola vez los simulacros que vivían en localStorage, sin duplicar los que ya están en Supabase
 async function importar_locales(correo_val: string, simulacros_nube: Simulacro[]): Promise<boolean>
 {
@@ -82,12 +75,13 @@ async function importar_locales(correo_val: string, simulacros_nube: Simulacro[]
 
     for (const simulacro_val of simulacros_locales(correo_val))
     {
-        if (ids_nube.has(simulacro_val.id) || !es_completo(simulacro_val))
+        // Sin ninguna estación con tiempo no hay nada que guardar
+        if (ids_nube.has(simulacro_val.id) || !estaciones_hechas(simulacro_val))
         {
             continue;
         }
 
-        correcto_val = (await crear_simulacro_bd(crear_simulacro(simulacro_val))) && correcto_val;
+        correcto_val = (await crear_simulacro_bd(crear_bloque(simulacro_val))) && correcto_val;
     }
 
     return correcto_val;

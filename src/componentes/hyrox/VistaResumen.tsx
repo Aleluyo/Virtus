@@ -33,8 +33,8 @@ export default function VistaResumen()
         return null;
     }
 
-    const { lista, ultimo, anterior, record } = datos_categoria(atleta_val.datos.simulacros, categoria_val); // Simulacros de la categoría
-    const mes_val = volumen_mes(lista, hoy_val); // Volumen acumulado del mes en la categoría
+    const { todos, ultimo, anterior, record } = datos_categoria(atleta_val.datos.simulacros, categoria_val); // Simulacros de la categoría
+    const mes_val = volumen_mes(todos, hoy_val); // Volumen acumulado del mes en la categoría, con los bloques parciales
     const total_ultimo = ultimo ? tiempo_total(ultimo) : 0; // Tiempo del último
     const total_record = record ? tiempo_total(record) : total_ultimo; // Tiempo del PR
     const delta_val = ultimo && anterior ? total_ultimo - tiempo_total(anterior) : null; // Diferencia con el anterior
@@ -86,7 +86,7 @@ export default function VistaResumen()
                 <div className="month-card">
                     <span className="m-label">Distancia de Carrera Acumulada</span>
                     <div className="m-val tnum">{formatear_numero(mes_val.carrera_km)}<small>km</small></div>
-                    <div className="m-sub">Este mes · {plural(mes_val.simulacros, 'simulacro', 'simulacros')}</div>
+                    <div className="m-sub">Este mes · {plural(mes_val.registros, 'registro', 'registros')}</div>
                 </div>
                 <div className="month-card">
                     <span className="m-label">Volumen Sleds</span>
@@ -99,7 +99,7 @@ export default function VistaResumen()
                     <div className="m-sub">Este mes</div>
                 </div>
             </div>
-            <TablaSimulacros simulacros={lista} record={record} al_editar={set_editando_val} />
+            <TablaSimulacros simulacros={todos} record={record} al_editar={set_editando_val} />
             {modal_abierto ? <ModalSimulacro categoria={categoria_val} ultimo={ultimo} hoy={hoy_val} al_cerrar={() => set_modal_abierto(false)} /> : null}
             {editando_val ? <ModalSimulacro key={editando_val.id} categoria={categoria_val} ultimo={ultimo} editando={editando_val} hoy={hoy_val} al_cerrar={() => set_editando_val(null)} /> : null}
         </section>

@@ -49,28 +49,26 @@ export function categoria_desde_bd(valor_val: string | null | undefined): Catego
     return categorias_hyrox.find((categoria_val) => categoria_val.toLowerCase() === valor_val) ?? 'Open';
 }
 
-// Segundos enteros y positivos, como los exige la tabla de tramos
+// Segundos enteros para la tabla de tramos: los tramos hechos valen al menos 1 y los que no se hicieron van en 0
 function segundos_bd(lista_val: number[])
 {
-    return lista_val.map((segundos_val) => Math.max(1, Math.round(segundos_val)));
+    return lista_val.map((segundos_val) => (segundos_val > 0 ? Math.max(1, Math.round(segundos_val)) : 0));
 }
 
-// Tiempos de un tipo de tramo en orden 1–8; null si falta alguno
+// Tiempos de un tipo de tramo en orden 1–8; los tramos que no se guardaron (bloque parcial) quedan en 0
 function tiempos_tramo(tramos_val: FilaTramo[], tipo_val: string)
 {
-    const tiempos_val = estaciones_hyrox.map((_estacion_val, indice_val) => tramos_val.find((tramo_val) => tramo_val.tipo_tramo === tipo_val && tramo_val.orden === indice_val + 1)?.tiempo_seg); // Uno por posición
-
-    return tiempos_val.every((segundos_val) => segundos_val != null && segundos_val > 0) ? tiempos_val as number[] : null;
+    return estaciones_hyrox.map((_estacion_val, indice_val) => tramos_val.find((tramo_val) => tramo_val.tipo_tramo === tipo_val && tramo_val.orden === indice_val + 1)?.tiempo_seg ?? 0);
 }
 
-// Simulacro de la BD al dominio; null si no trae sus 24 tramos completos
+// Simulacro o bloque parcial de la BD al dominio; null si no trae ninguna estación
 export function simulacro_desde_bd(fila_val: FilaSimulacro): Simulacro | null
 {
     const estaciones_val = tiempos_tramo(fila_val.simulacros_tramos, 'estacion'); // 8 estaciones
     const carrera_val = tiempos_tramo(fila_val.simulacros_tramos, 'carrera'); // 8 km
     const roxzone_val = tiempos_tramo(fila_val.simulacros_tramos, 'roxzone'); // 8 transiciones
 
-    if (!estaciones_val || !carrera_val || !roxzone_val)
+    if (!estaciones_val.some((segundos_val) => segundos_val > 0))
     {
         return null;
     }
@@ -86,7 +84,7 @@ export function simulacro_desde_bd(fila_val: FilaSimulacro): Simulacro | null
     };
 }
 
-// Simulacros de la BD al dominio, sin los incompletos
+// Simulacros y bloques de la BD al dominio, sin los que no traen estaciones
 export function simulacros_desde_bd(filas_val: FilaSimulacro[]): Simulacro[]
 {
     return filas_val.map(simulacro_desde_bd).filter((simulacro_val): simulacro_val is Simulacro => simulacro_val !== null);

@@ -24,9 +24,6 @@ export interface FilaComparacion
 const factor_objetivo = 0.9; // El objetivo Sub-1:15h se modela como 10 % más rápido que la referencia
 const split_defecto = 252; // Segundos de un km sin capturar (4:12)
 const roxzone_defecto = 32; // Segundos de una transición sin capturar
-const km_simulacro = estaciones_hyrox.length; // Un km de carrera antes de cada estación
-const sled_simulacro = estaciones_hyrox.reduce((suma_val, estacion_val) => suma_val + (estacion_val.carga_kg ?? 0), 0); // Kilos de empuje + tracción por simulacro
-const erg_simulacro = estaciones_hyrox.reduce((suma_val, estacion_val) => suma_val + (estacion_val.metros_erg ?? 0), 0); // Metros de SkiErg + remo por simulacro
 
 // Estrategias de ritmo (patrón Strategy): una por tipo de estación, todas con la misma firma.
 // Al ser un Record, TypeScript obliga a definir la estrategia de cualquier unidad nueva.
@@ -50,21 +47,41 @@ export function tiempo_total(simulacro_val: Simulacro)
     return sumar(simulacro_val.tiempos_estaciones) + sumar(simulacro_val.splits_carrera) + sumar(simulacro_val.tiempos_roxzone);
 }
 
+// ¿Se hizo el tramo? Un tramo sin hacer se guarda en 0
+function hecho(segundos_val: number)
+{
+    return segundos_val > 0;
+}
+
+// Número de estaciones con tiempo
+export function estaciones_hechas(simulacro_val: Pick<Simulacro, 'tiempos_estaciones'>)
+{
+    return simulacro_val.tiempos_estaciones.filter(hecho).length;
+}
+
+// ¿Es un simulacro completo (las 8 estaciones)? Si no, es un bloque parcial
+export function es_completo(simulacro_val: Pick<Simulacro, 'tiempos_estaciones'>)
+{
+    return simulacro_val.tiempos_estaciones.length === estaciones_hyrox.length && estaciones_hechas(simulacro_val) === estaciones_hyrox.length;
+}
+
 // Simulacros de una categoría, del más reciente al más antiguo
 export function simulacros_categoria(simulacros_val: Simulacro[], categoria_val: CategoriaHyrox)
 {
     return simulacros_val.filter((simulacro_val) => simulacro_val.categoria === categoria_val).sort((a_val, b_val) => b_val.fecha.localeCompare(a_val.fecha));
 }
 
-// Simulacro con el menor tiempo total; null si no hay
+// Simulacro completo con el menor tiempo total; null si no hay (un bloque parcial no cuenta como marca)
 export function mejor_simulacro(simulacros_val: Simulacro[])
 {
-    if (!simulacros_val.length)
+    const completos_val = simulacros_val.filter(es_completo); // Solo los de 8 estaciones
+
+    if (!completos_val.length)
     {
         return null;
     }
 
-    return simulacros_val.reduce((mejor_val, simulacro_val) => (tiempo_total(simulacro_val) < tiempo_total(mejor_val) ? simulacro_val : mejor_val));
+    return completos_val.reduce((mejor_val, simulacro_val) => (tiempo_total(simulacro_val) < tiempo_total(mejor_val) ? simulacro_val : mejor_val));
 }
 
 // Ritmo de una estación según su tipo (paceStr de legacy); elige la estrategia de su unidad
@@ -87,6 +104,26 @@ export function crear_simulacro<TipoDatos extends Omit<Simulacro, 'id'>>(datos_v
         splits_carrera: estaciones_hyrox.map((_estacion_val, indice_val) => (datos_val.splits_carrera[indice_val] > 0 ? datos_val.splits_carrera[indice_val] : split_defecto)),
         tiempos_roxzone: estaciones_hyrox.map((_estacion_val, indice_val) => (datos_val.tiempos_roxzone[indice_val] > 0 ? datos_val.tiempos_roxzone[indice_val] : roxzone_defecto)),
     };
+}
+
+// Fábrica de bloques parciales: exige al menos una estación con tiempo y deja en 0 los tramos que no se hicieron.
+// Si trae las 8 estaciones es un simulacro completo y se fabrica como tal.
+export function crear_bloque<TipoDatos extends Omit<Simulacro, 'id'>>(datos_val: TipoDatos): TipoDatos
+{
+    const tramos_val = (lista_val: number[]) => estaciones_hyrox.map((_estacion_val, indice_val) => (hecho(lista_val[indice_val]) ? lista_val[indice_val] : 0)); // 8 posiciones; vacías o inválidas en 0
+    const estaciones_val = tramos_val(datos_val.tiempos_estaciones); // Estaciones del bloque
+
+    if (!estaciones_val.some(hecho))
+    {
+        throw new Error('Un bloque necesita el tiempo de al menos una estación.');
+    }
+
+    if (estaciones_val.every(hecho))
+    {
+        return crear_simulacro({ ...datos_val, tiempos_estaciones: estaciones_val });
+    }
+
+    return { ...datos_val, tiempos_estaciones: estaciones_val, splits_carrera: tramos_val(datos_val.splits_carrera), tiempos_roxzone: tramos_val(datos_val.tiempos_roxzone) };
 }
 
 // Referencia de comparación según el modo elegido
@@ -186,19 +223,36 @@ export function estado_roxzone(segundos_val: number)
     return segundos_val <= 28 ? 'rapida' : 'normal';
 }
 
-// Volumen acumulado en el mes de la fecha de referencia: simulacros, km de carrera, kilos de sled y metros de ergómetro
+// Volumen acumulado en el mes de la fecha de referencia: registros, km de carrera, kilos de sled y metros de ergómetro
 export function volumen_mes(simulacros_val: Simulacro[], hoy_val: Date)
 {
     const [inicio_val, fin_val] = rango_periodo('mes', hoy_val).map(clave_fecha); // Primer día del mes y del siguiente
-    const cantidad_val = simulacros_val.filter((simulacro_val) => simulacro_val.fecha >= inicio_val && simulacro_val.fecha < fin_val).length; // Simulacros del mes
+    const del_mes = simulacros_val.filter((simulacro_val) => simulacro_val.fecha >= inicio_val && simulacro_val.fecha < fin_val); // Simulacros y bloques del mes
+    const volumen_val = { registros: del_mes.length, carrera_km: 0, sled_kg: 0, erg_m: 0 }; // Acumulado
 
-    return { simulacros: cantidad_val, carrera_km: cantidad_val * km_simulacro, sled_kg: cantidad_val * sled_simulacro, erg_m: cantidad_val * erg_simulacro };
+    // Cada registro suma solo lo que se hizo: un km por split y la carga o los metros de cada estación con tiempo
+    for (const simulacro_val of del_mes)
+    {
+        volumen_val.carrera_km = volumen_val.carrera_km + simulacro_val.splits_carrera.filter(hecho).length;
+
+        estaciones_hyrox.forEach((estacion_val, indice_val) =>
+        {
+            if (hecho(simulacro_val.tiempos_estaciones[indice_val]))
+            {
+                volumen_val.sled_kg = volumen_val.sled_kg + (estacion_val.carga_kg ?? 0);
+                volumen_val.erg_m = volumen_val.erg_m + (estacion_val.metros_erg ?? 0);
+            }
+        });
+    }
+
+    return volumen_val;
 }
 
-// Simulacros de la categoría con el último, el anterior y el récord (filtered, getLast, getPrev y getPR de legacy)
+// Registros de la categoría (todos) y, de los simulacros completos (lista), el último, el anterior y el récord (filtered, getLast, getPrev y getPR de legacy)
 export function datos_categoria(simulacros_val: Simulacro[], categoria_val: CategoriaHyrox)
 {
-    const lista_val = simulacros_categoria(simulacros_val, categoria_val); // Del más reciente al más antiguo
+    const todos_val = simulacros_categoria(simulacros_val, categoria_val); // Simulacros y bloques parciales, del más reciente al más antiguo
+    const lista_val = todos_val.filter(es_completo); // Solo los completos: los únicos que se comparan entre sí
 
-    return { lista: lista_val, ultimo: lista_val[0] ?? null, anterior: lista_val[1] ?? null, record: mejor_simulacro(lista_val) };
+    return { todos: todos_val, lista: lista_val, ultimo: lista_val[0] ?? null, anterior: lista_val[1] ?? null, record: mejor_simulacro(lista_val) };
 }

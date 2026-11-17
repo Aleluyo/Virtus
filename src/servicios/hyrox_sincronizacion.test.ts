@@ -91,15 +91,16 @@ describe('servicios/hyrox_sincronizacion', () =>
     it('sube una sola vez los simulacros locales antiguos y los convierte en UUID', async () =>
     {
         const nube_val: Simulacro[] = []; // Lo que va quedando en la nube
-        useCuenta.setState({ usuarios: { [correo_val]: atleta_prueba([simulacro_prueba({ id: 's1' }), simulacro_prueba({ id: 's2', tiempos_estaciones: [268, 135] })]) } }); // Uno completo y uno incompleto
+        useCuenta.setState({ usuarios: { [correo_val]: atleta_prueba([simulacro_prueba({ id: 's1' }), simulacro_prueba({ id: 's2', tiempos_estaciones: [268, 135] }), simulacro_prueba({ id: 's3', tiempos_estaciones: [] })]) } }); // Uno completo, un bloque parcial y uno sin estaciones
         vi.mocked(cargar_simulacros_bd).mockImplementation(async () => [...nube_val]);
         vi.mocked(crear_simulacro_bd).mockImplementation(async (simulacro_val) => { nube_val.push(simulacro_val); return true; });
 
         expect(await sincronizar_hyrox()).toBe(true);
 
-        expect(crear_simulacro_bd).toHaveBeenCalledTimes(1); // El incompleto no se sube
-        expect(simulacros_guardados()).toHaveLength(1);
-        expect(es_uuid(simulacros_guardados()[0].id)).toBe(true);
+        expect(crear_simulacro_bd).toHaveBeenCalledTimes(2); // El que no tiene estaciones no se sube
+        expect(crear_simulacro_bd).toHaveBeenCalledWith(expect.objectContaining({ tiempos_estaciones: [268, 135, 0, 0, 0, 0, 0, 0] })); // El bloque parcial sube con sus tramos sin hacer en 0
+        expect(simulacros_guardados()).toHaveLength(2);
+        expect(simulacros_guardados().every((simulacro_val) => es_uuid(simulacro_val.id))).toBe(true);
 
         vi.mocked(crear_simulacro_bd).mockClear();
 

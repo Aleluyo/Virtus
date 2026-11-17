@@ -93,6 +93,27 @@ describe('servicios/hyrox', () =>
         expect(useNotificacion.getState().tipo).toBe('ok');
     });
 
+    it('guarda un bloque parcial con solo las estaciones hechas', async () =>
+    {
+        expect(await guardar_simulacro({ ...datos_simulacro, tiempos_estaciones: [268, 0, 142, 0, 0, 0, 0, 0] }, true)).toBe(true);
+        const [guardado_val] = simulacros_guardados(); // Bloque en el store
+
+        expect(guardado_val.tiempos_estaciones).toEqual([268, 0, 142, 0, 0, 0, 0, 0]);
+        expect(guardado_val.splits_carrera).toEqual([248, 0, 0, 0, 0, 0, 0, 0]); // Sin valores por defecto
+        expect(crear_simulacro_bd).toHaveBeenCalledWith(guardado_val);
+        expect(useNotificacion.getState().mensaje).toBe('Bloque guardado correctamente');
+    });
+
+    it('convierte un simulacro completo en bloque parcial al corregirlo', async () =>
+    {
+        const parcial_val = simulacro_prueba({ tiempos_estaciones: [268, 135, 0, 0, 0, 0, 0, 0], splits_carrera: [248, 252, 0, 0, 0, 0, 0, 0], tiempos_roxzone: [32, 0, 0, 0, 0, 0, 0, 0] }); // Solo dos estaciones
+        cargar_simulacros([simulacro_prueba()]);
+
+        expect(await editar_simulacro(parcial_val, true)).toBe(true);
+        expect(actualizar_simulacro_bd).toHaveBeenCalledWith(parcial_val);
+        expect(simulacros_guardados()).toEqual([parcial_val]);
+    });
+
     it('no toca el store si Supabase rechaza la escritura', async () =>
     {
         vi.mocked(crear_simulacro_bd).mockResolvedValue(false); // Error de escritura

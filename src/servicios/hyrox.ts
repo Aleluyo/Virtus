@@ -6,7 +6,7 @@ import { notificar } from '@/estado/useNotificacion'; // Avisos
 import { modificar_activo } from '@/servicios/cuenta'; // Escritura del usuario activo
 import { actualizar_simulacro_bd, crear_simulacro_bd, eliminar_simulacro_bd } from '@/servicios/hyrox_repositorio'; // Persistencia en Supabase
 import { atleta_id_actual } from '@/servicios/running_repositorio'; // Atleta con sesión
-import { crear_simulacro } from '@/lib/calculos_hyrox'; // Fábrica de simulacros
+import { crear_bloque, crear_simulacro, es_completo } from '@/lib/calculos_hyrox'; // Fábricas de simulacros y bloques parciales
 import { crear_uuid, es_uuid } from '@/lib/numeros'; // Ids de Supabase
 import type { Simulacro, UsuarioAtleta } from '@/tipos/dominio'; // Tipos de dominio
 
@@ -17,8 +17,8 @@ const aviso_guardado = 'No se pudo guardar en la nube. Revisa tu conexión e int
 const aviso_borrado = 'No se pudo eliminar en la nube. Revisa tu conexión e inténtalo de nuevo.';
 
 // FUNCIONES
-// Guarda un simulacro en Supabase y en el store, y cambia a su categoría (submitModal de legacy, ahora en la nube)
-export async function guardar_simulacro(datos_val: Omit<Simulacro, 'id'>): Promise<boolean>
+// Guarda un simulacro (o un bloque parcial) en Supabase y en el store, y cambia a su categoría (submitModal de legacy, ahora en la nube)
+export async function guardar_simulacro(datos_val: Omit<Simulacro, 'id'>, parcial_val = false): Promise<boolean>
 {
     if (!(await atleta_id_actual()))
     {
@@ -27,7 +27,7 @@ export async function guardar_simulacro(datos_val: Omit<Simulacro, 'id'>): Promi
         return false;
     }
 
-    const simulacro_val: Simulacro = { ...crear_simulacro(datos_val), id: crear_uuid() }; // Simulacro validado y completo, con id de Supabase
+    const simulacro_val: Simulacro = { ...(parcial_val ? crear_bloque(datos_val) : crear_simulacro(datos_val)), id: crear_uuid() }; // Registro validado, con id de Supabase
 
     if (!(await crear_simulacro_bd(simulacro_val)))
     {
@@ -41,13 +41,13 @@ export async function guardar_simulacro(datos_val: Omit<Simulacro, 'id'>): Promi
         copia_val.datos.simulacros.push(simulacro_val);
     });
     useInterfazHyrox.setState({ categoria: datos_val.categoria });
-    notificar('Simulacro guardado correctamente');
+    notificar(es_completo(simulacro_val) ? 'Simulacro guardado correctamente' : 'Bloque guardado correctamente');
 
     return true;
 }
 
-// Corrige un simulacro ya guardado en Supabase y en el store, y cambia a su categoría
-export async function editar_simulacro(simulacro_val: Simulacro): Promise<boolean>
+// Corrige un simulacro o bloque ya guardado en Supabase y en el store, y cambia a su categoría
+export async function editar_simulacro(simulacro_val: Simulacro, parcial_val = false): Promise<boolean>
 {
     if (!(await atleta_id_actual()))
     {
@@ -56,7 +56,7 @@ export async function editar_simulacro(simulacro_val: Simulacro): Promise<boolea
         return false;
     }
 
-    const editado_val = crear_simulacro(simulacro_val); // Simulacro validado y completo
+    const editado_val = parcial_val ? crear_bloque(simulacro_val) : crear_simulacro(simulacro_val); // Registro validado
 
     if (!(await actualizar_simulacro_bd(editado_val)))
     {
@@ -70,7 +70,7 @@ export async function editar_simulacro(simulacro_val: Simulacro): Promise<boolea
         copia_val.datos.simulacros = copia_val.datos.simulacros.map((item_val) => (item_val.id === editado_val.id ? editado_val : item_val));
     });
     useInterfazHyrox.setState({ categoria: editado_val.categoria });
-    notificar('Simulacro actualizado');
+    notificar(es_completo(editado_val) ? 'Simulacro actualizado' : 'Bloque actualizado');
 
     return true;
 }
@@ -102,7 +102,7 @@ export async function eliminar_simulacro(id_simulacro: string): Promise<boolean>
     {
         copia_val.datos.simulacros = copia_val.datos.simulacros.filter((item_val) => item_val.id !== id_simulacro);
     });
-    notificar('Simulacro eliminado');
+    notificar('Registro eliminado');
 
     return true;
 }

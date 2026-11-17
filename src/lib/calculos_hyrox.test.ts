@@ -1,7 +1,7 @@
 // IMPORTACIONES
 import { describe, expect, it } from 'vitest'; // Pruebas unitarias
 import { estaciones_hyrox, simulacros_semilla } from '@/datos/estaciones_hyrox'; // Datos de ejemplo
-import { crear_simulacro, datos_categoria, estado_roxzone, filas_comparacion, mejor_simulacro, puntos_fuertes, ritmo_estacion, simulacro_referencia, simulacros_categoria, texto_diferencia, tiempo_total, volumen_mes } from './calculos_hyrox'; // Funciones a probar
+import { crear_bloque, crear_simulacro, datos_categoria, es_completo, estaciones_hechas, estado_roxzone, filas_comparacion, mejor_simulacro, puntos_fuertes, ritmo_estacion, simulacro_referencia, simulacros_categoria, texto_diferencia, tiempo_total, volumen_mes } from './calculos_hyrox'; // Funciones a probar
 import { clave_fecha, sumar_dias } from './fechas'; // Fechas de ejemplo
 import type { Simulacro } from '@/tipos/dominio'; // Tipo de simulacro
 
@@ -36,7 +36,7 @@ describe('calculos_hyrox', () =>
         expect(simulacros_categoria(simulacros_val, 'Pro')).toHaveLength(0);
         expect(simulacros_categoria(simulacros_val, 'Open')[0].id).toBe('s0');
         expect(datos_categoria(simulacros_val, 'Open')).toMatchObject({ ultimo: { id: 's0' }, anterior: { id: 's1' }, record: { id: 's1' } });
-        expect(datos_categoria(simulacros_val, 'Relay')).toEqual({ lista: [], ultimo: null, anterior: null, record: null });
+        expect(datos_categoria(simulacros_val, 'Relay')).toEqual({ todos: [], lista: [], ultimo: null, anterior: null, record: null });
     });
 
     it('usa la referencia correcta cuando no hay simulacro previo', () =>
@@ -69,8 +69,41 @@ describe('calculos_hyrox', () =>
     it('acumula el volumen de los simulacros del mes', () =>
     {
         // Los simulacros de ejemplo caen el 12 oct, 28 sep, 14 sep, 31 ago y 17 ago de 2026
-        expect(volumen_mes(simulacros_val, new Date(2026, 8, 30))).toEqual({ simulacros: 2, carrera_km: 16, sled_kg: 640, erg_m: 4000 });
-        expect(volumen_mes(simulacros_val, new Date(2026, 9, 1))).toEqual({ simulacros: 1, carrera_km: 8, sled_kg: 320, erg_m: 2000 });
-        expect(volumen_mes(simulacros_val, new Date(2026, 10, 16))).toEqual({ simulacros: 0, carrera_km: 0, sled_kg: 0, erg_m: 0 });
+        expect(volumen_mes(simulacros_val, new Date(2026, 8, 30))).toEqual({ registros: 2, carrera_km: 16, sled_kg: 640, erg_m: 4000 });
+        expect(volumen_mes(simulacros_val, new Date(2026, 9, 1))).toEqual({ registros: 1, carrera_km: 8, sled_kg: 320, erg_m: 2000 });
+        expect(volumen_mes(simulacros_val, new Date(2026, 10, 16))).toEqual({ registros: 0, carrera_km: 0, sled_kg: 0, erg_m: 0 });
+    });
+
+    it('fabrica bloques parciales con solo las estaciones hechas', () =>
+    {
+        const base_val = { fecha: '2026-10-12', categoria: 'Open' as const, notas: '' }; // Datos generales
+        const bloque_val = crear_bloque({ ...base_val, tiempos_estaciones: [268, NaN, 142, 0], splits_carrera: [248, NaN], tiempos_roxzone: [] }); // SkiErg y Sled Pull con un km
+
+        expect(bloque_val.tiempos_estaciones).toEqual([268, 0, 142, 0, 0, 0, 0, 0]);
+        expect(bloque_val.splits_carrera).toEqual([248, 0, 0, 0, 0, 0, 0, 0]); // Sin valores por defecto
+        expect(bloque_val.tiempos_roxzone).toEqual([0, 0, 0, 0, 0, 0, 0, 0]);
+        expect(es_completo(bloque_val)).toBe(false);
+        expect(estaciones_hechas(bloque_val)).toBe(2);
+        expect(tiempo_total({ ...bloque_val, id: 'b' })).toBe(268 + 142 + 248);
+        expect(() => crear_bloque({ ...base_val, tiempos_estaciones: [0, NaN], splits_carrera: [248], tiempos_roxzone: [] })).toThrow();
+
+        const completo_val = crear_bloque({ ...base_val, tiempos_estaciones: [268, 135, 142, 225, 275, 88, 192, 290], splits_carrera: [], tiempos_roxzone: [] }); // Con las 8 estaciones es un simulacro completo
+
+        expect(es_completo(completo_val)).toBe(true);
+        expect(completo_val.splits_carrera).toEqual([252, 252, 252, 252, 252, 252, 252, 252]);
+    });
+
+    it('deja los bloques parciales fuera de las marcas y las comparaciones, pero no del volumen', () =>
+    {
+        const bloque_val: Simulacro = { id: 'b', fecha: '2026-10-13', categoria: 'Open', tiempos_estaciones: [60, 60, 0, 0, 0, 0, 0, 0], splits_carrera: [240, 240, 0, 0, 0, 0, 0, 0], tiempos_roxzone: [0, 0, 0, 0, 0, 0, 0, 0], notas: '' }; // El más reciente y el más corto
+        const con_bloque = [...simulacros_val, bloque_val]; // Simulacros de ejemplo más el bloque
+        const datos_val = datos_categoria(con_bloque, 'Open'); // Categoría con el bloque
+
+        expect(mejor_simulacro(con_bloque)?.id).toBe('s1');
+        expect(mejor_simulacro([bloque_val])).toBeNull();
+        expect(datos_val.todos[0].id).toBe('b');
+        expect(datos_val.lista.map((simulacro_val) => simulacro_val.id)).not.toContain('b');
+        expect(datos_val).toMatchObject({ ultimo: { id: 's0' }, anterior: { id: 's1' }, record: { id: 's1' } });
+        expect(volumen_mes(datos_val.todos, new Date(2026, 9, 20))).toEqual({ registros: 2, carrera_km: 10, sled_kg: 480, erg_m: 3000 }); // Simulacro del 12 oct + SkiErg, Sled Push y 2 km del bloque
     });
 });
