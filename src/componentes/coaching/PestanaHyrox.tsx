@@ -7,7 +7,7 @@ import GraficaHistorial from '@/componentes/graficas/GraficaHistorial'; // Tiemp
 import GrupoChips from '@/componentes/ui/GrupoChips'; // Categoría
 import { RejillaKpi } from '@/componentes/ui/Kpi'; // Indicadores
 import KpiDashboard from '@/componentes/running/KpiDashboard'; // Indicador del dashboard
-import { datos_categoria, es_completo, estaciones_hechas, promedio_roxzone, rama_reciente, texto_diferencia, tiempo_total, volumen_mes } from '@/lib/calculos_hyrox'; // Lógica de HYROX
+import { datos_categoria, es_completo, estaciones_hechas, promedio_roxzone, rama_reciente, texto_diferencia, texto_km, tiempo_total, volumen_mes } from '@/lib/calculos_hyrox'; // Lógica de HYROX
 import { formatear_fecha, formatear_fecha_anio } from '@/lib/fechas'; // Fechas
 import { formatear_numero, plural } from '@/lib/formato'; // Formato de texto
 import { formatear_tiempo } from '@/lib/formato_tiempo'; // Tiempos
@@ -39,7 +39,7 @@ export default function PestanaHyrox({ atleta, hoy }: PropsPestanaHyrox)
     const categoria_val = categoria_elegida && usadas_val.includes(categoria_elegida) ? categoria_elegida : reciente_val ?? 'Open'; // Categoría mostrada
     const { todos, lista, ultimo, anterior, record } = datos_categoria(simulacros_val, categoria_val); // Registros de la categoría
     const delta_val = ultimo && anterior ? tiempo_total(ultimo) - tiempo_total(anterior) : null; // Diferencia con el anterior
-    const mes_val = volumen_mes(todos, hoy); // Volumen del mes
+    const mes_val = volumen_mes(todos, hoy, atleta.datos.carreras); // Volumen del mes, con sus carreras sueltas
     const parciales_val = todos.length - lista.length; // Bloques parciales
 
     return (
@@ -55,7 +55,7 @@ export default function PestanaHyrox({ atleta, hoy }: PropsPestanaHyrox)
                 <KpiDashboard etiqueta="Último simulacro" valor={ultimo ? formatear_tiempo(tiempo_total(ultimo)) : '—'} nota={ultimo ? formatear_fecha_anio(ultimo.fecha) : 'Sin simulacros completos'} />
                 <KpiDashboard etiqueta="Delta vs. anterior" valor={delta_val == null ? '—' : texto_diferencia(delta_val)} nota={delta_val == null ? 'Necesita 2 simulacros' : delta_val < 0 ? 'Mejora' : delta_val > 0 ? 'Más lento' : 'Sin cambio'} />
                 <KpiDashboard etiqueta="Mejor marca (PR)" valor={record ? formatear_tiempo(tiempo_total(record)) : '—'} nota={record ? formatear_fecha_anio(record.fecha) : 'Sin simulacros completos'} />
-                <KpiDashboard etiqueta="Volumen del mes" valor={<>{formatear_numero(mes_val.carrera_km)}<small>km</small></>} nota={`${plural(mes_val.registros, 'registro', 'registros')} · ${formatear_numero(mes_val.sled_kg)} kg sled · ${formatear_numero(mes_val.erg_m)} m ergs`} />
+                <KpiDashboard etiqueta="Volumen del mes" valor={<>{texto_km(mes_val.carrera_km)}<small>km</small></>} nota={`${plural(mes_val.registros, 'registro', 'registros')}${mes_val.carreras ? ` + ${plural(mes_val.carreras, 'carrera', 'carreras')}` : ''} ·${formatear_numero(mes_val.sled_kg)} kg sled · ${formatear_numero(mes_val.erg_m)} m ergs`} />
             </RejillaKpi>
 
             <div className="grid2" style={{ marginTop: 20, alignItems: 'start', gap: 20 }}>

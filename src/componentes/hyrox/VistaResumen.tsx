@@ -11,7 +11,7 @@ import { IconoMas } from '@/componentes/running/Iconos'; // Ícono de agregar
 import { useInterfazHyrox } from '@/estado/useInterfazHyrox'; // Categoría elegida
 import { useAtletaActivo } from '@/servicios/cuenta'; // Atleta con sesión
 import { useHoy } from '@/servicios/fecha_actual'; // Fecha de referencia
-import { datos_categoria, promedio_roxzone, rama_reciente, tiempo_total, volumen_mes } from '@/lib/calculos_hyrox'; // Lógica de HYROX
+import { datos_categoria, promedio_roxzone, rama_reciente, texto_km, tiempo_total, volumen_mes } from '@/lib/calculos_hyrox'; // Lógica de HYROX
 import { formatear_numero, plural } from '@/lib/formato'; // Números y plurales
 import { formatear_fecha_anio } from '@/lib/fechas'; // Fechas
 import { formatear_tiempo } from '@/lib/formato_tiempo'; // Tiempos
@@ -35,7 +35,7 @@ export default function VistaResumen()
 
     const { todos, ultimo, anterior, record } = datos_categoria(atleta_val.datos.simulacros, categoria_val); // Simulacros de la categoría
     const rama_val = rama_reciente(atleta_val.datos.simulacros); // Rama con la que registró por última vez
-    const mes_val = volumen_mes(todos, hoy_val); // Volumen acumulado del mes en la categoría, con los bloques parciales
+    const mes_val = volumen_mes(todos, hoy_val, atleta_val.datos.carreras); // Volumen del mes: registros de la categoría, bloques parciales y carreras sueltas
     const total_ultimo = ultimo ? tiempo_total(ultimo) : 0; // Tiempo del último
     const total_record = record ? tiempo_total(record) : total_ultimo; // Tiempo del PR
     const delta_val = ultimo && anterior ? total_ultimo - tiempo_total(anterior) : null; // Diferencia con el anterior
@@ -86,8 +86,8 @@ export default function VistaResumen()
             <div className="month-grid">
                 <div className="month-card">
                     <span className="m-label">Distancia de Carrera Acumulada</span>
-                    <div className="m-val tnum">{formatear_numero(mes_val.carrera_km)}<small>km</small></div>
-                    <div className="m-sub">Este mes · {plural(mes_val.registros, 'registro', 'registros')}</div>
+                    <div className="m-val tnum">{texto_km(mes_val.carrera_km)}<small>km</small></div>
+                    <div className="m-sub">Este mes · {texto_km(mes_val.km_simulacros)} km en {plural(mes_val.registros, 'registro', 'registros')}{mes_val.carreras ? ` + ${texto_km(mes_val.km_carreras)} km en ${plural(mes_val.carreras, 'carrera', 'carreras')}` : ''}</div>
                 </div>
                 <div className="month-card">
                     <span className="m-label">Volumen Sleds</span>

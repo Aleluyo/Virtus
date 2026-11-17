@@ -3,7 +3,7 @@ import { cargas_hyrox, estaciones_hyrox } from '@/datos/estaciones_hyrox'; // Es
 import { clave_fecha, rango_periodo } from './fechas'; // Mes de referencia
 import { formatear_ritmo, formatear_tiempo } from './formato_tiempo'; // Tiempos
 import type { EstacionHyrox } from '@/datos/estaciones_hyrox'; // Tipo de estación
-import type { CategoriaHyrox, MetasHyrox, RamaHyrox, Simulacro } from '@/tipos/dominio'; // Tipos de dominio
+import type { Carrera, CategoriaHyrox, MetasHyrox, RamaHyrox, Simulacro } from '@/tipos/dominio'; // Tipos de dominio
 
 // TIPOS
 export type ModoComparacion = 'anterior' | 'pr' | 'objetivo';
@@ -263,17 +263,20 @@ export function estado_roxzone(segundos_val: number)
     return segundos_val <= 28 ? 'rapida' : 'normal';
 }
 
-// Volumen acumulado en el mes de la fecha de referencia: registros, km de carrera, kilos de sled y metros de ergómetro
-export function volumen_mes(simulacros_val: Simulacro[], hoy_val: Date)
+// Volumen acumulado en el mes de la fecha de referencia: registros, km de carrera, kilos de sled y metros de ergómetro.
+// La distancia suma los km de los simulacros y bloques más los de las carreras sueltas del módulo Running.
+// Sleds y ergs solo salen de simulacros y bloques: es lo único que registra el tiempo de cada estación.
+export function volumen_mes(simulacros_val: Simulacro[], hoy_val: Date, carreras_val: Carrera[] = [])
 {
     const [inicio_val, fin_val] = rango_periodo('mes', hoy_val).map(clave_fecha); // Primer día del mes y del siguiente
     const del_mes = simulacros_val.filter((simulacro_val) => simulacro_val.fecha >= inicio_val && simulacro_val.fecha < fin_val); // Simulacros y bloques del mes
-    const volumen_val = { registros: del_mes.length, carrera_km: 0, sled_kg: 0, erg_m: 0 }; // Acumulado
+    const carreras_mes = carreras_val.filter((carrera_val) => carrera_val.fecha >= inicio_val && carrera_val.fecha < fin_val && carrera_val.km > 0); // Carreras sueltas del mes
+    const volumen_val = { registros: del_mes.length, carrera_km: 0, km_simulacros: 0, carreras: carreras_mes.length, km_carreras: 0, sled_kg: 0, erg_m: 0 }; // Acumulado
 
     // Cada registro suma solo lo que se hizo: un km por split y la carga o los metros de cada estación con tiempo
     for (const simulacro_val of del_mes)
     {
-        volumen_val.carrera_km = volumen_val.carrera_km + simulacro_val.splits_carrera.filter(hecho).length;
+        volumen_val.km_simulacros = volumen_val.km_simulacros + simulacro_val.splits_carrera.filter(hecho).length;
 
         const cargas_val = cargas_de(simulacro_val.categoria, simulacro_val.rama); // Pesos de ese registro
 
@@ -287,7 +290,16 @@ export function volumen_mes(simulacros_val: Simulacro[], hoy_val: Date)
         });
     }
 
+    volumen_val.km_carreras = Math.round(carreras_mes.reduce((suma_val, carrera_val) => suma_val + carrera_val.km, 0) * 100) / 100;
+    volumen_val.carrera_km = Math.round((volumen_val.km_simulacros + volumen_val.km_carreras) * 100) / 100;
+
     return volumen_val;
+}
+
+// Kilómetros con un decimal solo si lo tienen ("16", "23.3")
+export function texto_km(km_val: number)
+{
+    return km_val.toLocaleString('es-MX', { minimumFractionDigits: km_val % 1 ? 1 : 0, maximumFractionDigits: 1 });
 }
 
 // Registros de la categoría (todos) y, de los simulacros completos (lista), el último, el anterior y el récord (filtered, getLast, getPrev y getPR de legacy)
