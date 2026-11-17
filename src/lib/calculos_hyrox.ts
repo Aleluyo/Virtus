@@ -1,9 +1,9 @@
 // IMPORTACIONES
-import { estaciones_hyrox } from '@/datos/estaciones_hyrox'; // Estaciones en orden
+import { cargas_hyrox, estaciones_hyrox } from '@/datos/estaciones_hyrox'; // Estaciones en orden y pesos oficiales
 import { clave_fecha, rango_periodo } from './fechas'; // Mes de referencia
 import { formatear_ritmo, formatear_tiempo } from './formato_tiempo'; // Tiempos
 import type { EstacionHyrox } from '@/datos/estaciones_hyrox'; // Tipo de estación
-import type { CategoriaHyrox, Simulacro } from '@/tipos/dominio'; // Tipos de dominio
+import type { Carrera, CategoriaHyrox, MetasHyrox, RamaHyrox, Simulacro } from '@/tipos/dominio'; // Tipos de dominio
 
 // TIPOS
 export type ModoComparacion = 'anterior' | 'pr' | 'objetivo';
@@ -21,12 +21,11 @@ export interface FilaComparacion
 }
 
 // VARIABLES
-const factor_objetivo = 0.9; // El objetivo Sub-1:15h se modela como 10 % más rápido que la referencia
+export const objetivo_defecto_seg = 4500; // Objetivo de quien no ha definido el suyo: 1:15:00 (el "Sub-1:15h" de legacy)
+export const objetivo_minimo_seg = 1200; // 20 minutos
+export const objetivo_maximo_seg = 14400; // 4 horas
 const split_defecto = 252; // Segundos de un km sin capturar (4:12)
 const roxzone_defecto = 32; // Segundos de una transición sin capturar
-const km_simulacro = estaciones_hyrox.length; // Un km de carrera antes de cada estación
-const sled_simulacro = estaciones_hyrox.reduce((suma_val, estacion_val) => suma_val + (estacion_val.carga_kg ?? 0), 0); // Kilos de empuje + tracción por simulacro
-const erg_simulacro = estaciones_hyrox.reduce((suma_val, estacion_val) => suma_val + (estacion_val.metros_erg ?? 0), 0); // Metros de SkiErg + remo por simulacro
 
 // Estrategias de ritmo (patrón Strategy): una por tipo de estación, todas con la misma firma.
 // Al ser un Record, TypeScript obliga a definir la estrategia de cualquier unidad nueva.
@@ -38,6 +37,31 @@ const estrategias_ritmo: Record<EstacionHyrox['unidad'], (estacion_val: Estacion
 };
 
 // FUNCIONES
+// Pesos oficiales de una categoría y rama; Doubles y Relay usan los de Open
+export function cargas_de(categoria_val: CategoriaHyrox, rama_val: RamaHyrox = 'Hombres')
+{
+    return cargas_hyrox[categoria_val === 'Pro' ? 'Pro' : 'Open'][rama_val];
+}
+
+// Texto del peso de una estación para su categoría y rama ("152 kg", "2 × 24 kg"); las que no llevan peso conservan su detalle
+export function detalle_estacion(estacion_val: EstacionHyrox, categoria_val: CategoriaHyrox, rama_val: RamaHyrox = 'Hombres')
+{
+    if (!estacion_val.carga)
+    {
+        return estacion_val.detalle;
+    }
+
+    const kilos_val = cargas_de(categoria_val, rama_val)[estacion_val.carga]; // Peso oficial
+
+    return estacion_val.carga === 'farmers' ? `2 × ${kilos_val} kg` : `${kilos_val} kg`;
+}
+
+// Rama del registro más reciente (para precargar el formulario); Hombres si no hay registros
+export function rama_reciente(simulacros_val: Simulacro[]): RamaHyrox
+{
+    return simulacros_val.reduce<Simulacro | null>((reciente_val, simulacro_val) => (!reciente_val || simulacro_val.fecha >= reciente_val.fecha ? simulacro_val : reciente_val), null)?.rama ?? 'Hombres';
+}
+
 // Suma de un arreglo de números
 function sumar(lista_val: number[])
 {
@@ -50,21 +74,41 @@ export function tiempo_total(simulacro_val: Simulacro)
     return sumar(simulacro_val.tiempos_estaciones) + sumar(simulacro_val.splits_carrera) + sumar(simulacro_val.tiempos_roxzone);
 }
 
+// ¿Se hizo el tramo? Un tramo sin hacer se guarda en 0
+function hecho(segundos_val: number)
+{
+    return segundos_val > 0;
+}
+
+// Número de estaciones con tiempo
+export function estaciones_hechas(simulacro_val: Pick<Simulacro, 'tiempos_estaciones'>)
+{
+    return simulacro_val.tiempos_estaciones.filter(hecho).length;
+}
+
+// ¿Es un simulacro completo (las 8 estaciones)? Si no, es un bloque parcial
+export function es_completo(simulacro_val: Pick<Simulacro, 'tiempos_estaciones'>)
+{
+    return simulacro_val.tiempos_estaciones.length === estaciones_hyrox.length && estaciones_hechas(simulacro_val) === estaciones_hyrox.length;
+}
+
 // Simulacros de una categoría, del más reciente al más antiguo
 export function simulacros_categoria(simulacros_val: Simulacro[], categoria_val: CategoriaHyrox)
 {
     return simulacros_val.filter((simulacro_val) => simulacro_val.categoria === categoria_val).sort((a_val, b_val) => b_val.fecha.localeCompare(a_val.fecha));
 }
 
-// Simulacro con el menor tiempo total; null si no hay
+// Simulacro completo con el menor tiempo total; null si no hay (un bloque parcial no cuenta como marca)
 export function mejor_simulacro(simulacros_val: Simulacro[])
 {
-    if (!simulacros_val.length)
+    const completos_val = simulacros_val.filter(es_completo); // Solo los de 8 estaciones
+
+    if (!completos_val.length)
     {
         return null;
     }
 
-    return simulacros_val.reduce((mejor_val, simulacro_val) => (tiempo_total(simulacro_val) < tiempo_total(mejor_val) ? simulacro_val : mejor_val));
+    return completos_val.reduce((mejor_val, simulacro_val) => (tiempo_total(simulacro_val) < tiempo_total(mejor_val) ? simulacro_val : mejor_val));
 }
 
 // Ritmo de una estación según su tipo (paceStr de legacy); elige la estrategia de su unidad
@@ -89,6 +133,38 @@ export function crear_simulacro<TipoDatos extends Omit<Simulacro, 'id'>>(datos_v
     };
 }
 
+// Fábrica de bloques parciales: exige al menos una estación con tiempo y deja en 0 los tramos que no se hicieron.
+// Si trae las 8 estaciones es un simulacro completo y se fabrica como tal.
+export function crear_bloque<TipoDatos extends Omit<Simulacro, 'id'>>(datos_val: TipoDatos): TipoDatos
+{
+    const tramos_val = (lista_val: number[]) => estaciones_hyrox.map((_estacion_val, indice_val) => (hecho(lista_val[indice_val]) ? lista_val[indice_val] : 0)); // 8 posiciones; vacías o inválidas en 0
+    const estaciones_val = tramos_val(datos_val.tiempos_estaciones); // Estaciones del bloque
+
+    if (!estaciones_val.some(hecho))
+    {
+        throw new Error('Un bloque necesita el tiempo de al menos una estación.');
+    }
+
+    if (estaciones_val.every(hecho))
+    {
+        return crear_simulacro({ ...datos_val, tiempos_estaciones: estaciones_val });
+    }
+
+    return { ...datos_val, tiempos_estaciones: estaciones_val, splits_carrera: tramos_val(datos_val.splits_carrera), tiempos_roxzone: tramos_val(datos_val.tiempos_roxzone) };
+}
+
+// Tiempo total objetivo de la categoría; el de por defecto si el atleta no lo ha definido
+export function objetivo_categoria(metas_val: MetasHyrox | undefined, categoria_val: CategoriaHyrox)
+{
+    return metas_val?.[categoria_val] ?? objetivo_defecto_seg;
+}
+
+// ¿El tiempo sirve como objetivo? (entero dentro del rango que acepta la base)
+export function objetivo_valido(segundos_val: number)
+{
+    return Number.isInteger(segundos_val) && segundos_val >= objetivo_minimo_seg && segundos_val <= objetivo_maximo_seg;
+}
+
 // Referencia de comparación según el modo elegido
 export function simulacro_referencia(modo_val: ModoComparacion, ultimo_val: Simulacro, anterior_val: Simulacro | null, record_val: Simulacro | null)
 {
@@ -100,10 +176,11 @@ export function simulacro_referencia(modo_val: ModoComparacion, ultimo_val: Simu
     return modo_val === 'pr' ? record_val ?? ultimo_val : ultimo_val;
 }
 
-// Filas de la tabla estación por estación (renderTable de legacy)
-export function filas_comparacion(ultimo_val: Simulacro, referencia_val: Simulacro, modo_val: ModoComparacion): FilaComparacion[]
+// Filas de la tabla estación por estación (renderTable de legacy).
+// Contra el objetivo, el tiempo meta de cada tramo es el de la referencia escalado para que el total dé el objetivo.
+export function filas_comparacion(ultimo_val: Simulacro, referencia_val: Simulacro, modo_val: ModoComparacion, objetivo_seg = objetivo_defecto_seg): FilaComparacion[]
 {
-    const factor_val = modo_val === 'objetivo' ? factor_objetivo : 1; // Ajuste del objetivo
+    const factor_val = modo_val === 'objetivo' ? objetivo_seg / tiempo_total(referencia_val) : 1; // Proporción para llegar al objetivo
     const carrera_seg = sumar(ultimo_val.splits_carrera); // Carrera total
     const filas_val: FilaComparacion[] = [{
         clave: 'RUN',
@@ -122,7 +199,7 @@ export function filas_comparacion(ultimo_val: Simulacro, referencia_val: Simulac
         filas_val.push({
             clave: String(estacion_val.numero).padStart(2, '0'),
             nombre: estacion_val.nombre,
-            detalle: estacion_val.detalle,
+            detalle: detalle_estacion(estacion_val, ultimo_val.categoria, ultimo_val.rama),
             tiempo_seg: segundos_val,
             diferencia_seg: segundos_val - referencia_val.tiempos_estaciones[indice_val] * factor_val,
             ritmo: ritmo_estacion(estacion_val, segundos_val),
@@ -186,19 +263,50 @@ export function estado_roxzone(segundos_val: number)
     return segundos_val <= 28 ? 'rapida' : 'normal';
 }
 
-// Volumen acumulado en el mes de la fecha de referencia: simulacros, km de carrera, kilos de sled y metros de ergómetro
-export function volumen_mes(simulacros_val: Simulacro[], hoy_val: Date)
+// Volumen acumulado en el mes de la fecha de referencia: registros, km de carrera, kilos de sled y metros de ergómetro.
+// La distancia suma los km de los simulacros y bloques más los de las carreras sueltas del módulo Running.
+// Sleds y ergs solo salen de simulacros y bloques: es lo único que registra el tiempo de cada estación.
+export function volumen_mes(simulacros_val: Simulacro[], hoy_val: Date, carreras_val: Carrera[] = [])
 {
     const [inicio_val, fin_val] = rango_periodo('mes', hoy_val).map(clave_fecha); // Primer día del mes y del siguiente
-    const cantidad_val = simulacros_val.filter((simulacro_val) => simulacro_val.fecha >= inicio_val && simulacro_val.fecha < fin_val).length; // Simulacros del mes
+    const del_mes = simulacros_val.filter((simulacro_val) => simulacro_val.fecha >= inicio_val && simulacro_val.fecha < fin_val); // Simulacros y bloques del mes
+    const carreras_mes = carreras_val.filter((carrera_val) => carrera_val.fecha >= inicio_val && carrera_val.fecha < fin_val && carrera_val.km > 0); // Carreras sueltas del mes
+    const volumen_val = { registros: del_mes.length, carrera_km: 0, km_simulacros: 0, carreras: carreras_mes.length, km_carreras: 0, sled_kg: 0, erg_m: 0 }; // Acumulado
 
-    return { simulacros: cantidad_val, carrera_km: cantidad_val * km_simulacro, sled_kg: cantidad_val * sled_simulacro, erg_m: cantidad_val * erg_simulacro };
+    // Cada registro suma solo lo que se hizo: un km por split y la carga o los metros de cada estación con tiempo
+    for (const simulacro_val of del_mes)
+    {
+        volumen_val.km_simulacros = volumen_val.km_simulacros + simulacro_val.splits_carrera.filter(hecho).length;
+
+        const cargas_val = cargas_de(simulacro_val.categoria, simulacro_val.rama); // Pesos de ese registro
+
+        estaciones_hyrox.forEach((estacion_val, indice_val) =>
+        {
+            if (hecho(simulacro_val.tiempos_estaciones[indice_val]))
+            {
+                volumen_val.sled_kg = volumen_val.sled_kg + (estacion_val.sled && estacion_val.carga ? cargas_val[estacion_val.carga] : 0);
+                volumen_val.erg_m = volumen_val.erg_m + (estacion_val.metros_erg ?? 0);
+            }
+        });
+    }
+
+    volumen_val.km_carreras = Math.round(carreras_mes.reduce((suma_val, carrera_val) => suma_val + carrera_val.km, 0) * 100) / 100;
+    volumen_val.carrera_km = Math.round((volumen_val.km_simulacros + volumen_val.km_carreras) * 100) / 100;
+
+    return volumen_val;
 }
 
-// Simulacros de la categoría con el último, el anterior y el récord (filtered, getLast, getPrev y getPR de legacy)
+// Kilómetros con un decimal solo si lo tienen ("16", "23.3")
+export function texto_km(km_val: number)
+{
+    return km_val.toLocaleString('es-MX', { minimumFractionDigits: km_val % 1 ? 1 : 0, maximumFractionDigits: 1 });
+}
+
+// Registros de la categoría (todos) y, de los simulacros completos (lista), el último, el anterior y el récord (filtered, getLast, getPrev y getPR de legacy)
 export function datos_categoria(simulacros_val: Simulacro[], categoria_val: CategoriaHyrox)
 {
-    const lista_val = simulacros_categoria(simulacros_val, categoria_val); // Del más reciente al más antiguo
+    const todos_val = simulacros_categoria(simulacros_val, categoria_val); // Simulacros y bloques parciales, del más reciente al más antiguo
+    const lista_val = todos_val.filter(es_completo); // Solo los completos: los únicos que se comparan entre sí
 
-    return { lista: lista_val, ultimo: lista_val[0] ?? null, anterior: lista_val[1] ?? null, record: mejor_simulacro(lista_val) };
+    return { todos: todos_val, lista: lista_val, ultimo: lista_val[0] ?? null, anterior: lista_val[1] ?? null, record: mejor_simulacro(lista_val) };
 }

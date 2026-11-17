@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'; // Pru
 import { useCuenta } from '@/estado/useCuenta'; // Cuentas y sesión
 import { useNotificacion } from '@/estado/useNotificacion'; // Avisos
 import { cargar_atletas_bd, cargar_avisos_bd, cargar_carreras_bd, cargar_preferencias_bd, cargar_rutinas_bd, cargar_sesiones_bd, cargar_vinculos_bd, usuario_id_actual } from '@/servicios/coach_repositorio'; // Persistencia simulada
+import { cargar_simulacros_atletas_bd } from '@/servicios/hyrox_repositorio'; // Simulacros simulados
 import { cargar_revisiones_bd } from '@/servicios/revisiones_repositorio'; // Revisiones simuladas
 import { cargar_codigo_vinculo_bd, cargar_solicitudes_vinculo_bd } from '@/servicios/vinculos_repositorio'; // Vínculos simulados
 import { sincronizar_coach } from './coach_sincronizacion'; // Servicio a probar
@@ -28,6 +29,10 @@ vi.mock('@/servicios/vinculos_repositorio', () => ({
 
 vi.mock('@/servicios/revisiones_repositorio', () => ({
     cargar_revisiones_bd: vi.fn(),
+}));
+
+vi.mock('@/servicios/hyrox_repositorio', () => ({
+    cargar_simulacros_atletas_bd: vi.fn(),
 }));
 
 // VARIABLES
@@ -79,6 +84,7 @@ describe('servicios/coach_sincronizacion', () =>
         vi.mocked(cargar_solicitudes_vinculo_bd).mockResolvedValue([]);
         vi.mocked(cargar_codigo_vinculo_bd).mockResolvedValue('ABC123');
         vi.mocked(cargar_revisiones_bd).mockResolvedValue(new Map());
+        vi.mocked(cargar_simulacros_atletas_bd).mockResolvedValue(new Map());
     });
 
     afterEach(() =>
@@ -181,5 +187,22 @@ describe('servicios/coach_sincronizacion', () =>
 
         expect(await sincronizar_coach()).toBe(false);
         expect(cargar_vinculos_bd).not.toHaveBeenCalled();
+    });
+
+    it('trae los simulacros HYROX de la nube y conserva los que había si la lectura falla', async () =>
+    {
+        const simulacro_nube = { id: '55555555-5555-4555-8555-555555555555', fecha: '2026-11-01', categoria: 'Open' as const, tiempos_estaciones: [268, 135, 142, 225, 275, 88, 192, 290], splits_carrera: [248, 252, 255, 260, 256, 254, 258, 262], tiempos_roxzone: [32, 28, 35, 30, 34, 29, 31, 33], notas: '' }; // Simulacro de la nube
+        const simulacro_viejo = { ...simulacro_nube, id: 's-viejo', fecha: '2026-09-01' }; // Copia vieja de este navegador
+        useCuenta.setState({ usuarios: { [correo_coach]: coach_prueba(), [uuid_atleta]: atleta_prueba({}, { simulacros: [simulacro_viejo] }) } });
+        vi.mocked(cargar_simulacros_atletas_bd).mockResolvedValue(new Map([[uuid_atleta, [simulacro_nube]]]));
+
+        expect(await sincronizar_coach()).toBe(true);
+        expect(cargar_simulacros_atletas_bd).toHaveBeenCalledWith([uuid_atleta]);
+        expect(atleta_guardado().datos.simulacros).toEqual([simulacro_nube]); // La nube reemplaza la copia vieja
+
+        vi.mocked(cargar_simulacros_atletas_bd).mockResolvedValue(null); // Error de lectura
+
+        expect(await sincronizar_coach()).toBe(true); // El resto de la ficha se carga igual
+        expect(atleta_guardado().datos.simulacros).toEqual([simulacro_nube]);
     });
 });

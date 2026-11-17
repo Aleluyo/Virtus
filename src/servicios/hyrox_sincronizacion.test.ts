@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'; // Pruebas unitarias
 import { useCuenta } from '@/estado/useCuenta'; // Cuentas y sesión
 import { useNotificacion } from '@/estado/useNotificacion'; // Avisos
-import { cargar_simulacros_bd, crear_simulacro_bd } from '@/servicios/hyrox_repositorio'; // Persistencia simulada
+import { cargar_metas_hyrox_bd, cargar_simulacros_bd, crear_simulacro_bd } from '@/servicios/hyrox_repositorio'; // Persistencia simulada
 import { atleta_id_actual } from '@/servicios/running_repositorio'; // Sesión simulada
 import { sincronizar_hyrox } from './hyrox_sincronizacion'; // Servicio a probar
 import { es_uuid } from '@/lib/numeros'; // Forma de los ids
@@ -10,7 +10,7 @@ import type { DatosAtleta, Simulacro, UsuarioAtleta } from '@/tipos/dominio'; //
 
 // SIMULACIÓN
 // La sincronización solo habla con los repositorios; Supabase no se toca en las pruebas
-vi.mock('@/servicios/hyrox_repositorio', () => ({ cargar_simulacros_bd: vi.fn(), crear_simulacro_bd: vi.fn() }));
+vi.mock('@/servicios/hyrox_repositorio', () => ({ cargar_metas_hyrox_bd: vi.fn(), cargar_simulacros_bd: vi.fn(), crear_simulacro_bd: vi.fn() }));
 vi.mock('@/servicios/running_repositorio', () => ({ atleta_id_actual: vi.fn() }));
 
 // VARIABLES
@@ -66,6 +66,7 @@ describe('servicios/hyrox_sincronizacion', () =>
         vi.mocked(atleta_id_actual).mockResolvedValue(uuid_atleta);
         vi.mocked(cargar_simulacros_bd).mockResolvedValue([]);
         vi.mocked(crear_simulacro_bd).mockResolvedValue(true);
+        vi.mocked(cargar_metas_hyrox_bd).mockResolvedValue({});
     });
 
     afterEach(() =>
@@ -91,15 +92,16 @@ describe('servicios/hyrox_sincronizacion', () =>
     it('sube una sola vez los simulacros locales antiguos y los convierte en UUID', async () =>
     {
         const nube_val: Simulacro[] = []; // Lo que va quedando en la nube
-        useCuenta.setState({ usuarios: { [correo_val]: atleta_prueba([simulacro_prueba({ id: 's1' }), simulacro_prueba({ id: 's2', tiempos_estaciones: [268, 135] })]) } }); // Uno completo y uno incompleto
+        useCuenta.setState({ usuarios: { [correo_val]: atleta_prueba([simulacro_prueba({ id: 's1' }), simulacro_prueba({ id: 's2', tiempos_estaciones: [268, 135] }), simulacro_prueba({ id: 's3', tiempos_estaciones: [] })]) } }); // Uno completo, un bloque parcial y uno sin estaciones
         vi.mocked(cargar_simulacros_bd).mockImplementation(async () => [...nube_val]);
         vi.mocked(crear_simulacro_bd).mockImplementation(async (simulacro_val) => { nube_val.push(simulacro_val); return true; });
 
         expect(await sincronizar_hyrox()).toBe(true);
 
-        expect(crear_simulacro_bd).toHaveBeenCalledTimes(1); // El incompleto no se sube
-        expect(simulacros_guardados()).toHaveLength(1);
-        expect(es_uuid(simulacros_guardados()[0].id)).toBe(true);
+        expect(crear_simulacro_bd).toHaveBeenCalledTimes(2); // El que no tiene estaciones no se sube
+        expect(crear_simulacro_bd).toHaveBeenCalledWith(expect.objectContaining({ tiempos_estaciones: [268, 135, 0, 0, 0, 0, 0, 0] })); // El bloque parcial sube con sus tramos sin hacer en 0
+        expect(simulacros_guardados()).toHaveLength(2);
+        expect(simulacros_guardados().every((simulacro_val) => es_uuid(simulacro_val.id))).toBe(true);
 
         vi.mocked(crear_simulacro_bd).mockClear();
 
@@ -143,5 +145,18 @@ describe('servicios/hyrox_sincronizacion', () =>
 
         expect(await sincronizar_hyrox()).toBe(false);
         expect(atleta_id_actual).not.toHaveBeenCalled();
+    });
+
+    it('carga los objetivos por categoría y conserva los que había si su lectura falla', async () =>
+    {
+        vi.mocked(cargar_metas_hyrox_bd).mockResolvedValue({ Open: 4200, Pro: 3900 }); // Objetivos en la nube
+
+        expect(await sincronizar_hyrox()).toBe(true);
+        expect((useCuenta.getState().usuarios[correo_val] as UsuarioAtleta).datos.metas_hyrox).toEqual({ Open: 4200, Pro: 3900 });
+
+        vi.mocked(cargar_metas_hyrox_bd).mockResolvedValue(null); // Error de lectura
+
+        expect(await sincronizar_hyrox()).toBe(true); // Los simulacros se cargan igual
+        expect((useCuenta.getState().usuarios[correo_val] as UsuarioAtleta).datos.metas_hyrox).toEqual({ Open: 4200, Pro: 3900 });
     });
 });

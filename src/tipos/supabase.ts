@@ -511,6 +511,38 @@ export type Database = {
           },
         ]
       }
+      metas_hyrox: {
+        Row: {
+          actualizado_en: string
+          atleta_id: string
+          categoria: Database["public"]["Enums"]["categoria_hyrox"]
+          creado_en: string
+          objetivo_seg: number
+        }
+        Insert: {
+          actualizado_en?: string
+          atleta_id: string
+          categoria: Database["public"]["Enums"]["categoria_hyrox"]
+          creado_en?: string
+          objetivo_seg: number
+        }
+        Update: {
+          actualizado_en?: string
+          atleta_id?: string
+          categoria?: Database["public"]["Enums"]["categoria_hyrox"]
+          creado_en?: string
+          objetivo_seg?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "metas_hyrox_atleta_id_fkey"
+            columns: ["atleta_id"]
+            isOneToOne: false
+            referencedRelation: "perfiles_atleta"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       metas_running: {
         Row: {
           actualizado_en: string
@@ -1243,6 +1275,7 @@ export type Database = {
           fecha: string
           id: string
           notas: string | null
+          rama: Database["public"]["Enums"]["rama_hyrox"]
         }
         Insert: {
           actualizado_en?: string
@@ -1252,6 +1285,7 @@ export type Database = {
           fecha?: string
           id?: string
           notas?: string | null
+          rama?: Database["public"]["Enums"]["rama_hyrox"]
         }
         Update: {
           actualizado_en?: string
@@ -1261,6 +1295,7 @@ export type Database = {
           fecha?: string
           id?: string
           notas?: string | null
+          rama?: Database["public"]["Enums"]["rama_hyrox"]
         }
         Relationships: [
           {
@@ -1463,12 +1498,26 @@ export type Database = {
         Args: never
         Returns: undefined
       }
+      actualizar_simulacro: {
+        Args: {
+          categoria: Database["public"]["Enums"]["categoria_hyrox"]
+          fecha: string
+          id: string
+          notas: string
+          rama?: Database["public"]["Enums"]["rama_hyrox"]
+          splits_carrera: number[]
+          tiempos_estaciones: number[]
+          tiempos_roxzone: number[]
+        }
+        Returns: string
+      }
       crear_simulacro: {
         Args: {
           categoria: Database["public"]["Enums"]["categoria_hyrox"]
           fecha: string
           id: string
           notas: string
+          rama?: Database["public"]["Enums"]["rama_hyrox"]
           splits_carrera: number[]
           tiempos_estaciones: number[]
           tiempos_roxzone: number[]
@@ -1489,6 +1538,7 @@ export type Database = {
       nivel: "principiante" | "intermedio" | "avanzado"
       objetivo: "volumen" | "definicion" | "resistencia"
       periodo_meta: "semana" | "mes"
+      rama_hyrox: "hombres" | "mujeres"
       resolucion_escaneo: "pendiente" | "confirmada" | "manual" | "descartada"
       rol_usuario: "atleta" | "coach"
       sistema_unidades: "metrico" | "imperial"
@@ -1640,6 +1690,7 @@ export const Constants = {
       nivel: ["principiante", "intermedio", "avanzado"],
       objetivo: ["volumen", "definicion", "resistencia"],
       periodo_meta: ["semana", "mes"],
+      rama_hyrox: ["hombres", "mujeres"],
       resolucion_escaneo: ["pendiente", "confirmada", "manual", "descartada"],
       rol_usuario: ["atleta", "coach"],
       sistema_unidades: ["metrico", "imperial"],

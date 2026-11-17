@@ -1,5 +1,5 @@
 // IMPORTACIONES
-import type { CategoriaHyrox } from '@/tipos/dominio'; // Categorías de carrera
+import type { CategoriaHyrox, RamaHyrox } from '@/tipos/dominio'; // Categorías y ramas de carrera
 
 // TIPOS
 export interface EstacionHyrox
@@ -10,23 +10,49 @@ export interface EstacionHyrox
     unidad: 'erg' | 'sled' | 'body' | 'carry';
     critica?: boolean;
     metros_erg?: number;
-    carga_kg?: number;
+    carga?: keyof CargasHyrox; // Peso que usa, según la categoría y la rama
+    sled?: boolean; // Suma al volumen de sleds
+}
+
+// Pesos oficiales de las estaciones con carga, en kg (farmers: cada mancuerna)
+export interface CargasHyrox
+{
+    sled_push: number;
+    sled_pull: number;
+    farmers: number;
+    sandbag: number;
+    wall_ball: number;
 }
 
 // VARIABLES
 // Las 8 estaciones en orden de carrera (ST_DEF de legacy)
 export const estaciones_hyrox: readonly EstacionHyrox[] = [
     { numero: 1, nombre: 'SkiErg 1000m', detalle: 'Ski ergómetro', unidad: 'erg', critica: true, metros_erg: 1000 },
-    { numero: 2, nombre: 'Sled Push 50m', detalle: '160 kg', unidad: 'sled', critica: true, carga_kg: 160 },
-    { numero: 3, nombre: 'Sled Pull 50m', detalle: '160 kg', unidad: 'sled', carga_kg: 160 },
+    { numero: 2, nombre: 'Sled Push 50m', detalle: '152 kg', unidad: 'sled', critica: true, carga: 'sled_push', sled: true },
+    { numero: 3, nombre: 'Sled Pull 50m', detalle: '103 kg', unidad: 'sled', carga: 'sled_pull', sled: true },
     { numero: 4, nombre: 'Burpee Broad Jumps 80m', detalle: 'Sin peso', unidad: 'body', critica: true },
     { numero: 5, nombre: 'Remo 1000m', detalle: 'Remo ergómetro', unidad: 'erg', metros_erg: 1000 },
-    { numero: 6, nombre: 'Farmers Carry 200m', detalle: '24 kg c/u', unidad: 'carry' },
-    { numero: 7, nombre: 'Sandbag Lunges 100m', detalle: '15 kg', unidad: 'carry' },
-    { numero: 8, nombre: 'Wall Balls 100 reps', detalle: '6 kg', unidad: 'body' },
+    { numero: 6, nombre: 'Farmers Carry 200m', detalle: '2 × 24 kg', unidad: 'carry', carga: 'farmers' },
+    { numero: 7, nombre: 'Sandbag Lunges 100m', detalle: '20 kg', unidad: 'carry', carga: 'sandbag' },
+    { numero: 8, nombre: 'Wall Balls 100 reps', detalle: '6 kg', unidad: 'body', carga: 'wall_ball' },
 ];
 
 export const categorias_hyrox: readonly CategoriaHyrox[] = ['Open', 'Pro', 'Doubles', 'Relay'];
+
+export const ramas_hyrox: readonly RamaHyrox[] = ['Hombres', 'Mujeres'];
+
+// Pesos oficiales de la temporada 2025/26. Doubles y Relay compiten con los pesos de Open.
+// Verificar contra el rulebook oficial de HYROX al cambiar de temporada.
+export const cargas_hyrox: Record<'Open' | 'Pro', Record<RamaHyrox, CargasHyrox>> = {
+    Open: {
+        Hombres: { sled_push: 152, sled_pull: 103, farmers: 24, sandbag: 20, wall_ball: 6 },
+        Mujeres: { sled_push: 102, sled_pull: 78, farmers: 16, sandbag: 10, wall_ball: 4 },
+    },
+    Pro: {
+        Hombres: { sled_push: 202, sled_pull: 153, farmers: 32, sandbag: 30, wall_ball: 9 },
+        Mujeres: { sled_push: 152, sled_pull: 103, farmers: 24, sandbag: 20, wall_ball: 6 },
+    },
+};
 
 // Simulacros de ejemplo del dashboard legacy, del más reciente al más antiguo.
 // En legacy tenían fechas fijas; aquí se fechan cada 14 días hacia atrás desde hace 3 días.

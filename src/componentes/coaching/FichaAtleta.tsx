@@ -7,6 +7,7 @@ import { useSearchParams } from 'next/navigation'; // ?pestana= y ?s=
 import clsx from 'clsx'; // Composición de clases condicionales
 import GrupoChips from '@/componentes/ui/GrupoChips'; // Filtro de ángulo
 import FilaVideo from '@/componentes/coaching/FilaVideo'; // Video con retroalimentación
+import PestanaHyrox from '@/componentes/coaching/PestanaHyrox'; // HYROX del cliente
 import PestanaRunning from '@/componentes/coaching/PestanaRunning'; // Running del cliente
 import { useInterfazCoach } from '@/estado/useInterfazCoach'; // Ángulo elegido
 import { notificar } from '@/estado/useNotificacion'; // Avisos
@@ -50,7 +51,8 @@ interface PropsFichaAtleta
 // VARIABLES
 // Pestañas de la ficha: [clave, texto]; Mensajes viene de la sección aparte de legacy (D5)
 const pestanas_ficha = [['fotos', 'Fotos de Progreso'], ['rutina', 'Rutina y Pesos'], ['video', 'Vídeo y Feedback'], ['mensajes', 'Mensajes']] as const;
-const pestanas_running = [['fotos', 'Fotos de Progreso'], ['running', 'Running'], ['rutina', 'Rutina y Pesos'], ['video', 'Vídeo y Feedback'], ['mensajes', 'Mensajes']] as const;
+const pestana_running = ['running', 'Running'] as const; // Solo para quien corre
+const pestana_hyrox = ['hyrox', 'HYROX'] as const; // Solo para quien hace HYROX o ya registró simulacros
 const angulos_filtro = ['Todas', 'Frontal', 'Lateral', 'Espalda']; // Filtro de fotos
 
 // FUNCIONES
@@ -283,7 +285,8 @@ export default function FichaAtleta({ atleta, coach, hoy }: PropsFichaAtleta)
 {
     const parametros_val = useSearchParams(); // Pestaña y sesión
     const pestana_param = parametros_val.get('pestana'); // Pestaña pedida
-    const pestanas_val = atleta.disciplina === 'Running' ? pestanas_running : pestanas_ficha; // Running suma su pestaña
+    const con_hyrox = atleta.disciplina === 'HYROX' || atleta.datos.simulacros.length > 0; // HYROX como disciplina principal o con registros
+    const pestanas_val = [pestanas_ficha[0], ...(atleta.disciplina === 'Running' ? [pestana_running] : []), ...(con_hyrox ? [pestana_hyrox] : []), ...pestanas_ficha.slice(1)]; // Running y HYROX suman su pestaña
     const pestana_val = pestanas_val.some(([clave_val]) => clave_val === pestana_param) ? pestana_param : 'fotos'; // Pestaña activa
     const mes_val = Math.max(1, Math.floor(dias_entre(fecha_de_clave(atleta.creado), hoy) / 30) + 1); // Mes del plan
 
@@ -301,6 +304,7 @@ export default function FichaAtleta({ atleta, coach, hoy }: PropsFichaAtleta)
             <div className="ficha-body">
                 {pestana_val === 'fotos' ? <PestanaFotos atleta={atleta} /> : null}
                 {pestana_val === 'running' ? <PestanaRunning atleta={atleta} hoy={hoy} /> : null}
+                {pestana_val === 'hyrox' ? <PestanaHyrox atleta={atleta} hoy={hoy} /> : null}
                 {pestana_val === 'rutina' ? <PestanaRutina atleta={atleta} coach={coach} hoy={hoy} sesion_elegida={parametros_val.get('s')} /> : null}
                 {pestana_val === 'video' ? <PestanaVideo atleta={atleta} /> : null}
                 {pestana_val === 'mensajes' ? <PestanaMensajes atleta={atleta} coach={coach} /> : null}

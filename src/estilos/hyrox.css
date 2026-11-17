@@ -85,6 +85,16 @@
 .zona-hyrox tbody tr:hover td { background:var(--bg-elevated) }
 .zona-hyrox td.good { color:var(--accent-lime);font-weight:700 }
 .zona-hyrox td.bad { color:var(--danger);font-weight:600 }
+.zona-hyrox .sr { position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap }
+.zona-hyrox thead th.num, .zona-hyrox td.num { text-align:right }
+.zona-hyrox td.notas { max-width:220px;overflow:hidden;text-overflow:ellipsis }
+.zona-hyrox td.empty { text-align:center;color:var(--text-muted);padding:32px 16px;white-space:normal }
+.zona-hyrox .acts { text-align:right }
+.zona-hyrox .acts>*+* { margin-left:6px }
+.zona-hyrox .ibtn { display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:50%;border:1px solid var(--border-color);background:var(--bg-main);color:var(--text-muted);cursor:pointer;transition:border-color .2s var(--ease),color .2s var(--ease),background-color .2s var(--ease) }
+.zona-hyrox .ibtn:hover { border-color:var(--accent-lime);color:var(--text-main) }
+.zona-hyrox .ibtn svg { width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round }
+.zona-hyrox .ibtn.armed { width:auto;padding:0 12px;border-radius:999px;font-size:12px;font-weight:700;border-color:var(--danger);color:var(--danger) }
 .zona-hyrox .st-name { font-weight:600;font-size:14px }
 .zona-hyrox .st-sub { font-size:11px;color:var(--text-muted);margin-top:1px }
 .zona-hyrox tr.hot td:first-child { border-left:2px solid var(--accent-lime) }
