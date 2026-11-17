@@ -200,12 +200,13 @@ export function validar_siguiente(ruta_val: string | null, rol_val: Rol)
     - `rls.sql` se corre en el remoto de dev después del push.
     - La prueba real de `signUp` usa `l22211899@tectijuana.edu.mx`, agrupando los envíos.
     - Los usuarios de prueba se crean por Auth, nunca con `INSERT` a `auth.users`. La semilla va aparte de las migraciones.
+11. **Login y registro se quedan en `/acceso` (2026-11-16).** Una sola pantalla con pestañas (`?modo=registro`) en lugar de `/acceso/login` y `/acceso/registro`. Funciona bien y separarla no le aporta nada al usuario. Las redirecciones de `/acceso` están cubiertas en `src/lib/cuenta.test.ts` y `src/proxy.test.ts`; si algún día se separan, esas pruebas avisan. Donde esta spec dice `/acceso/login` o `/acceso/registro`, léase `/acceso` y `/acceso?modo=registro`.
 
 ## Pendientes de la fase 1 (2026-11-03)
 
 - **Prueba de redirección con sesión de coach** (`/atleta/hoy` y `/acceso` → `/coach/bandeja`): pendiente hasta registrar `l22211899+coach@tectijuana.edu.mx`. Si Supabase rechaza el correo o no llega la confirmación, pasa al paso 3. La lógica ya está cubierta en `src/lib/cuenta.test.ts`; falta la prueba con una sesión real.
 - **Paso 2, onboarding y datos del atleta:** pantalla `/onboarding` que reemplaza `completar_perfil` (hoy marca `onboarding_completado` antes de guardar y no reintenta). Store aparte por `user.id` en lugar de `virtus.cuentas`, que hoy conserva perfil e historial local tras cerrar sesión. Se borra la clave vieja sin migrar sus datos.
-- **Paso 3, pantallas de acceso:** `/acceso/login`, `/acceso/registro`, recuperar contraseña, nueva contraseña y callback. Al crearlas, `decidir_redireccion` (`src/lib/cuenta.ts`) y el proxy pasan de `/acceso` a `/acceso/login` (criterio 1).
+- **Paso 3, pantallas de acceso:** recuperar contraseña, nueva contraseña y callback. Login y registro se quedan en `/acceso` (decisión del 2026-11-16).
 - **Paso 4, cierre y pruebas manuales:** registro con un correo existente igual que uno nuevo (criterio 5; hoy dice "Ya existe una cuenta con ese correo"), recorrido manual completo de la estrategia de pruebas, advisors de seguridad (criterio 9), criterio 7 (`virtus.cuentas` fuera de `src`) y revisión con agentes.
 
 ## Fuera de alcance

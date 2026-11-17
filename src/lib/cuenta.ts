@@ -52,7 +52,7 @@ export function decidir_redireccion(ruta_val: string, busqueda_val: string, sesi
     {
         const privada_val = ['/atleta', '/coach', '/onboarding'].some((seccion_val) => en_seccion(ruta_val, seccion_val)); // Exige sesión
 
-        // ponytail: /acceso es hoy el login y el registro (?modo=registro), revisar cuando el paso 3 cree /acceso/login y /acceso/registro
+        // /acceso es el login y el registro en una sola pantalla con pestañas (?modo=registro): decisión de diseño del 2026-11-16 (SPEC.md)
         return privada_val ? '/acceso?siguiente=' + encodeURIComponent(ruta_val + busqueda_val) : null;
     }
 
