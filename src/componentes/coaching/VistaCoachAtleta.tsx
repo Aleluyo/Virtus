@@ -8,6 +8,7 @@ import CampoFormulario, { ConUnidad, Selector } from '@/componentes/ui/CampoForm
 import EncabezadoVista from '@/componentes/ui/EncabezadoVista'; // Encabezado de la vista
 import MiniaturaVideo from '@/componentes/coaching/MiniaturaVideo'; // Miniatura
 import TarjetaVinculos from '@/componentes/coaching/TarjetaVinculos'; // Vincularse con un coach
+import TarjetaComunicacionCoach from '@/componentes/coaching/TarjetaComunicacionCoach'; // Mensajes e indicaciones del coach
 import { useAtletaActivo } from '@/servicios/cuenta'; // Atleta con sesión
 import { enviar_video, marcar_revisiones_vistas, validar_archivo_video } from '@/servicios/revisiones'; // Videos de técnica
 import { sincronizar_revisiones } from '@/servicios/revisiones_sincronizacion'; // Videos de la nube
@@ -204,10 +205,11 @@ export default function VistaCoachAtleta()
             <EncabezadoVista antetitulo="Coach" titulo="Videos enviados." entradilla="Envías tu sesión con su contexto y un coach la revisa. VIRTUS te conecta con él; la opinión es suya, no de una IA." />
             <div className="stack">
                 <TarjetaVinculos rol="atleta" onCambio={() => vinculo_estado.recargar()} />
+                <TarjetaComunicacionCoach mensajes={atleta.datos.mensajes} notas={atleta.datos.notas_coach ?? []} etiqueta_ejercicio={es_hyrox ? 'Estación' : 'Ejercicio'} />
 
                 {vinculado_val ? (
                     <form className="card log-form" id="video-form" noValidate onSubmit={manejar_envio}>
-                        <p className="card-t" style={{ margin: 0 }}>Enviar un video</p>
+                        <p className="card-t" style={{ margin: 0 }}>{es_hyrox ? 'Enviar evidencia de una estación' : 'Enviar un video'}</p>
                         <label className="drop" id="drop">
                             <input ref={ref_archivo} type="file" name="file" accept="video/mp4,video/quicktime,video/webm" onChange={elegir_archivo} />
                             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 15v5h16v-5" /></svg>
