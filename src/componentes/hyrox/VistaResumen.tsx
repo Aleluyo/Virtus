@@ -1,11 +1,12 @@
 'use client';
 
 // IMPORTACIONES
-import { useState } from 'react'; // Modal abierto
+import { useState } from 'react'; // Modal abierto y simulacro en edición
 import clsx from 'clsx'; // Composición de clases condicionales
 import EncabezadoVista from '@/componentes/ui/EncabezadoVista'; // Encabezado de la vista
 import GrupoPildoras from '@/componentes/ui/GrupoPildoras'; // Categoría
 import ModalSimulacro from '@/componentes/hyrox/ModalSimulacro'; // Registro de simulacro
+import TablaSimulacros from '@/componentes/hyrox/TablaSimulacros'; // Simulacros registrados
 import { IconoMas } from '@/componentes/running/Iconos'; // Ícono de agregar
 import { useInterfazHyrox } from '@/estado/useInterfazHyrox'; // Categoría elegida
 import { useAtletaActivo } from '@/servicios/cuenta'; // Atleta con sesión
@@ -15,7 +16,7 @@ import { formatear_numero, plural } from '@/lib/formato'; // Números y plurales
 import { formatear_fecha_anio } from '@/lib/fechas'; // Fechas
 import { formatear_tiempo } from '@/lib/formato_tiempo'; // Tiempos
 import { categorias_hyrox } from '@/datos/estaciones_hyrox'; // Categorías
-import type { CategoriaHyrox } from '@/tipos/dominio'; // Categoría
+import type { CategoriaHyrox, Simulacro } from '@/tipos/dominio'; // Categoría y simulacro
 
 // COMPONENTE PRINCIPAL
 // Resumen: categoría, último simulacro, delta, Roxzone, PR y volumen del mes (#resumen de legacy)
@@ -25,6 +26,7 @@ export default function VistaResumen()
     const hoy_val = useHoy(); // Fecha de referencia
     const categoria_val = useInterfazHyrox((estado) => estado.categoria); // Categoría elegida
     const [modal_abierto, set_modal_abierto] = useState(false); // Modal de registro
+    const [editando_val, set_editando_val] = useState<Simulacro | null>(null); // Simulacro que se corrige
 
     if (!atleta_val)
     {
@@ -97,7 +99,9 @@ export default function VistaResumen()
                     <div className="m-sub">Este mes</div>
                 </div>
             </div>
+            <TablaSimulacros simulacros={lista} record={record} al_editar={set_editando_val} />
             {modal_abierto ? <ModalSimulacro categoria={categoria_val} ultimo={ultimo} hoy={hoy_val} al_cerrar={() => set_modal_abierto(false)} /> : null}
+            {editando_val ? <ModalSimulacro key={editando_val.id} categoria={categoria_val} ultimo={ultimo} editando={editando_val} hoy={hoy_val} al_cerrar={() => set_editando_val(null)} /> : null}
         </section>
     );
 }

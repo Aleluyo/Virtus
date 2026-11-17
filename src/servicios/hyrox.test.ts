@@ -3,20 +3,22 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'; // Pru
 import { useCuenta } from '@/estado/useCuenta'; // Cuentas y sesión
 import { useInterfazHyrox } from '@/estado/useInterfazHyrox'; // Categoría elegida
 import { useNotificacion } from '@/estado/useNotificacion'; // Avisos
-import { crear_simulacro_bd } from '@/servicios/hyrox_repositorio'; // Persistencia simulada
+import { actualizar_simulacro_bd, crear_simulacro_bd, eliminar_simulacro_bd } from '@/servicios/hyrox_repositorio'; // Persistencia simulada
 import { atleta_id_actual } from '@/servicios/running_repositorio'; // Sesión simulada
-import { guardar_simulacro } from './hyrox'; // Servicio a probar
+import { editar_simulacro, eliminar_simulacro, guardar_simulacro } from './hyrox'; // Servicio a probar
 import { es_uuid } from '@/lib/numeros'; // Forma de los ids
 import type { DatosAtleta, Simulacro, UsuarioAtleta } from '@/tipos/dominio'; // Tipos de dominio
 
 // SIMULACIÓN
 // El servicio solo habla con los repositorios; Supabase no se toca en las pruebas
-vi.mock('@/servicios/hyrox_repositorio', () => ({ crear_simulacro_bd: vi.fn() }));
+vi.mock('@/servicios/hyrox_repositorio', () => ({ actualizar_simulacro_bd: vi.fn(), crear_simulacro_bd: vi.fn(), eliminar_simulacro_bd: vi.fn() }));
 vi.mock('@/servicios/running_repositorio', () => ({ atleta_id_actual: vi.fn() }));
 
 // VARIABLES
 const correo_val = 'atleta@test.virtus'; // Cuenta de prueba
 const uuid_atleta = '22222222-2222-4222-8222-222222222222'; // Atleta de Supabase
+const uuid_simulacro = '55555555-5555-4555-8555-555555555555'; // Simulacro ya guardado
+const uuid_otro = '55555555-5555-4555-8555-555555555556'; // Otro simulacro guardado
 const datos_simulacro: Omit<Simulacro, 'id'> = {
     fecha: '2026-11-16',
     categoria: 'Pro',
@@ -31,6 +33,18 @@ const datos_simulacro: Omit<Simulacro, 'id'> = {
 function datos_vacios(): DatosAtleta
 {
     return { historial: [], carreras: [], simulacros: [], records: [], videos: [], pesos: [], fotos: [], mensajes: [], ultima_vez: {}, rutinas: [], plan_carreras: [], metas_carrera: [] };
+}
+
+// Simulacro ya guardado, completo
+function simulacro_prueba(datos_val: Partial<Simulacro> = {}): Simulacro
+{
+    return { id: uuid_simulacro, fecha: '2026-11-01', categoria: 'Open', tiempos_estaciones: [268, 135, 142, 225, 275, 88, 192, 290], splits_carrera: [248, 252, 255, 260, 256, 254, 258, 262], tiempos_roxzone: [32, 28, 35, 30, 34, 29, 31, 33], notas: '', ...datos_val };
+}
+
+// Deja en el store los simulacros indicados
+function cargar_simulacros(simulacros_val: Simulacro[])
+{
+    useCuenta.setState({ usuarios: { [correo_val]: { ...atleta_prueba(), datos: { ...datos_vacios(), simulacros: simulacros_val } } } });
 }
 
 // Atleta de prueba
@@ -55,6 +69,8 @@ describe('servicios/hyrox', () =>
         useNotificacion.setState({ mensaje: null, tipo: 'ok', contador_val: 0 });
         vi.mocked(atleta_id_actual).mockResolvedValue(uuid_atleta);
         vi.mocked(crear_simulacro_bd).mockResolvedValue(true);
+        vi.mocked(actualizar_simulacro_bd).mockResolvedValue(true);
+        vi.mocked(eliminar_simulacro_bd).mockResolvedValue(true);
     });
 
     afterEach(() =>
@@ -94,5 +110,50 @@ describe('servicios/hyrox', () =>
         expect(await guardar_simulacro(datos_simulacro)).toBe(false);
         expect(crear_simulacro_bd).not.toHaveBeenCalled();
         expect(simulacros_guardados()).toEqual([]);
+    });
+
+    it('corrige un simulacro en Supabase y en el store sin tocar los demás', async () =>
+    {
+        const otro_val = simulacro_prueba({ id: uuid_otro, fecha: '2026-10-11' }); // Simulacro que no se edita
+        const editado_val = simulacro_prueba({ fecha: '2026-11-02', categoria: 'Pro', notas: 'Corregido', tiempos_estaciones: [260, 135, 142, 225, 275, 88, 192, 290] }); // Cambios del modal
+        cargar_simulacros([simulacro_prueba(), otro_val]);
+
+        expect(await editar_simulacro(editado_val)).toBe(true);
+        expect(actualizar_simulacro_bd).toHaveBeenCalledWith(editado_val);
+        expect(crear_simulacro_bd).not.toHaveBeenCalled();
+        expect(simulacros_guardados()).toEqual([editado_val, otro_val]);
+        expect(useInterfazHyrox.getState().categoria).toBe('Pro');
+    });
+
+    it('conserva el simulacro original si Supabase rechaza la corrección', async () =>
+    {
+        const original_val = simulacro_prueba(); // Simulacro guardado
+        cargar_simulacros([original_val]);
+        vi.mocked(actualizar_simulacro_bd).mockResolvedValue(false); // Error de escritura
+
+        expect(await editar_simulacro(simulacro_prueba({ notas: 'Corregido' }))).toBe(false);
+        expect(simulacros_guardados()).toEqual([original_val]);
+        expect(useNotificacion.getState().tipo).toBe('aviso');
+    });
+
+    it('elimina un simulacro de Supabase y del store', async () =>
+    {
+        const otro_val = simulacro_prueba({ id: uuid_otro }); // Simulacro que se queda
+        cargar_simulacros([simulacro_prueba(), otro_val]);
+
+        expect(await eliminar_simulacro(uuid_simulacro)).toBe(true);
+        expect(eliminar_simulacro_bd).toHaveBeenCalledWith(uuid_simulacro, uuid_atleta);
+        expect(simulacros_guardados()).toEqual([otro_val]);
+    });
+
+    it('no quita el simulacro del store si Supabase no lo pudo eliminar', async () =>
+    {
+        const original_val = simulacro_prueba(); // Simulacro guardado
+        cargar_simulacros([original_val]);
+        vi.mocked(eliminar_simulacro_bd).mockResolvedValue(false); // Error de borrado
+
+        expect(await eliminar_simulacro(uuid_simulacro)).toBe(false);
+        expect(simulacros_guardados()).toEqual([original_val]);
+        expect(useNotificacion.getState().tipo).toBe('aviso');
     });
 });

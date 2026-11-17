@@ -1463,6 +1463,18 @@ export type Database = {
         Args: never
         Returns: undefined
       }
+      actualizar_simulacro: {
+        Args: {
+          categoria: Database["public"]["Enums"]["categoria_hyrox"]
+          fecha: string
+          id: string
+          notas: string
+          splits_carrera: number[]
+          tiempos_estaciones: number[]
+          tiempos_roxzone: number[]
+        }
+        Returns: string
+      }
       crear_simulacro: {
         Args: {
           categoria: Database["public"]["Enums"]["categoria_hyrox"]

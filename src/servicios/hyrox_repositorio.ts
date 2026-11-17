@@ -13,6 +13,22 @@ export async function crear_simulacro_bd(simulacro_val: Simulacro): Promise<bool
     return !error;
 }
 
+// Corrige un simulacro ya guardado y sus 24 tramos (función actualizar_simulacro: una sola transacción)
+export async function actualizar_simulacro_bd(simulacro_val: Simulacro): Promise<boolean>
+{
+    const { error } = await obtener_supabase().rpc('actualizar_simulacro', simulacro_a_bd(simulacro_val)); // Simulacro y tramos
+
+    return !error;
+}
+
+// Elimina un simulacro del atleta; la cascada de la BD borra sus tramos
+export async function eliminar_simulacro_bd(id_simulacro: string, atleta_id: string): Promise<boolean>
+{
+    const { error } = await obtener_supabase().from('simulacros').delete().eq('id', id_simulacro).eq('atleta_id', atleta_id); // Solo el del atleta
+
+    return !error;
+}
+
 // Simulacros del atleta con sus tramos, del más antiguo al más reciente; null si falla la lectura
 export async function cargar_simulacros_bd(atleta_id: string): Promise<Simulacro[] | null>
 {
