@@ -1,7 +1,8 @@
 // IMPORTACIONES
 import { describe, expect, it } from 'vitest'; // Pruebas unitarias
-import { borrador_desde_sesion, calc_cumplimiento, catalogo_por_tipo, tipo_de_ejercicio, construir_ejercicios, dia_lower, dia_upper, opciones_sesion, descripcion_variante, nombre_variante, siguiente_nombre_split, tipo_de_split, calc_racha, calcular_records, calcular_ultima_vez, clave_por_defecto, crear_ejercicio_borrador, ejercicios_para, estimar_1rm, etiqueta_cumplimiento, hizo_sesion, plan_atleta, sesion_fuerza_del_dia, resultado_ejercicio, resumen_sesion, series_hechas, sin_splits_propios } from './calculos_entrenamiento'; // Funciones a probar
+import { borrador_desde_sesion, calc_cumplimiento, catalogo_por_tipo, tipo_de_ejercicio, construir_ejercicios, dia_lower, dia_upper, opciones_sesion, descripcion_variante, nombre_variante, siguiente_nombre_split, tipo_de_split, calc_racha, calcular_records, calcular_ultima_vez, clave_por_defecto, crear_ejercicio_borrador, ejercicios_para, estimar_1rm, etiqueta_cumplimiento, hizo_sesion, plan_atleta, sesion_fuerza_del_dia, resultado_ejercicio, resumen_sesion, series_hechas, sin_splits_propios, split_virtus, dia_entrenamiento, info_split, marca_de_tipo, grupo_de_ejercicio, falta_split_virtus, split_elegido, splits_de_nivel } from './calculos_entrenamiento'; // Funciones a probar
 import { constructor_sesion } from './constructor_sesion'; // Constructor de sesiones de prueba
+import { dias_entrenamiento, planes_semanales, splits_virtus } from '@/datos/plantillas_rutina'; // Catálogo de splits
 import type { Borrador, Rutina, SesionHistorial, UsuarioAtleta } from '@/tipos/dominio'; // Tipos de dominio
 
 // VARIABLES
@@ -85,7 +86,7 @@ describe('splits, plan propio, récords y última vez', () =>
         expect(plan_val[0]).toEqual(['fuerza', 'Lower Body', 'Lower Body · Cuádriceps · 1 ejercicio']);
         expect(plan_val[1]).toEqual(['fuerza', 'Upper Body', 'Aún sin ejercicios: ármalo']); // Upper aún no armado
         expect(plan_val[2][0]).toBe('descanso');
-        expect(plan_atleta({ ...atleta_prueba, rutina: 'plantilla' })[0][1]).toBe('Upper Body');
+        expect(plan_atleta({ ...atleta_prueba, rutina: 'plantilla', nivel: 'Intermedio', split: 'upper_lower' })[0][1]).toBe('Upper Body');
         expect(plan_atleta({ ...atleta_prueba, datos: { ...atleta_prueba.datos, plan_semanal: undefined } })[0][1]).toBe('Sin asignar'); // Personalizar no copia la plantilla
     });
 
@@ -212,5 +213,111 @@ describe('splits, plan propio, récords y última vez', () =>
     {
         expect(estimar_1rm(100, 1)).toBe(100);
         expect(estimar_1rm(100, 5)).toBe(116.5);
+    });
+    describe('catálogo de splits de VIRTUS', () =>
+    {
+        const plantilla_val = { disciplina: 'Hipertrofia', rutina: 'plantilla', nivel: 'Intermedio', creado: '2026-10-01', datos: { historial: [], rutinas: [], ultima_vez: {} } } as unknown as UsuarioAtleta; // Atleta con la plantilla
+        const lunes_val = new Date(2026, 9, 12); // Lunes
+
+        it('los días de entrenamiento tienen nombres únicos', () =>
+        {
+            expect(new Set(dias_entrenamiento.map((dia_val) => dia_val.nombre)).size).toBe(dias_entrenamiento.length);
+        });
+
+        // Recorre cada split del catálogo: su calendario solo apunta a días que existen y entrena los días que anuncia
+        it.each(splits_virtus.map((split_val) => [split_val.nombre, split_val] as const))('%s: cada día existe y los días de entrenamiento coinciden con dias_semana', (_, split_val) =>
+        {
+            const nombres_dias = new Set(dias_entrenamiento.map((dia_val) => dia_val.nombre)); // Días del catálogo
+            const entrenamientos_val = split_val.semana.filter((nombre_val): nombre_val is string => nombre_val !== null); // Sin descansos
+
+            expect(split_val.semana).toHaveLength(7); // Lunes a domingo
+            entrenamientos_val.forEach((nombre_val) => expect(nombres_dias.has(nombre_val), `${split_val.nombre}: «${nombre_val}» no está en dias_entrenamiento`).toBe(true));
+            expect(entrenamientos_val).toHaveLength(split_val.dias_semana);
+        });
+
+        it('solo ofrece los splits del nivel del atleta', () =>
+        {
+            expect(splits_de_nivel('Principiante').map((split_val) => split_val.id)).toEqual(['full_body', 'ppl_3', 'clasico_3']);
+            expect(splits_de_nivel('Intermedio').map((split_val) => split_val.id)).toEqual(['full_body', 'ppl_3', 'clasico_3', 'upper_lower', 'phul', 'bro_split', 'upper_lower_ppl', 'ppl_6']); // Los de Principiante también
+            expect(splits_de_nivel('Avanzado')).toHaveLength(splits_virtus.length); // Todos
+            expect(split_elegido({ nivel: 'Principiante', split: 'phul' })).toBeNull(); // De un nivel más alto: no cuenta como elegido
+            expect(split_elegido({ nivel: 'Avanzado', split: 'full_body' })?.nombre).toBe('Full Body'); // Avanzado puede usar uno de Principiante
+        });
+
+        it('no hay split predeterminado: sin elegir, la semana queda sin asignar', () =>
+        {
+            expect(falta_split_virtus(plantilla_val)).toBe(true);
+            expect(plan_atleta(plantilla_val).every(([, titulo_val]) => titulo_val === 'Sin asignar')).toBe(true);
+            expect(opciones_sesion(plantilla_val, lunes_val)).toEqual([]);
+            expect(falta_split_virtus({ ...plantilla_val, rutina: 'propia' })).toBe(false); // El personalizado no depende del nivel
+            expect(falta_split_virtus({ ...plantilla_val, nivel: 'Principiante', split: 'upper_lower' })).toBe(true); // Upper/Lower ya no es de Principiante
+        });
+
+        it('con Upper/Lower elegido, la semana queda igual que la plantilla anterior', () =>
+        {
+            const upper_lower_val = { ...plantilla_val, split: 'upper_lower' }; // Atleta Intermedio con Upper/Lower
+
+            expect(plan_atleta(upper_lower_val)).toEqual(planes_semanales.Hipertrofia);
+            expect(ejercicios_para('Upper Body', 'Hipertrofia', 'Intermedio')[0]).toEqual({ nombre: 'Press banca inclinado', series: 4, reps: 8, objetivo: '8', peso: 72.5 });
+            expect(info_split({ titulo: 'Upper Body', clave: 't:Upper Body' } as Borrador, upper_lower_val, lunes_val).encabezado).toBe('UPPER — Pecho · Espalda · Hombro · Brazos');
+        });
+
+        it('cambiar de split regenera la semana con sus días y descansos', () =>
+        {
+            const ppl_val = plan_atleta({ ...plantilla_val, split: 'ppl_6' }); // Push/Pull/Legs 6 días
+            const full_val = plan_atleta({ ...plantilla_val, nivel: 'Principiante', split: 'full_body' }); // Full Body (Principiante)
+
+            expect(ppl_val.map(([, titulo_val]) => titulo_val)).toEqual(['Push', 'Pull', 'Legs', 'Push', 'Pull', 'Legs', 'Descanso']);
+            expect(full_val.map(([tipo_val]) => tipo_val)).toEqual(['fuerza', 'descanso', 'fuerza', 'descanso', 'fuerza', 'descanso', 'descanso']);
+            expect(plan_atleta({ ...plantilla_val, split: 'upper_lower_ppl' })[3][1]).toBe('Push'); // Reutiliza el día Push
+            expect(split_virtus('arnold').semana[5]).toBe('Pierna y Abdomen'); // Sábado del Arnold Split
+            expect(dia_entrenamiento('Pierna y Abdomen')!.ejercicios.at(-1)).toMatchObject({ nombre: 'Crunch en polea', series: 3, reps: '12–15' });
+            expect(split_virtus('upper_lower').nivel).toBe('Intermedio');
+        });
+
+        it('el registro propone el día del split y ofrece los días de los splits de su nivel', () =>
+        {
+            const atleta_val = { ...plantilla_val, split: 'bro_split' }; // Bro Split
+
+            expect(clave_por_defecto(atleta_val, lunes_val)).toBe('t:Pecho');
+            expect(opciones_sesion(atleta_val, lunes_val)[0]).toEqual(['t:Pecho', 'Pecho · hoy']);
+            expect(opciones_sesion(atleta_val, lunes_val)).toHaveLength(new Set(splits_de_nivel('Intermedio').flatMap((split_val) => split_val.semana).filter(Boolean)).size);
+            expect(opciones_sesion(atleta_val, lunes_val).map(([clave_val]) => clave_val)).not.toContain('t:Pecho y Espalda'); // Arnold es de Avanzado
+            expect(opciones_sesion(atleta_val, lunes_val).map(([clave_val]) => clave_val)).toContain('t:Full Body A'); // Full Body es de Principiante
+            expect(clave_por_defecto({ ...plantilla_val, nivel: 'Principiante', split: 'full_body' }, new Date(2026, 9, 13))).toBe('t:Full Body A'); // Martes de descanso
+            expect(construir_ejercicios('t:Push', atleta_val).map((ejercicio_val) => ejercicio_val.reps_objetivo)).toEqual(['6–8', '8–10', '8–10', '12–15', '12–15', '10–12']);
+            expect(dia_entrenamiento('Legs')?.ejercicios[0].nombre).toBe('Sentadilla trasera'); // Reutiliza el nombre existente
+        });
+
+        it('el plan personalizado acepta los demás tipos de día, no solo Upper y Lower', () =>
+        {
+            const push_val: Rutina = { id: 'p-1', nombre: 'Push (Pecho y tríceps)', tipo: 'Push', grupos: ['Pecho', 'Tríceps'], ejercicios: [{ nombre: 'Press de banca', series: 4, reps: 8, peso: 60 }] }; // Variante de Push
+            const atleta_val = { disciplina: 'Hipertrofia', rutina: 'propia', creado: '2026-10-01', datos: { historial: [], rutinas: [push_val], plan_semanal: ['p-1', marca_de_tipo.Pull, null, null, null, null, null], ultima_vez: {} } } as unknown as UsuarioAtleta; // Lunes Push, martes Pull sin armar
+            const catalogo_push = catalogo_por_tipo(atleta_val, 'Push'); // Ejercicios para Push
+
+            expect(marca_de_tipo['Upper Body']).toBe(dia_upper);
+            expect(marca_de_tipo.Push).toBe('tipo:push');
+            expect(marca_de_tipo['Full Body']).toBe('tipo:full_body');
+            expect(plan_atleta(atleta_val)[0]).toEqual(['fuerza', 'Push (Pecho y tríceps)', 'Push · Pecho · Tríceps · 1 ejercicio']);
+            expect(plan_atleta(atleta_val)[1]).toEqual(['fuerza', 'Pull', 'Aún sin ejercicios: ármalo']);
+            expect(clave_por_defecto(atleta_val, lunes_val)).toBe('r:p-1');
+            expect(descripcion_variante(push_val)).toBe('Pecho y tríceps');
+            expect(catalogo_push).toContain('Press de banca');
+            expect(catalogo_push).toContain('Extensión de tríceps en polea');
+            expect(catalogo_push).not.toContain('Remo con barra');
+            expect(catalogo_push).not.toContain('Sentadilla trasera');
+            expect(grupo_de_ejercicio('Jalón al pecho agarre ancho')).toBe('Espalda'); // Por el músculo de su máquina
+        });
+
+        it('asigna el descanso según repeticiones y tipo de ejercicio', () =>
+        {
+            const upper_fuerza = dia_entrenamiento('Upper Fuerza')!.ejercicios; // PHUL
+
+            expect(upper_fuerza[0].descanso_seg).toBe(180); // 3–5 reps
+            expect(upper_fuerza[2].descanso_seg).toBe(120); // Compuesto
+            expect(upper_fuerza[5].descanso_seg).toBe(60); // Aislamiento
+            expect(tipo_de_ejercicio('Curl martillo')).toBe('Upper Body');
+            expect(tipo_de_ejercicio('Hip thrust')).toBe('Lower Body');
+        });
     });
 });

@@ -13,7 +13,7 @@ import { FormularioBloque, FormularioSalida } from '@/componentes/entrenamiento/
 import { useAtletaActivo } from '@/servicios/cuenta'; // Atleta con sesión
 import { useHoy } from '@/servicios/fecha_actual'; // Fecha de referencia
 import { editar_sesion, marcar_mensajes_vistos, useBorradorActual, useBorradorGuardado } from '@/servicios/entrenamiento'; // Sesión de fuerza
-import { calc_racha, dia_plan_atleta, hizo_sesion, plan_atleta, resumen_sesion, sin_splits_propios } from '@/lib/calculos_entrenamiento'; // Lógica de entrenamiento
+import { calc_racha, dia_plan_atleta, falta_split_virtus, hizo_sesion, plan_atleta, resumen_sesion, sin_splits_propios } from '@/lib/calculos_entrenamiento'; // Lógica de entrenamiento
 import { clave_fecha, formatear_fecha, formatear_fecha_larga, lunes_de, sumar_dias } from '@/lib/fechas'; // Fechas
 import { formatear_kg, plural } from '@/lib/formato'; // Formato de texto
 import type { Mensaje, UsuarioAtleta, VideoTecnica } from '@/tipos/dominio'; // Tipos de dominio
@@ -139,6 +139,21 @@ export default function VistaHoy()
         );
     }
 
+    // Usa la plantilla de VIRTUS pero aún no elige un split de su nivel: no hay predeterminado
+    if (!guardado_val && falta_split_virtus(atleta_val))
+    {
+        return (
+            <>
+                <EncabezadoVista antetitulo={antetitulo_val} titulo="Elige tu split." entradilla={`VIRTUS tiene varios splits para tu nivel (${atleta_val.nivel}). Elige el que quieras usar y aquí verás lo que toca cada día.`} />
+                {avisos_nodo}
+                <Tarjeta como="div" titulo="Tu sesión">
+                    <p className="muted" style={{ margin: '0 0 20px', lineHeight: 1.5 }}>Revisa la semana y los ejercicios de cada split antes de elegirlo.</p>
+                    <Boton href="/atleta/plan">Elegir mi split</Boton>
+                </Tarjeta>
+            </>
+        );
+    }
+
     // Eligió personalizar pero aún no arma ningún split: no hay nada que registrar todavía
     if (!guardado_val && sin_splits_propios(atleta_val))
     {
@@ -147,7 +162,7 @@ export default function VistaHoy()
                 <EncabezadoVista antetitulo={antetitulo_val} titulo="Arma tu plan personalizado." entradilla="Elegiste personalizar tu plan, pero aún no creas tus splits. Cuando los armes, aquí verás lo que toca cada día." />
                 {avisos_nodo}
                 <Tarjeta como="div" titulo="Tu sesión">
-                    <p className="muted" style={{ margin: '0 0 20px', lineHeight: 1.5 }}>Crea tus variantes de Upper Body y Lower Body con sus ejercicios y asígnalas a los días de la semana.</p>
+                    <p className="muted" style={{ margin: '0 0 20px', lineHeight: 1.5 }}>Crea tus splits (Upper, Lower, Push, Pull, Legs, Full Body…) con sus ejercicios y asígnalos a los días de la semana.</p>
                     <Boton href="/atleta/plan">Personalizar mi plan</Boton>
                 </Tarjeta>
             </>
