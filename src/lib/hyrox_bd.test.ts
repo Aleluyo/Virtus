@@ -1,6 +1,6 @@
 // IMPORTACIONES
 import { describe, expect, it } from 'vitest'; // Pruebas unitarias
-import { categoria_a_bd, categoria_desde_bd, simulacro_a_bd, simulacro_desde_bd, simulacros_desde_bd } from './hyrox_bd'; // Adaptador de HYROX
+import { categoria_a_bd, categoria_desde_bd, rama_desde_bd, simulacro_a_bd, simulacro_desde_bd, simulacros_desde_bd } from './hyrox_bd'; // Adaptador de HYROX
 import type { FilaSimulacro, FilaTramo } from './hyrox_bd'; // Filas de Supabase
 import type { CategoriaHyrox, Simulacro } from '@/tipos/dominio'; // Tipos de dominio
 
@@ -10,6 +10,7 @@ const simulacro_val: Simulacro = {
     id: uuid_simulacro,
     fecha: '2026-11-16',
     categoria: 'Pro',
+    rama: 'Mujeres',
     tiempos_estaciones: [268, 135, 142, 225, 275, 88, 192, 290],
     splits_carrera: [248, 252, 255, 260, 256, 254, 258, 262],
     tiempos_roxzone: [32, 28, 35, 30, 34, 29, 31, 33],
@@ -32,7 +33,7 @@ function tramos_prueba(): FilaTramo[]
 // Fila de Supabase del simulacro de prueba
 function fila_prueba(datos_val: Partial<FilaSimulacro> = {}): FilaSimulacro
 {
-    return { id: uuid_simulacro, fecha: '2026-11-16', categoria: 'pro', notas: 'Buen ritmo', simulacros_tramos: tramos_prueba(), ...datos_val };
+    return { id: uuid_simulacro, fecha: '2026-11-16', categoria: 'pro', rama: 'mujeres', notas: 'Buen ritmo', simulacros_tramos: tramos_prueba(), ...datos_val };
 }
 
 // COMPONENTE PRINCIPAL
@@ -81,10 +82,20 @@ describe('hyrox_bd', () =>
             id: uuid_simulacro,
             fecha: '2026-11-16',
             categoria: 'pro',
+            rama: 'mujeres',
             notas: 'Buen ritmo',
             tiempos_estaciones: [268, 135, 142, 225, 275, 88, 192, 290],
             splits_carrera: simulacro_val.splits_carrera,
             tiempos_roxzone: [1, 28, 0, 0, 34, 29, 31, 33],
         });
+    });
+
+    it('lee y escribe la rama; sin rama son hombres', () =>
+    {
+        expect(rama_desde_bd('mujeres')).toBe('Mujeres');
+        expect(rama_desde_bd('hombres')).toBe('Hombres');
+        expect(rama_desde_bd(null)).toBe('Hombres');
+        expect(simulacro_desde_bd(fila_prueba({ rama: undefined }))?.rama).toBe('Hombres');
+        expect(simulacro_a_bd({ ...simulacro_val, rama: undefined }).rama).toBe('hombres');
     });
 });

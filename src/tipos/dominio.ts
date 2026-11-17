@@ -126,6 +126,9 @@ export interface MetaCarrera
 // HYROX
 export type CategoriaHyrox = 'Open' | 'Pro' | 'Doubles' | 'Relay';
 
+// Rama del simulacro: define los pesos oficiales junto con la categoría
+export type RamaHyrox = 'Hombres' | 'Mujeres';
+
 // Tiempo total objetivo de un simulacro, en segundos, por categoría (sin valor: el objetivo por defecto)
 export type MetasHyrox = Partial<Record<CategoriaHyrox, number>>;
 
@@ -134,6 +137,7 @@ export interface Simulacro
     id: string;
     fecha: string;
     categoria: CategoriaHyrox;
+    rama?: RamaHyrox; // Sin valor: Hombres (los simulacros anteriores a la rama)
     tiempos_estaciones: number[];
     splits_carrera: number[];
     tiempos_roxzone: number[];

@@ -11,7 +11,7 @@ import { IconoMas } from '@/componentes/running/Iconos'; // Ícono de agregar
 import { useInterfazHyrox } from '@/estado/useInterfazHyrox'; // Categoría elegida
 import { useAtletaActivo } from '@/servicios/cuenta'; // Atleta con sesión
 import { useHoy } from '@/servicios/fecha_actual'; // Fecha de referencia
-import { datos_categoria, promedio_roxzone, tiempo_total, volumen_mes } from '@/lib/calculos_hyrox'; // Lógica de HYROX
+import { datos_categoria, promedio_roxzone, rama_reciente, tiempo_total, volumen_mes } from '@/lib/calculos_hyrox'; // Lógica de HYROX
 import { formatear_numero, plural } from '@/lib/formato'; // Números y plurales
 import { formatear_fecha_anio } from '@/lib/fechas'; // Fechas
 import { formatear_tiempo } from '@/lib/formato_tiempo'; // Tiempos
@@ -34,6 +34,7 @@ export default function VistaResumen()
     }
 
     const { todos, ultimo, anterior, record } = datos_categoria(atleta_val.datos.simulacros, categoria_val); // Simulacros de la categoría
+    const rama_val = rama_reciente(atleta_val.datos.simulacros); // Rama con la que registró por última vez
     const mes_val = volumen_mes(todos, hoy_val); // Volumen acumulado del mes en la categoría, con los bloques parciales
     const total_ultimo = ultimo ? tiempo_total(ultimo) : 0; // Tiempo del último
     const total_record = record ? tiempo_total(record) : total_ultimo; // Tiempo del PR
@@ -100,8 +101,8 @@ export default function VistaResumen()
                 </div>
             </div>
             <TablaSimulacros simulacros={todos} record={record} al_editar={set_editando_val} />
-            {modal_abierto ? <ModalSimulacro categoria={categoria_val} ultimo={ultimo} hoy={hoy_val} al_cerrar={() => set_modal_abierto(false)} /> : null}
-            {editando_val ? <ModalSimulacro key={editando_val.id} categoria={categoria_val} ultimo={ultimo} editando={editando_val} hoy={hoy_val} al_cerrar={() => set_editando_val(null)} /> : null}
+            {modal_abierto ? <ModalSimulacro categoria={categoria_val} rama={rama_val} ultimo={ultimo} hoy={hoy_val} al_cerrar={() => set_modal_abierto(false)} /> : null}
+            {editando_val ? <ModalSimulacro key={editando_val.id} categoria={categoria_val} rama={rama_val} ultimo={ultimo} editando={editando_val} hoy={hoy_val} al_cerrar={() => set_editando_val(null)} /> : null}
         </section>
     );
 }

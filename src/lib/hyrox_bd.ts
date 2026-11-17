@@ -1,10 +1,13 @@
 // IMPORTACIONES
 import { categorias_hyrox, estaciones_hyrox } from '@/datos/estaciones_hyrox'; // Categorías y estaciones en orden
-import type { CategoriaHyrox, Simulacro } from '@/tipos/dominio'; // Tipos de dominio
+import type { CategoriaHyrox, RamaHyrox, Simulacro } from '@/tipos/dominio'; // Tipos de dominio
 
 // TIPOS
 // Enum de categoría en Supabase
 export type CategoriaHyroxBd = 'open' | 'pro' | 'doubles' | 'relay';
+
+// Enum de rama en Supabase
+export type RamaHyroxBd = 'hombres' | 'mujeres';
 
 // Tramo de un simulacro tal como lo devuelve PostgREST
 export interface FilaTramo
@@ -21,6 +24,7 @@ export interface FilaSimulacro
     atleta_id?: string;
     fecha: string;
     categoria: string;
+    rama?: string | null;
     notas: string | null;
     simulacros_tramos: FilaTramo[];
 }
@@ -31,6 +35,7 @@ export interface ArgumentosSimulacro
     id: string;
     fecha: string;
     categoria: CategoriaHyroxBd;
+    rama: RamaHyroxBd;
     notas: string;
     tiempos_estaciones: number[];
     splits_carrera: number[];
@@ -48,6 +53,12 @@ export function categoria_a_bd(categoria_val: CategoriaHyrox): CategoriaHyroxBd
 export function categoria_desde_bd(valor_val: string | null | undefined): CategoriaHyrox
 {
     return categorias_hyrox.find((categoria_val) => categoria_val.toLowerCase() === valor_val) ?? 'Open';
+}
+
+// Rama del enum de Supabase a la visible; sin valor o desconocida cae en 'Hombres'
+export function rama_desde_bd(valor_val: string | null | undefined): RamaHyrox
+{
+    return valor_val === 'mujeres' ? 'Mujeres' : 'Hombres';
 }
 
 // Segundos enteros para la tabla de tramos: los tramos hechos valen al menos 1 y los que no se hicieron van en 0
@@ -78,6 +89,7 @@ export function simulacro_desde_bd(fila_val: FilaSimulacro): Simulacro | null
         id: fila_val.id,
         fecha: fila_val.fecha,
         categoria: categoria_desde_bd(fila_val.categoria),
+        rama: rama_desde_bd(fila_val.rama),
         tiempos_estaciones: estaciones_val,
         splits_carrera: carrera_val,
         tiempos_roxzone: roxzone_val,
@@ -98,6 +110,7 @@ export function simulacro_a_bd(simulacro_val: Simulacro): ArgumentosSimulacro
         id: simulacro_val.id,
         fecha: simulacro_val.fecha,
         categoria: categoria_a_bd(simulacro_val.categoria),
+        rama: simulacro_val.rama === 'Mujeres' ? 'mujeres' : 'hombres',
         notas: simulacro_val.notas.trim(),
         tiempos_estaciones: segundos_bd(simulacro_val.tiempos_estaciones),
         splits_carrera: segundos_bd(simulacro_val.splits_carrera),

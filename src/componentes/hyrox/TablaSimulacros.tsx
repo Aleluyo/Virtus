@@ -37,7 +37,7 @@ export default function TablaSimulacros({ simulacros, record, al_editar }: Props
 
                             return (
                                 <tr key={simulacro_val.id}>
-                                    <td>{fecha_txt}{simulacro_val.id === record?.id ? <span className="badge good" style={{ marginLeft: 8 }}>PR</span> : null}{es_completo(simulacro_val) ? null : <span className="badge neutral" style={{ marginLeft: 8 }}>Parcial · {estaciones_hechas(simulacro_val)}/8</span>}</td>
+                                    <td>{fecha_txt}{simulacro_val.id === record?.id ? <span className="badge good" style={{ marginLeft: 8 }}>PR</span> : null}{es_completo(simulacro_val) ? null : <span className="badge neutral" style={{ marginLeft: 8 }}>Parcial · {estaciones_hechas(simulacro_val)}/8</span>}{simulacro_val.rama === 'Mujeres' ? <span className="badge neutral" style={{ marginLeft: 8 }}>Mujeres</span> : null}</td>
                                     <td className="num"><b>{formatear_tiempo(tiempo_total(simulacro_val))}</b></td>
                                     <td className="num">{carrera ? formatear_tiempo(carrera) : '—'}</td>
                                     <td className="num">{formatear_tiempo(estaciones)}</td>

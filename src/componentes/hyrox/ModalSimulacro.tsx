@@ -8,16 +8,17 @@ import GrupoPildoras from '@/componentes/ui/GrupoPildoras'; // Simulacro complet
 import ModalDashboard from '@/componentes/running/ModalDashboard'; // Modal del dashboard
 import { notificar } from '@/estado/useNotificacion'; // Avisos
 import { editar_simulacro, guardar_simulacro } from '@/servicios/hyrox'; // Guardado del simulacro
-import { es_completo } from '@/lib/calculos_hyrox'; // Completo o parcial
+import { detalle_estacion, es_completo } from '@/lib/calculos_hyrox'; // Completo o parcial y peso de cada estación
 import { clave_fecha } from '@/lib/fechas'; // Fechas
 import { formatear_ritmo, formatear_tiempo, parsear_tiempo, rellenar_2 } from '@/lib/formato_tiempo'; // Tiempos
-import { categorias_hyrox, estaciones_hyrox } from '@/datos/estaciones_hyrox'; // Estaciones y categorías
-import type { CategoriaHyrox, Simulacro } from '@/tipos/dominio'; // Tipos de dominio
+import { categorias_hyrox, estaciones_hyrox, ramas_hyrox } from '@/datos/estaciones_hyrox'; // Estaciones, categorías y ramas
+import type { CategoriaHyrox, RamaHyrox, Simulacro } from '@/tipos/dominio'; // Tipos de dominio
 
 // TIPOS
 interface PropsModalSimulacro
 {
     categoria: CategoriaHyrox;
+    rama: RamaHyrox;
     ultimo: Simulacro | null;
     editando?: Simulacro | null;
     hoy: Date;
@@ -51,11 +52,12 @@ function campos_de(simulacro_val: Simulacro | null)
 // COMPONENTE PRINCIPAL
 // Registro de un simulacro: estaciones, splits y Roxzone, precargados con el último (buildModal y submitModal de legacy).
 // Con `editando` corrige ese simulacro en lugar de crear uno nuevo. Un bloque parcial lleva solo las estaciones que se hicieron.
-export default function ModalSimulacro({ categoria, ultimo, editando, hoy, al_cerrar }: PropsModalSimulacro)
+export default function ModalSimulacro({ categoria, rama, ultimo, editando, hoy, al_cerrar }: PropsModalSimulacro)
 {
     const base_val = editando ?? ultimo; // Simulacro que precarga los campos
     const [fecha_val, set_fecha_val] = useState(editando?.fecha ?? clave_fecha(hoy)); // Fecha
     const [categoria_val, set_categoria_val] = useState(editando?.categoria ?? categoria); // Categoría
+    const [rama_val, set_rama_val] = useState<RamaHyrox>(editando ? editando.rama ?? 'Hombres' : rama); // Rama: define los pesos
     const [parcial_val, set_parcial_val] = useState(editando ? !es_completo(editando) : false); // Bloque parcial en lugar de simulacro completo
     const [estaciones_val, set_estaciones_val] = useState(() => campos_de(base_val).estaciones); // Tiempos de estación
     const [splits_val, set_splits_val] = useState(() => campos_de(base_val).splits); // Splits por km
@@ -121,6 +123,7 @@ export default function ModalSimulacro({ categoria, ultimo, editando, hoy, al_ce
         const datos_val = {
             fecha: fecha_val || clave_fecha(hoy),
             categoria: categoria_val,
+            rama: rama_val,
             tiempos_estaciones: tiempos_val,
             splits_carrera: splits_val.map(parsear_tiempo),
             tiempos_roxzone: roxzone_val.map((texto_val) => parseInt(texto_val)),
@@ -156,6 +159,7 @@ export default function ModalSimulacro({ categoria, ultimo, editando, hoy, al_ce
                         </Selector>
                     </CampoFormulario>
                 </div>
+                <div role="group" aria-label="Rama" style={{ marginTop: 12 }}><GrupoPildoras nombre="rama" opciones={ramas_hyrox} valor={rama_val} al_cambiar={(valor_nuevo) => set_rama_val(valor_nuevo as RamaHyrox)} /></div>
             </div>
             <div className="modal-sec">
                 <div className="modal-sec-title">{parcial_val ? 'Tiempos por estación (mm:ss) · deja vacías las que no hiciste' : 'Tiempos por estación (mm:ss)'}</div>
@@ -163,7 +167,7 @@ export default function ModalSimulacro({ categoria, ultimo, editando, hoy, al_ce
                     {estaciones_hyrox.map((estacion_val, indice_val) => (
                         <div key={estacion_val.numero} className="st-row">
                             <span className="st-row-num">{rellenar_2(estacion_val.numero)}</span>
-                            <div style={{ flex: 1 }}><div className="st-row-name">{estacion_val.nombre}</div><div className="st-row-sub">{estacion_val.detalle}</div></div>
+                            <div style={{ flex: 1 }}><div className="st-row-name">{estacion_val.nombre}</div><div className="st-row-sub">{detalle_estacion(estacion_val, categoria_val, rama_val)}</div></div>
                             <input
                                 className={clsx('st-row-input', invalidas_val[indice_val] && 'is-invalid')}
                                 type="text"

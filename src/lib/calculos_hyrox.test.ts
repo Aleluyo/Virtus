@@ -1,7 +1,7 @@
 // IMPORTACIONES
 import { describe, expect, it } from 'vitest'; // Pruebas unitarias
 import { estaciones_hyrox, simulacros_semilla } from '@/datos/estaciones_hyrox'; // Datos de ejemplo
-import { crear_bloque, crear_simulacro, datos_categoria, es_completo, estaciones_hechas, objetivo_categoria, objetivo_defecto_seg, objetivo_valido, estado_roxzone, filas_comparacion, mejor_simulacro, puntos_fuertes, ritmo_estacion, simulacro_referencia, simulacros_categoria, texto_diferencia, tiempo_total, volumen_mes } from './calculos_hyrox'; // Funciones a probar
+import { cargas_de, crear_bloque, crear_simulacro, datos_categoria, detalle_estacion, rama_reciente, es_completo, estaciones_hechas, objetivo_categoria, objetivo_defecto_seg, objetivo_valido, estado_roxzone, filas_comparacion, mejor_simulacro, puntos_fuertes, ritmo_estacion, simulacro_referencia, simulacros_categoria, texto_diferencia, tiempo_total, volumen_mes } from './calculos_hyrox'; // Funciones a probar
 import { clave_fecha, sumar_dias } from './fechas'; // Fechas de ejemplo
 import type { Simulacro } from '@/tipos/dominio'; // Tipo de simulacro
 
@@ -69,8 +69,8 @@ describe('calculos_hyrox', () =>
     it('acumula el volumen de los simulacros del mes', () =>
     {
         // Los simulacros de ejemplo caen el 12 oct, 28 sep, 14 sep, 31 ago y 17 ago de 2026
-        expect(volumen_mes(simulacros_val, new Date(2026, 8, 30))).toEqual({ registros: 2, carrera_km: 16, sled_kg: 640, erg_m: 4000 });
-        expect(volumen_mes(simulacros_val, new Date(2026, 9, 1))).toEqual({ registros: 1, carrera_km: 8, sled_kg: 320, erg_m: 2000 });
+        expect(volumen_mes(simulacros_val, new Date(2026, 8, 30))).toEqual({ registros: 2, carrera_km: 16, sled_kg: 510, erg_m: 4000 }); // Open hombres: 152 + 103 kg por simulacro
+        expect(volumen_mes(simulacros_val, new Date(2026, 9, 1))).toEqual({ registros: 1, carrera_km: 8, sled_kg: 255, erg_m: 2000 });
         expect(volumen_mes(simulacros_val, new Date(2026, 10, 16))).toEqual({ registros: 0, carrera_km: 0, sled_kg: 0, erg_m: 0 });
     });
 
@@ -104,7 +104,7 @@ describe('calculos_hyrox', () =>
         expect(datos_val.todos[0].id).toBe('b');
         expect(datos_val.lista.map((simulacro_val) => simulacro_val.id)).not.toContain('b');
         expect(datos_val).toMatchObject({ ultimo: { id: 's0' }, anterior: { id: 's1' }, record: { id: 's1' } });
-        expect(volumen_mes(datos_val.todos, new Date(2026, 9, 20))).toEqual({ registros: 2, carrera_km: 10, sled_kg: 480, erg_m: 3000 }); // Simulacro del 12 oct + SkiErg, Sled Push y 2 km del bloque
+        expect(volumen_mes(datos_val.todos, new Date(2026, 9, 20))).toEqual({ registros: 2, carrera_km: 10, sled_kg: 407, erg_m: 3000 }); // Simulacro del 12 oct (255 kg) + SkiErg, Sled Push (152 kg) y 2 km del bloque
     });
 
     it('compara contra el objetivo real repartiéndolo en proporción a la referencia', () =>
@@ -123,5 +123,28 @@ describe('calculos_hyrox', () =>
         expect(objetivo_valido(1199)).toBe(false);
         expect(objetivo_valido(14401)).toBe(false);
         expect(objetivo_valido(NaN)).toBe(false);
+    });
+
+    it('usa los pesos oficiales de la categoría y la rama', () =>
+    {
+        const sled_push = estaciones_hyrox[1]; // Sled Push
+        const farmers = estaciones_hyrox[5]; // Farmers Carry
+
+        expect(detalle_estacion(sled_push, 'Open')).toBe('152 kg'); // Sin rama: hombres
+        expect(detalle_estacion(sled_push, 'Pro', 'Hombres')).toBe('202 kg');
+        expect(detalle_estacion(sled_push, 'Open', 'Mujeres')).toBe('102 kg');
+        expect(detalle_estacion(sled_push, 'Doubles', 'Mujeres')).toBe('102 kg'); // Doubles y Relay con pesos de Open
+        expect(detalle_estacion(farmers, 'Pro', 'Mujeres')).toBe('2 × 24 kg');
+        expect(detalle_estacion(estaciones_hyrox[0], 'Pro', 'Mujeres')).toBe('Ski ergómetro'); // Sin peso
+        expect(cargas_de('Relay', 'Hombres')).toEqual(cargas_de('Open', 'Hombres'));
+
+        const pro_mujer: Simulacro = { ...simulacros_val[0], id: 'pm', categoria: 'Pro', rama: 'Mujeres' }; // Pro mujeres: 152 + 103 kg
+        const pro_hombre: Simulacro = { ...simulacros_val[0], id: 'ph', categoria: 'Pro', rama: 'Hombres' }; // Pro hombres: 202 + 153 kg
+
+        expect(volumen_mes([pro_mujer], new Date(2026, 9, 20)).sled_kg).toBe(255);
+        expect(volumen_mes([pro_hombre], new Date(2026, 9, 20)).sled_kg).toBe(355);
+        expect(filas_comparacion(pro_hombre, pro_hombre, 'anterior')[2].detalle).toBe('202 kg'); // La tabla usa los pesos del simulacro
+        expect(rama_reciente([])).toBe('Hombres');
+        expect(rama_reciente([pro_hombre, { ...pro_mujer, fecha: '2026-10-20' }])).toBe('Mujeres');
     });
 });

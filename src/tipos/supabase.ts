@@ -1275,6 +1275,7 @@ export type Database = {
           fecha: string
           id: string
           notas: string | null
+          rama: Database["public"]["Enums"]["rama_hyrox"]
         }
         Insert: {
           actualizado_en?: string
@@ -1284,6 +1285,7 @@ export type Database = {
           fecha?: string
           id?: string
           notas?: string | null
+          rama?: Database["public"]["Enums"]["rama_hyrox"]
         }
         Update: {
           actualizado_en?: string
@@ -1293,6 +1295,7 @@ export type Database = {
           fecha?: string
           id?: string
           notas?: string | null
+          rama?: Database["public"]["Enums"]["rama_hyrox"]
         }
         Relationships: [
           {
@@ -1501,6 +1504,7 @@ export type Database = {
           fecha: string
           id: string
           notas: string
+          rama?: Database["public"]["Enums"]["rama_hyrox"]
           splits_carrera: number[]
           tiempos_estaciones: number[]
           tiempos_roxzone: number[]
@@ -1513,6 +1517,7 @@ export type Database = {
           fecha: string
           id: string
           notas: string
+          rama?: Database["public"]["Enums"]["rama_hyrox"]
           splits_carrera: number[]
           tiempos_estaciones: number[]
           tiempos_roxzone: number[]
@@ -1533,6 +1538,7 @@ export type Database = {
       nivel: "principiante" | "intermedio" | "avanzado"
       objetivo: "volumen" | "definicion" | "resistencia"
       periodo_meta: "semana" | "mes"
+      rama_hyrox: "hombres" | "mujeres"
       resolucion_escaneo: "pendiente" | "confirmada" | "manual" | "descartada"
       rol_usuario: "atleta" | "coach"
       sistema_unidades: "metrico" | "imperial"
@@ -1684,6 +1690,7 @@ export const Constants = {
       nivel: ["principiante", "intermedio", "avanzado"],
       objetivo: ["volumen", "definicion", "resistencia"],
       periodo_meta: ["semana", "mes"],
+      rama_hyrox: ["hombres", "mujeres"],
       resolucion_escaneo: ["pendiente", "confirmada", "manual", "descartada"],
       rol_usuario: ["atleta", "coach"],
       sistema_unidades: ["metrico", "imperial"],

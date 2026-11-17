@@ -7,7 +7,7 @@ import GraficaHistorial from '@/componentes/graficas/GraficaHistorial'; // Tiemp
 import GrupoChips from '@/componentes/ui/GrupoChips'; // Categoría
 import { RejillaKpi } from '@/componentes/ui/Kpi'; // Indicadores
 import KpiDashboard from '@/componentes/running/KpiDashboard'; // Indicador del dashboard
-import { datos_categoria, es_completo, estaciones_hechas, promedio_roxzone, texto_diferencia, tiempo_total, volumen_mes } from '@/lib/calculos_hyrox'; // Lógica de HYROX
+import { datos_categoria, es_completo, estaciones_hechas, promedio_roxzone, rama_reciente, texto_diferencia, tiempo_total, volumen_mes } from '@/lib/calculos_hyrox'; // Lógica de HYROX
 import { formatear_fecha, formatear_fecha_anio } from '@/lib/fechas'; // Fechas
 import { formatear_numero, plural } from '@/lib/formato'; // Formato de texto
 import { formatear_tiempo } from '@/lib/formato_tiempo'; // Tiempos
@@ -48,7 +48,7 @@ export default function PestanaHyrox({ atleta, hoy }: PropsPestanaHyrox)
                 <p className="card-t" style={{ margin: 0 }}>HYROX de {atleta.nombre.split(' ')[0]}</p>
                 <div className="row wrap" style={{ gap: 10 }}>
                     {usadas_val.length > 1 ? <GrupoChips chico opciones={usadas_val} valor={categoria_val} etiqueta_aria="Categoría" al_cambiar={(valor_nuevo) => set_categoria_elegida(valor_nuevo as CategoriaHyrox)} /> : null}
-                    <span className="tag neon">{plural(lista.length, 'simulacro', 'simulacros')}{parciales_val ? ` · ${plural(parciales_val, 'bloque parcial', 'bloques parciales')}` : ''} · {categoria_val}</span>
+                    <span className="tag neon">{plural(lista.length, 'simulacro', 'simulacros')}{parciales_val ? ` · ${plural(parciales_val, 'bloque parcial', 'bloques parciales')}` : ''} · {categoria_val} {rama_reciente(todos)}</span>
                 </div>
             </div>
             <RejillaKpi columnas={4}>

@@ -1,9 +1,9 @@
 // IMPORTACIONES
-import { estaciones_hyrox } from '@/datos/estaciones_hyrox'; // Estaciones en orden
+import { cargas_hyrox, estaciones_hyrox } from '@/datos/estaciones_hyrox'; // Estaciones en orden y pesos oficiales
 import { clave_fecha, rango_periodo } from './fechas'; // Mes de referencia
 import { formatear_ritmo, formatear_tiempo } from './formato_tiempo'; // Tiempos
 import type { EstacionHyrox } from '@/datos/estaciones_hyrox'; // Tipo de estación
-import type { CategoriaHyrox, MetasHyrox, Simulacro } from '@/tipos/dominio'; // Tipos de dominio
+import type { CategoriaHyrox, MetasHyrox, RamaHyrox, Simulacro } from '@/tipos/dominio'; // Tipos de dominio
 
 // TIPOS
 export type ModoComparacion = 'anterior' | 'pr' | 'objetivo';
@@ -37,6 +37,31 @@ const estrategias_ritmo: Record<EstacionHyrox['unidad'], (estacion_val: Estacion
 };
 
 // FUNCIONES
+// Pesos oficiales de una categoría y rama; Doubles y Relay usan los de Open
+export function cargas_de(categoria_val: CategoriaHyrox, rama_val: RamaHyrox = 'Hombres')
+{
+    return cargas_hyrox[categoria_val === 'Pro' ? 'Pro' : 'Open'][rama_val];
+}
+
+// Texto del peso de una estación para su categoría y rama ("152 kg", "2 × 24 kg"); las que no llevan peso conservan su detalle
+export function detalle_estacion(estacion_val: EstacionHyrox, categoria_val: CategoriaHyrox, rama_val: RamaHyrox = 'Hombres')
+{
+    if (!estacion_val.carga)
+    {
+        return estacion_val.detalle;
+    }
+
+    const kilos_val = cargas_de(categoria_val, rama_val)[estacion_val.carga]; // Peso oficial
+
+    return estacion_val.carga === 'farmers' ? `2 × ${kilos_val} kg` : `${kilos_val} kg`;
+}
+
+// Rama del registro más reciente (para precargar el formulario); Hombres si no hay registros
+export function rama_reciente(simulacros_val: Simulacro[]): RamaHyrox
+{
+    return simulacros_val.reduce<Simulacro | null>((reciente_val, simulacro_val) => (!reciente_val || simulacro_val.fecha >= reciente_val.fecha ? simulacro_val : reciente_val), null)?.rama ?? 'Hombres';
+}
+
 // Suma de un arreglo de números
 function sumar(lista_val: number[])
 {
@@ -174,7 +199,7 @@ export function filas_comparacion(ultimo_val: Simulacro, referencia_val: Simulac
         filas_val.push({
             clave: String(estacion_val.numero).padStart(2, '0'),
             nombre: estacion_val.nombre,
-            detalle: estacion_val.detalle,
+            detalle: detalle_estacion(estacion_val, ultimo_val.categoria, ultimo_val.rama),
             tiempo_seg: segundos_val,
             diferencia_seg: segundos_val - referencia_val.tiempos_estaciones[indice_val] * factor_val,
             ritmo: ritmo_estacion(estacion_val, segundos_val),
@@ -250,11 +275,13 @@ export function volumen_mes(simulacros_val: Simulacro[], hoy_val: Date)
     {
         volumen_val.carrera_km = volumen_val.carrera_km + simulacro_val.splits_carrera.filter(hecho).length;
 
+        const cargas_val = cargas_de(simulacro_val.categoria, simulacro_val.rama); // Pesos de ese registro
+
         estaciones_hyrox.forEach((estacion_val, indice_val) =>
         {
             if (hecho(simulacro_val.tiempos_estaciones[indice_val]))
             {
-                volumen_val.sled_kg = volumen_val.sled_kg + (estacion_val.carga_kg ?? 0);
+                volumen_val.sled_kg = volumen_val.sled_kg + (estacion_val.sled && estacion_val.carga ? cargas_val[estacion_val.carga] : 0);
                 volumen_val.erg_m = volumen_val.erg_m + (estacion_val.metros_erg ?? 0);
             }
         });

@@ -34,7 +34,7 @@ export async function cargar_simulacros_bd(atleta_id: string): Promise<Simulacro
 {
     const { data, error } = await obtener_supabase()
         .from('simulacros')
-        .select('id, fecha, categoria, notas, simulacros_tramos(tipo_tramo, orden, tiempo_seg)')
+        .select('id, fecha, categoria, rama, notas, simulacros_tramos(tipo_tramo, orden, tiempo_seg)')
         .eq('atleta_id', atleta_id)
         .order('fecha', { ascending: true }); // Filas del atleta
 
@@ -53,7 +53,7 @@ export async function cargar_simulacros_atletas_bd(atleta_ids: string[]): Promis
 
     const { data, error } = await obtener_supabase()
         .from('simulacros')
-        .select('id, atleta_id, fecha, categoria, notas, simulacros_tramos(tipo_tramo, orden, tiempo_seg)')
+        .select('id, atleta_id, fecha, categoria, rama, notas, simulacros_tramos(tipo_tramo, orden, tiempo_seg)')
         .in('atleta_id', atleta_ids)
         .order('fecha', { ascending: true }); // Filas de los atletas vinculados
 
