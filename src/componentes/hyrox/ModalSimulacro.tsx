@@ -12,7 +12,8 @@ import { detalle_estacion, es_completo } from '@/lib/calculos_hyrox'; // Complet
 import { clave_fecha } from '@/lib/fechas'; // Fechas
 import { formatear_ritmo, formatear_tiempo, parsear_tiempo, rellenar_2 } from '@/lib/formato_tiempo'; // Tiempos
 import { categorias_hyrox, estaciones_hyrox, ramas_hyrox } from '@/datos/estaciones_hyrox'; // Estaciones, categorías y ramas
-import type { CategoriaHyrox, RamaHyrox, Simulacro } from '@/tipos/dominio'; // Tipos de dominio
+import { ultima_nota } from '@/lib/notas_coach'; // Indicación del coach por estación
+import type { CategoriaHyrox, NotaCoach, RamaHyrox, Simulacro } from '@/tipos/dominio'; // Tipos de dominio
 
 // TIPOS
 interface PropsModalSimulacro
@@ -21,6 +22,7 @@ interface PropsModalSimulacro
     rama: RamaHyrox;
     ultimo: Simulacro | null;
     editando?: Simulacro | null;
+    notas?: NotaCoach[]; // Indicaciones del coach
     hoy: Date;
     al_cerrar: () => void;
 }
@@ -52,7 +54,7 @@ function campos_de(simulacro_val: Simulacro | null)
 // COMPONENTE PRINCIPAL
 // Registro de un simulacro: estaciones, splits y Roxzone, precargados con el último (buildModal y submitModal de legacy).
 // Con `editando` corrige ese simulacro en lugar de crear uno nuevo. Un bloque parcial lleva solo las estaciones que se hicieron.
-export default function ModalSimulacro({ categoria, rama, ultimo, editando, hoy, al_cerrar }: PropsModalSimulacro)
+export default function ModalSimulacro({ categoria, rama, ultimo, editando, notas, hoy, al_cerrar }: PropsModalSimulacro)
 {
     const base_val = editando ?? ultimo; // Simulacro que precarga los campos
     const [fecha_val, set_fecha_val] = useState(editando?.fecha ?? clave_fecha(hoy)); // Fecha
@@ -167,7 +169,7 @@ export default function ModalSimulacro({ categoria, rama, ultimo, editando, hoy,
                     {estaciones_hyrox.map((estacion_val, indice_val) => (
                         <div key={estacion_val.numero} className="st-row">
                             <span className="st-row-num">{rellenar_2(estacion_val.numero)}</span>
-                            <div style={{ flex: 1 }}><div className="st-row-name">{estacion_val.nombre}</div><div className="st-row-sub">{detalle_estacion(estacion_val, categoria_val, rama_val)}</div></div>
+                            <div style={{ flex: 1 }}><div className="st-row-name">{estacion_val.nombre}</div><div className="st-row-sub">{detalle_estacion(estacion_val, categoria_val, rama_val)}</div>{ultima_nota(notas, estacion_val.nombre) ? <div className="st-row-sub" style={{ color: 'var(--accent-lime)' }}>Coach: {ultima_nota(notas, estacion_val.nombre)!.texto}</div> : null}</div>
                             <input
                                 className={clsx('st-row-input', invalidas_val[indice_val] && 'is-invalid')}
                                 type="text"

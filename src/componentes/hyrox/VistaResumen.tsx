@@ -13,10 +13,98 @@ import { useAtletaActivo } from '@/servicios/cuenta'; // Atleta con sesión
 import { useHoy } from '@/servicios/fecha_actual'; // Fecha de referencia
 import { datos_categoria, promedio_roxzone, rama_reciente, texto_km, tiempo_total, volumen_mes } from '@/lib/calculos_hyrox'; // Lógica de HYROX
 import { formatear_numero, plural } from '@/lib/formato'; // Números y plurales
+import { ultima_nota } from '@/lib/notas_coach'; // Indicaciones del coach
 import { formatear_fecha_anio } from '@/lib/fechas'; // Fechas
 import { formatear_tiempo } from '@/lib/formato_tiempo'; // Tiempos
-import { categorias_hyrox } from '@/datos/estaciones_hyrox'; // Categorías
-import type { CategoriaHyrox, Simulacro } from '@/tipos/dominio'; // Categoría y simulacro
+import { categorias_hyrox, estaciones_hyrox } from '@/datos/estaciones_hyrox'; // Categorías y estaciones
+import { marcar_mensajes_vistos } from '@/servicios/entrenamiento'; // Mensajes leídos
+import type { CategoriaHyrox, Mensaje, NotaCoach, Simulacro } from '@/tipos/dominio'; // Categoría, mensaje, nota del coach y simulacro
+
+// TIPOS
+interface PropsIndicaciones
+{
+    notas: NotaCoach[];
+}
+
+interface PropsMensajes
+{
+    mensajes: Mensaje[];
+}
+
+// VARIABLES
+const maximo_mensajes = 3; // Mensajes visibles en el Resumen
+
+// FUNCIONES
+// Indicaciones vigentes del coach: la general y la más reciente de cada estación; no se muestra si no hay
+function IndicacionesCoach({ notas }: PropsIndicaciones)
+{
+    const general_val = ultima_nota(notas, null); // Indicación general
+    const por_estacion = estaciones_hyrox.flatMap((estacion_val) =>
+    {
+        const nota_val = ultima_nota(notas, estacion_val.nombre); // Indicación de la estación
+
+        return nota_val ? [nota_val] : [];
+    }); // Una por estación, en orden de carrera
+    const lista_val = general_val ? [general_val, ...por_estacion] : por_estacion; // Lo que se muestra
+
+    if (!lista_val.length)
+    {
+        return null;
+    }
+
+    return (
+        <div className="card" style={{ marginTop: 16, padding: 18 }}>
+            <p className="card-t">Indicaciones de tu coach</p>
+            <div className="vs-list">
+                {lista_val.map((nota_val) => (
+                    <div key={nota_val.id} className="vs-item">
+                        <div><div className="vk">{nota_val.ejercicio ?? 'General'} · {nota_val.coach}</div><div className="vv" style={{ fontWeight: 500 }}>{nota_val.texto}</div></div>
+                        <span className="badge neutral">{formatear_fecha_anio(nota_val.fecha)}</span>
+                    </div>
+                ))}
+            </div>
+        </div>
+    );
+}
+
+// Mensajes de tu coach: los sin leer y los más recientes; se marcan leídos con el botón (en la nube y en el dispositivo)
+function MensajesCoach({ mensajes }: PropsMensajes)
+{
+    const [marcando_val, set_marcando_val] = useState(false); // Escritura en Supabase en curso
+    const sin_leer = mensajes.filter((mensaje_val) => !mensaje_val.visto); // Nuevos
+    const recientes_val = mensajes.slice().sort((a_val, b_val) => b_val.fecha.localeCompare(a_val.fecha) || b_val.id.localeCompare(a_val.id)); // Recientes primero
+    const visibles_val = [...sin_leer, ...recientes_val.filter((mensaje_val) => mensaje_val.visto)].slice(0, Math.max(maximo_mensajes, sin_leer.length)); // Todos los nuevos y hasta completar con leídos
+
+    if (!visibles_val.length)
+    {
+        return null;
+    }
+
+    // Marca los nuevos como leídos
+    async function marcar_leidos()
+    {
+        set_marcando_val(true);
+        await marcar_mensajes_vistos();
+        set_marcando_val(false);
+    }
+
+    return (
+        <div className="card" style={{ marginTop: 16, padding: 18 }}>
+            <div className="sec-head" style={{ marginBottom: 10 }}>
+                <p className="card-t" style={{ margin: 0 }}>Mensajes de tu coach{sin_leer.length ? ` · ${plural(sin_leer.length, 'nuevo', 'nuevos')}` : ''}</p>
+                {sin_leer.length ? <button type="button" className="btn btn-ghost btn-sm" disabled={marcando_val} onClick={() => void marcar_leidos()}>{marcando_val ? 'Marcando…' : 'Marcar como leídos'}</button> : null}
+            </div>
+            <div className="vs-list">
+                {visibles_val.map((mensaje_val) => (
+                    <div key={mensaje_val.id} className="vs-item">
+                        <div><div className="vk">{mensaje_val.de} · {formatear_fecha_anio(mensaje_val.fecha)}</div><div className="vv" style={{ fontWeight: 500 }}>{mensaje_val.texto}</div></div>
+                        {mensaje_val.visto ? null : <span className="badge good">Nuevo</span>}
+                    </div>
+                ))}
+            </div>
+        </div>
+    );
+}
 
 // COMPONENTE PRINCIPAL
 // Resumen: categoría, último simulacro, delta, Roxzone, PR y volumen del mes (#resumen de legacy)
@@ -83,6 +171,8 @@ export default function VistaResumen()
                     <div className="s-sub">{record ? formatear_fecha_anio(record.fecha) : '—'}</div>
                 </div>
             </div>
+            <MensajesCoach mensajes={atleta_val.datos.mensajes} />
+            <IndicacionesCoach notas={atleta_val.datos.notas_coach ?? []} />
             <div className="month-grid">
                 <div className="month-card">
                     <span className="m-label">Distancia de Carrera Acumulada</span>
@@ -101,8 +191,8 @@ export default function VistaResumen()
                 </div>
             </div>
             <TablaSimulacros simulacros={todos} record={record} al_editar={set_editando_val} />
-            {modal_abierto ? <ModalSimulacro categoria={categoria_val} rama={rama_val} ultimo={ultimo} hoy={hoy_val} al_cerrar={() => set_modal_abierto(false)} /> : null}
-            {editando_val ? <ModalSimulacro key={editando_val.id} categoria={categoria_val} rama={rama_val} ultimo={ultimo} editando={editando_val} hoy={hoy_val} al_cerrar={() => set_editando_val(null)} /> : null}
+            {modal_abierto ? <ModalSimulacro categoria={categoria_val} rama={rama_val} ultimo={ultimo} notas={atleta_val.datos.notas_coach} hoy={hoy_val} al_cerrar={() => set_modal_abierto(false)} /> : null}
+            {editando_val ? <ModalSimulacro key={editando_val.id} categoria={categoria_val} rama={rama_val} ultimo={ultimo} editando={editando_val} notas={atleta_val.datos.notas_coach} hoy={hoy_val} al_cerrar={() => set_editando_val(null)} /> : null}
         </section>
     );
 }
