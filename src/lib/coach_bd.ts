@@ -3,6 +3,8 @@ import { disciplinas, niveles, objetivos } from '@/datos/plantillas_rutina'; // 
 import { desde_valor_bd } from '@/lib/cuenta'; // Enums de la BD a su texto visible
 import { carrera_a_historial } from '@/lib/calculos_running'; // Sesión del historial de una carrera
 import { combinar_historial_fuerza } from '@/lib/entrenamiento_bd'; // Historial local pendiente + nube
+import { bloque_a_historial } from '@/lib/hyrox_bd'; // Bloques HYROX rápidos
+import type { FilaBloque } from '@/lib/hyrox_bd'; // Fila de bloques rápidos
 import { clave_fecha } from '@/lib/fechas'; // Fechas
 import type { FilaRutina, FilaSesion } from '@/lib/entrenamiento_bd'; // Filas de Supabase de fuerza
 import type { FilaCarrera } from '@/lib/running_bd'; // Fila de Supabase de carreras
@@ -128,11 +130,13 @@ export function atleta_desde_bd(fila_val: FilaPerfilAtletaCoach): UsuarioAtleta
 }
 
 // Historial del atleta para el coach: las sesiones de fuerza de la nube, las pendientes de subir de este
-// navegador y las carreras, de la más antigua a la más reciente
-export function historial_desde_nube(local_val: SesionHistorial[], sesiones_val: SesionHistorial[], carreras_val: Carrera[]): SesionHistorial[]
+// navegador, las carreras y los bloques HYROX rápidos, de la más antigua a la más reciente.
+// Si la lectura de bloques falló (null) se conservan los que ya estaban en este navegador.
+export function historial_desde_nube(local_val: SesionHistorial[], sesiones_val: SesionHistorial[], carreras_val: Carrera[], bloques_val: FilaBloque[] | null = []): SesionHistorial[]
 {
     const fuerza_local = local_val.filter((sesion_val) => sesion_val.tipo === 'Fuerza'); // Lo local que la nube no reemplaza
-    const historial_val = [...combinar_historial_fuerza(fuerza_local, sesiones_val), ...carreras_val.map(carrera_a_historial)]; // Fuerza + Running
+    const hyrox_val = bloques_val ? bloques_val.map(bloque_a_historial) : local_val.filter((sesion_val) => sesion_val.tipo === 'HYROX'); // Bloques rápidos
+    const historial_val = [...combinar_historial_fuerza(fuerza_local, sesiones_val), ...carreras_val.map(carrera_a_historial), ...hyrox_val]; // Fuerza + Running + HYROX
 
     return historial_val.sort((a_val, b_val) => a_val.fecha.localeCompare(b_val.fecha));
 }

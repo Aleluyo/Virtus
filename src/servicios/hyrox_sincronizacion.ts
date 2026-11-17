@@ -5,9 +5,10 @@ import { notificar } from '@/estado/useNotificacion'; // Avisos
 import { useCuenta } from '@/estado/useCuenta'; // Cuenta activa
 import { modificar_usuario } from '@/servicios/cuenta'; // Escritura del store
 import { marcar_importado, sigue_activa, una_carga_por_cuenta, ya_importado } from '@/servicios/sincronizacion_comun'; // Marcas de importación y una carga por cuenta
-import { cargar_metas_hyrox_bd, cargar_simulacros_bd, crear_simulacro_bd } from '@/servicios/hyrox_repositorio'; // Supabase
+import { cargar_bloques_bd, cargar_metas_hyrox_bd, cargar_simulacros_bd, crear_simulacro_bd, guardar_bloque_bd } from '@/servicios/hyrox_repositorio'; // Supabase
 import { atleta_id_actual } from '@/servicios/running_repositorio'; // Atleta con sesión
 import { crear_bloque, estaciones_hechas } from '@/lib/calculos_hyrox'; // Fábrica de simulacros y bloques
+import { combinar_historial_bloques, historial_a_bloque } from '@/lib/hyrox_bd'; // Bloques rápidos ↔ historial
 import { crear_uuid, es_uuid } from '@/lib/numeros'; // Ids de Supabase
 import type { Simulacro, UsuarioAtleta } from '@/tipos/dominio'; // Tipos de dominio
 
@@ -47,6 +48,34 @@ async function importar_locales(correo_val: string, simulacros_nube: Simulacro[]
     }
 
     return correcto_val;
+}
+
+// Sube los bloques HYROX rápidos que solo viven en este navegador (los de antes de guardarse en la nube).
+// Primero reciben id y quedan pendientes: si la subida se corta, el reintento usa el mismo id y no se pierden.
+async function subir_bloques_locales(correo_val: string, atleta_id: string)
+{
+    modificar_usuario<UsuarioAtleta>(correo_val, (copia_val) =>
+    {
+        copia_val.datos.historial = copia_val.datos.historial.map((sesion_val) => (sesion_val.tipo === 'HYROX' && !sesion_val.id_bloque ? { ...sesion_val, id_bloque: crear_uuid(), pendiente_nube: true } : sesion_val));
+    });
+
+    const pendientes_val = ((useCuenta.getState().usuarios[correo_val] as UsuarioAtleta | undefined)?.datos.historial ?? []).filter((sesion_val) => sesion_val.tipo === 'HYROX' && sesion_val.pendiente_nube && sesion_val.id_bloque); // Por subir
+    const subidos_val = new Set<string>(); // Ids que ya quedaron en la nube
+
+    for (const sesion_val of pendientes_val)
+    {
+        const fila_val = historial_a_bloque(sesion_val, sesion_val.id_bloque!, atleta_id); // Fila para Supabase; null si su tiempo no es válido
+
+        if (fila_val && await guardar_bloque_bd(fila_val))
+        {
+            subidos_val.add(fila_val.id);
+        }
+    }
+
+    modificar_usuario<UsuarioAtleta>(correo_val, (copia_val) =>
+    {
+        copia_val.datos.historial = copia_val.datos.historial.map((sesion_val) => (sesion_val.id_bloque && subidos_val.has(sesion_val.id_bloque) ? { ...sesion_val, pendiente_nube: false } : sesion_val));
+    });
 }
 
 // Carga los simulacros y los objetivos desde Supabase; en la primera visita sube los simulacros que ya estaban en este navegador
@@ -98,6 +127,15 @@ async function sincronizar_interno(correo_val: string): Promise<boolean>
         return false;
     }
 
+    await subir_bloques_locales(correo_val, atleta_id);
+
+    const bloques_nube = await cargar_bloques_bd(atleta_id); // Bloques rápidos; si la lectura falla se conservan los del historial
+
+    if (!sigue_activa(correo_val))
+    {
+        return false;
+    }
+
     modificar_usuario<UsuarioAtleta>(correo_val, (copia_val) =>
     {
         copia_val.datos.simulacros = simulacros_nube;
@@ -105,6 +143,11 @@ async function sincronizar_interno(correo_val: string): Promise<boolean>
         if (metas_nube)
         {
             copia_val.datos.metas_hyrox = metas_nube;
+        }
+
+        if (bloques_nube)
+        {
+            copia_val.datos.historial = combinar_historial_bloques(copia_val.datos.historial, bloques_nube);
         }
     });
 

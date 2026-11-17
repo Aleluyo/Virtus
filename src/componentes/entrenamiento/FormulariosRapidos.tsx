@@ -10,7 +10,7 @@ import EstadoVacio from '@/componentes/ui/EstadoVacio'; // Lista vacía
 import { RejillaKpi } from '@/componentes/ui/Kpi'; // Rejilla de indicadores
 import ResumenSesion from '@/componentes/entrenamiento/ResumenSesion'; // Indicadores de una sesión
 import { notificar } from '@/estado/useNotificacion'; // Avisos
-import { guardar_bloque_hyrox } from '@/servicios/entrenamiento'; // Bloque HYROX
+import { guardar_bloque_hyrox } from '@/servicios/hyrox'; // Bloque HYROX en Supabase
 import { guardar_carrera, mensaje_carrera_guardada } from '@/servicios/running'; // Carrera rápida
 import { calc_calorias, carrera_a_historial, carreras_ordenadas, tipo_desde_titulo } from '@/lib/calculos_running'; // Running
 import { mejor_simulacro, tiempo_total } from '@/lib/calculos_hyrox'; // HYROX
@@ -116,12 +116,18 @@ export function FormularioBloque({ atleta, titulo }: PropsBloque)
 {
     const [campos_val, set_campos_val] = useState({ tiempo: '', tipo: titulo, pulso: '' }); // Valores
     const [error_val, set_error_val] = useState(''); // Error visible
+    const [guardando_val, set_guardando_val] = useState(false); // Escritura en Supabase en curso
     const mejor_val = mejor_simulacro(atleta.datos.simulacros); // Mejor simulacro completo
 
-    // Valida y guarda el bloque
-    function manejar_envio(evento_val: React.FormEvent)
+    // Valida y guarda el bloque en Supabase; si se guarda, limpia el tiempo y el pulso
+    async function manejar_envio(evento_val: React.FormEvent)
     {
         evento_val.preventDefault();
+
+        if (guardando_val)
+        {
+            return;
+        }
 
         const tiempo_val = parsear_tiempo(campos_val.tiempo); // Segundos
 
@@ -132,7 +138,14 @@ export function FormularioBloque({ atleta, titulo }: PropsBloque)
             return;
         }
 
-        guardar_bloque_hyrox(campos_val.tipo, tiempo_val, parseInt(campos_val.pulso, 10) || 0);
+        set_guardando_val(true);
+        const guardado_val = await guardar_bloque_hyrox(campos_val.tipo, tiempo_val, parseInt(campos_val.pulso, 10) || 0); // Si falla, lo capturado se queda
+        set_guardando_val(false);
+
+        if (guardado_val)
+        {
+            set_campos_val({ ...campos_val, tiempo: '', pulso: '' });
+        }
     }
 
     return (
@@ -153,7 +166,7 @@ export function FormularioBloque({ atleta, titulo }: PropsBloque)
                     <ConUnidad unidad="lpm"><input className="input" name="hr" type="number" min="60" max="220" inputMode="numeric" placeholder="160" value={campos_val.pulso} onChange={(evento_val) => set_campos_val({ ...campos_val, pulso: evento_val.target.value })} /></ConUnidad>
                 </CampoFormulario>
                 <p className="form-msg" role="status" aria-live="polite">{error_val}</p>
-                <Boton type="submit">Guardar</Boton>
+                <Boton type="submit" disabled={guardando_val}>{guardando_val ? 'Guardando…' : 'Guardar'}</Boton>
             </form>
             <div className="card">
                 <p className="card-t">Tu mejor simulacro</p>

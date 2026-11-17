@@ -1,6 +1,6 @@
 // IMPORTACIONES
 import { categorias_hyrox, estaciones_hyrox } from '@/datos/estaciones_hyrox'; // Categorías y estaciones en orden
-import type { CategoriaHyrox, RamaHyrox, Simulacro } from '@/tipos/dominio'; // Tipos de dominio
+import type { CategoriaHyrox, RamaHyrox, SesionHistorial, Simulacro } from '@/tipos/dominio'; // Tipos de dominio
 
 // TIPOS
 // Enum de categoría en Supabase
@@ -42,7 +42,67 @@ export interface ArgumentosSimulacro
     tiempos_roxzone: number[];
 }
 
+// Bloque HYROX rápido tal como se escribe y se lee en Supabase
+export interface FilaBloque
+{
+    id: string;
+    atleta_id: string;
+    fecha: string;
+    titulo: string;
+    tiempo_seg: number;
+    pulso_medio: number | null;
+    sensaciones: number | null;
+}
+
 // FUNCIONES
+// Bloque de la BD a la sesión del historial
+export function bloque_a_historial(fila_val: FilaBloque): SesionHistorial
+{
+    return {
+        fecha: fila_val.fecha,
+        tipo: 'HYROX',
+        titulo: fila_val.titulo,
+        duracion_min: Math.round(fila_val.tiempo_seg / 60),
+        tiempo_seg: fila_val.tiempo_seg,
+        pulso: fila_val.pulso_medio ?? 0,
+        sensaciones: fila_val.sensaciones ?? 0,
+        id_bloque: fila_val.id,
+    };
+}
+
+// Sesión HYROX del historial a la fila de Supabase; null si no tiene un tiempo válido.
+// Pulso y sensaciones fuera de rango se guardan como null, el título se recorta a 80 caracteres.
+export function historial_a_bloque(sesion_val: SesionHistorial, id_val: string, atleta_id: string): FilaBloque | null
+{
+    const tiempo_val = Math.round(sesion_val.tiempo_seg ?? sesion_val.duracion_min * 60); // Segundos del bloque
+
+    if (!(tiempo_val >= 1 && tiempo_val <= 14400))
+    {
+        return null;
+    }
+
+    return {
+        id: id_val,
+        atleta_id,
+        fecha: sesion_val.fecha,
+        titulo: (sesion_val.titulo.trim() || 'Bloque HYROX').slice(0, 80),
+        tiempo_seg: tiempo_val,
+        pulso_medio: sesion_val.pulso && sesion_val.pulso >= 60 && sesion_val.pulso <= 220 ? Math.round(sesion_val.pulso) : null,
+        sensaciones: sesion_val.sensaciones >= 1 && sesion_val.sensaciones <= 10 ? Math.round(sesion_val.sensaciones) : null,
+    };
+}
+
+// Historial con los bloques de la nube: reemplaza los bloques ya subidos (así un bloque borrado en la nube desaparece)
+// y conserva todo lo demás, incluidos los bloques pendientes de subir
+export function combinar_historial_bloques(local_val: SesionHistorial[], bloques_val: FilaBloque[]): SesionHistorial[]
+{
+    const pendientes_val = new Set(local_val.filter((sesion_val) => sesion_val.tipo === 'HYROX' && sesion_val.pendiente_nube).map((sesion_val) => sesion_val.id_bloque)); // Ids sin subir
+    const conservadas_val = local_val.filter((sesion_val) => !(sesion_val.tipo === 'HYROX' && sesion_val.id_bloque && !sesion_val.pendiente_nube)); // Todo menos lo ya subido
+
+    return [...conservadas_val, ...bloques_val.filter((bloque_val) => !pendientes_val.has(bloque_val.id)).map(bloque_a_historial)].sort((a_val, b_val) => a_val.fecha.localeCompare(b_val.fecha));
+}
+
+
 // Categoría visible al enum de Supabase (el enum va en minúsculas)
 export function categoria_a_bd(categoria_val: CategoriaHyrox): CategoriaHyroxBd
 {

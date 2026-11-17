@@ -80,6 +80,7 @@ export interface SesionHistorial
     notas?: string;
     ejercicios?: EjercicioRegistrado[];
     id_carrera?: string;
+    id_bloque?: string; // Id del bloque HYROX rápido en Supabase
     id_sesion?: string; // Id de la sesión de fuerza en Supabase
     pendiente_nube?: boolean; // Guardada en el dispositivo, aún sin subir a Supabase
 }

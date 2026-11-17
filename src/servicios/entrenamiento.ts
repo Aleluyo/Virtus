@@ -657,16 +657,6 @@ export function agregar_ejercicio_escaner(atleta_val: UsuarioAtleta, borrador_va
     agregar_al_borrador(atleta_val, borrador_val, ejercicio_val.nombre, ejercicio_val.series, ejercicio_val.reps);
 }
 
-// Registra un bloque HYROX rápido desde Hoy; solo va al historial (decisión D3)
-export function guardar_bloque_hyrox(tipo_val: string, tiempo_seg: number, pulso_val: number)
-{
-    modificar_activo<UsuarioAtleta>((copia_val) =>
-    {
-        copia_val.datos.historial.push({ fecha: clave_fecha(obtener_hoy()), tipo: 'HYROX', titulo: tipo_val, duracion_min: Math.round(tiempo_seg / 60), tiempo_seg, pulso: pulso_val, sensaciones: 8 });
-    });
-    notificar('Bloque guardado');
-}
-
 // Marca como leídos los mensajes del coach (al abrir Hoy) en el navegador y en Supabase.
 // Si la nube falla, vuelven a salir como nuevos en la próxima carga.
 export function marcar_mensajes_vistos()

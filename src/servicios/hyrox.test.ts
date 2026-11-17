@@ -3,15 +3,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'; // Pru
 import { useCuenta } from '@/estado/useCuenta'; // Cuentas y sesión
 import { useInterfazHyrox } from '@/estado/useInterfazHyrox'; // Categoría elegida
 import { useNotificacion } from '@/estado/useNotificacion'; // Avisos
-import { actualizar_simulacro_bd, crear_simulacro_bd, eliminar_simulacro_bd, guardar_meta_hyrox_bd } from '@/servicios/hyrox_repositorio'; // Persistencia simulada
+import { actualizar_simulacro_bd, crear_simulacro_bd, eliminar_simulacro_bd, guardar_bloque_bd, guardar_meta_hyrox_bd } from '@/servicios/hyrox_repositorio'; // Persistencia simulada
 import { atleta_id_actual } from '@/servicios/running_repositorio'; // Sesión simulada
-import { editar_simulacro, eliminar_simulacro, guardar_objetivo, guardar_simulacro } from './hyrox'; // Servicio a probar
+import { editar_simulacro, eliminar_simulacro, guardar_bloque_hyrox, guardar_objetivo, guardar_simulacro } from './hyrox'; // Servicio a probar
 import { es_uuid } from '@/lib/numeros'; // Forma de los ids
 import type { DatosAtleta, Simulacro, UsuarioAtleta } from '@/tipos/dominio'; // Tipos de dominio
 
 // SIMULACIÓN
 // El servicio solo habla con los repositorios; Supabase no se toca en las pruebas
-vi.mock('@/servicios/hyrox_repositorio', () => ({ actualizar_simulacro_bd: vi.fn(), crear_simulacro_bd: vi.fn(), eliminar_simulacro_bd: vi.fn(), guardar_meta_hyrox_bd: vi.fn() }));
+vi.mock('@/servicios/hyrox_repositorio', () => ({ actualizar_simulacro_bd: vi.fn(), crear_simulacro_bd: vi.fn(), eliminar_simulacro_bd: vi.fn(), guardar_bloque_bd: vi.fn(), guardar_meta_hyrox_bd: vi.fn() }));
 vi.mock('@/servicios/running_repositorio', () => ({ atleta_id_actual: vi.fn() }));
 
 // VARIABLES
@@ -72,6 +72,7 @@ describe('servicios/hyrox', () =>
         vi.mocked(actualizar_simulacro_bd).mockResolvedValue(true);
         vi.mocked(eliminar_simulacro_bd).mockResolvedValue(true);
         vi.mocked(guardar_meta_hyrox_bd).mockResolvedValue(true);
+        vi.mocked(guardar_bloque_bd).mockResolvedValue(true);
     });
 
     afterEach(() =>
@@ -199,5 +200,31 @@ describe('servicios/hyrox', () =>
         expect(await guardar_objetivo('Open', 4200)).toBe(false);
         expect((useCuenta.getState().usuarios[correo_val] as UsuarioAtleta).datos.metas_hyrox).toBeUndefined();
         expect(useNotificacion.getState().tipo).toBe('aviso');
+    });
+
+    it('guarda el bloque rápido de Hoy en Supabase y en el historial', async () =>
+    {
+        expect(await guardar_bloque_hyrox('WOD parcial', 2300, 162)).toBe(true);
+        const [sesion_val] = (useCuenta.getState().usuarios[correo_val] as UsuarioAtleta).datos.historial; // Bloque en el historial
+
+        expect(guardar_bloque_bd).toHaveBeenCalledWith(expect.objectContaining({ atleta_id: uuid_atleta, titulo: 'WOD parcial', tiempo_seg: 2300, pulso_medio: 162, sensaciones: 8 }));
+        expect(sesion_val).toMatchObject({ tipo: 'HYROX', titulo: 'WOD parcial', tiempo_seg: 2300, duracion_min: 38, pulso: 162 });
+        expect(es_uuid(sesion_val.id_bloque ?? '')).toBe(true);
+        expect(useNotificacion.getState().mensaje).toBe('Bloque guardado');
+    });
+
+    it('no toca el historial si el bloque no se pudo guardar o no hay sesión', async () =>
+    {
+        vi.mocked(guardar_bloque_bd).mockResolvedValue(false); // Error de escritura
+
+        expect(await guardar_bloque_hyrox('Estaciones', 2300, 0)).toBe(false);
+        expect(useNotificacion.getState().tipo).toBe('aviso');
+
+        expect(await guardar_bloque_hyrox('Estaciones', 20000, 0)).toBe(false); // Más de 4 horas
+
+        vi.mocked(atleta_id_actual).mockResolvedValue(null); // Sin sesión
+
+        expect(await guardar_bloque_hyrox('Estaciones', 2300, 0)).toBe(false);
+        expect((useCuenta.getState().usuarios[correo_val] as UsuarioAtleta).datos.historial).toEqual([]);
     });
 });

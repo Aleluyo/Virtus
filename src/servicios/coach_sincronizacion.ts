@@ -7,9 +7,10 @@ import { modificar_usuario } from '@/servicios/cuenta'; // Escritura del store
 import { cargar_atletas_bd, cargar_avisos_bd, cargar_carreras_bd, cargar_preferencias_bd, cargar_rutinas_bd, cargar_sesiones_bd, cargar_vinculos_bd, usuario_id_actual } from '@/servicios/coach_repositorio'; // Supabase
 import { cargar_codigo_vinculo_bd, cargar_solicitudes_vinculo_bd } from '@/servicios/vinculos_repositorio'; // Vínculos
 import { cargar_revisiones_bd } from '@/servicios/revisiones_repositorio'; // Videos de técnica
-import { cargar_simulacros_atletas_bd } from '@/servicios/hyrox_repositorio'; // Simulacros HYROX
+import { cargar_bloques_atletas_bd, cargar_simulacros_atletas_bd } from '@/servicios/hyrox_repositorio'; // Simulacros y bloques HYROX
 import { cargar_comunicacion_bd } from '@/servicios/mensajes_repositorio'; // Mensajes y notas del coach
 import { sigue_activa, una_carga_por_cuenta } from '@/servicios/sincronizacion_comun'; // Una carga por cuenta
+import type { FilaBloque } from '@/lib/hyrox_bd'; // Bloques HYROX rápidos
 import { historial_desde_nube } from '@/lib/coach_bd'; // Historial del atleta
 import { clave_fecha } from '@/lib/fechas'; // Fechas
 import { calcular_records, calcular_ultima_vez } from '@/lib/calculos_entrenamiento'; // Récords y última vez
@@ -30,7 +31,7 @@ function primero<T>(listas_val: T[][]): T[]
 }
 
 // Deja en el store los atletas vinculados al coach con lo que hay en Supabase
-function aplicar_atletas(atletas_val: UsuarioAtleta[], sesiones_val: Map<string, SesionHistorial[]>, carreras_val: Map<string, Carrera[]>, rutinas_val: Map<string, RutinasNube>, revisiones_val: Map<string, VideoTecnica[]> | null, simulacros_val: Map<string, Simulacro[]> | null, comunicacion_val: ComunicacionCoach | null)
+function aplicar_atletas(atletas_val: UsuarioAtleta[], sesiones_val: Map<string, SesionHistorial[]>, carreras_val: Map<string, Carrera[]>, rutinas_val: Map<string, RutinasNube>, revisiones_val: Map<string, VideoTecnica[]> | null, simulacros_val: Map<string, Simulacro[]> | null, bloques_val: Map<string, FilaBloque[]> | null, comunicacion_val: ComunicacionCoach | null)
 {
     const estado_val = useCuenta.getState(); // Estado actual
     const vinculados_val = new Set(atletas_val.map((atleta_val) => atleta_val.correo)); // Atletas de la nube
@@ -59,7 +60,7 @@ function aplicar_atletas(atletas_val: UsuarioAtleta[], sesiones_val: Map<string,
 
         const copias_val = Object.values(estado_val.usuarios).filter((usuario_val): usuario_val is UsuarioAtleta => usuario_val.rol === 'atleta' && usuario_val.id === atleta_id); // Copias locales del mismo atleta
         const datos_previos = copias_val.map((copia_val) => copia_val.datos); // Datos locales
-        const historial_val = historial_desde_nube(copias_val.flatMap((copia_val) => copia_val.datos.historial), sesiones_val.get(atleta_id) ?? [], carreras_val.get(atleta_id) ?? []); // Fuerza y Running
+        const historial_val = historial_desde_nube(copias_val.flatMap((copia_val) => copia_val.datos.historial), sesiones_val.get(atleta_id) ?? [], carreras_val.get(atleta_id) ?? [], bloques_val ? bloques_val.get(atleta_id) ?? [] : null); // Fuerza, Running y bloques HYROX
         const rutinas_nube = rutinas_val.get(atleta_id); // Splits y plan
         const datos_val: DatosAtleta = {
             ...atleta_val.datos,
@@ -150,7 +151,7 @@ async function sincronizar_interno(correo_val: string): Promise<boolean>
 
     const ids_val = [...new Set(vinculos_val.map((vinculo_val) => vinculo_val.atleta_id))]; // Atletas sin repetir
     const ids_solicitudes = [...new Set(solicitudes_val.map((solicitud_val) => solicitud_val.atleta_id))]; // Solicitudes sin repetir
-    const [atletas_val, atletas_solicitudes, sesiones_val, carreras_val, rutinas_val, revisiones_val, simulacros_val, preferencias_val, avisos_val, comunicacion_val] = await Promise.all([
+    const [atletas_val, atletas_solicitudes, sesiones_val, carreras_val, rutinas_val, revisiones_val, simulacros_val, bloques_val, preferencias_val, avisos_val, comunicacion_val] = await Promise.all([
         cargar_atletas_bd(ids_val),
         cargar_atletas_bd(ids_solicitudes),
         cargar_sesiones_bd(ids_val),
@@ -158,6 +159,7 @@ async function sincronizar_interno(correo_val: string): Promise<boolean>
         cargar_rutinas_bd(ids_val),
         cargar_revisiones_bd(ids_val),
         cargar_simulacros_atletas_bd(ids_val),
+        cargar_bloques_atletas_bd(ids_val),
         cargar_preferencias_bd(coach_id),
         cargar_avisos_bd(coach_id),
         cargar_comunicacion_bd(vinculos_val),
@@ -186,7 +188,7 @@ async function sincronizar_interno(correo_val: string): Promise<boolean>
         return false;
     }
 
-    aplicar_atletas(atletas_val, sesiones_val, carreras_val, rutinas_val, revisiones_val, simulacros_val, comunicacion_val);
+    aplicar_atletas(atletas_val, sesiones_val, carreras_val, rutinas_val, revisiones_val, simulacros_val, bloques_val, comunicacion_val);
     aplicar_coach(correo_val, coach_id, preferencias_val, avisos_val, codigo_val, solicitudes_visible);
 
     return true;
