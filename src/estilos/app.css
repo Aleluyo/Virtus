@@ -42,7 +42,7 @@
 .zona-app .input { width:100%;height:50px;padding:0 16px;border-radius:10px;border:1px solid var(--color-borde);background:var(--color-fondo);color:var(--color-texto);font-size:16px;transition:border-color .2s var(--ease) }
 .zona-app .input::placeholder { color:var(--color-texto-tenue) }
 .zona-app .input:focus { outline:none;border-color:var(--color-acento) }
-.zona-app .input.is-invalid { border-color:var(--color-texto) }
+.zona-app .input.is-invalid { border-color:var(--color-peligro) }
 .zona-app .input-unit { position:relative }
 .zona-app .input-unit .input { padding-right:48px }
 .zona-app .input-unit em { position:absolute;right:16px;top:50%;transform:translateY(-50%);font-style:normal;font-size:14px;color:var(--color-texto-tenue);pointer-events:none }
@@ -64,6 +64,12 @@
 .zona-app .check input:checked+.check-box svg { opacity:1 }
 .zona-app .check input:focus-visible+.check-box { outline:2px solid var(--color-acento);outline-offset:3px }
 .zona-app .form-msg { margin:0;min-height:20px;font-size:14px;color:var(--color-texto) }
+/* Error del formulario: recuadro rojo con ícono, título opcional y una sacudida corta para que se note */
+.zona-app .form-msg.is-error { display:grid;grid-template-columns:22px 1fr;column-gap:10px;align-items:start;padding:12px 14px;border:1px solid var(--color-peligro);border-radius:10px;background:color-mix(in srgb,var(--color-peligro) 12%,transparent);font-weight:500;line-height:1.4;animation:sacudir-error .4s var(--ease) }
+.zona-app .form-msg.is-error::before { content:'!';grid-row:1 / span 2;display:flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:var(--color-peligro);color:var(--color-fondo);font-size:14px;font-weight:800 }
+.zona-app .form-msg-titulo { display:block;color:var(--color-peligro);font-weight:700 }
+@keyframes sacudir-error { 0%,100% { transform:translateX(0) } 20%,60% { transform:translateX(-6px) } 40%,80% { transform:translateX(6px) } }
+@media (prefers-reduced-motion: reduce) { .zona-app .form-msg.is-error { animation:none } }
 .zona-app .range { -webkit-appearance:none;appearance:none;display:block;width:100%;height:6px;margin:0;border-radius:3px;background:linear-gradient(to right,var(--color-acento) 0 var(--v,50%),var(--color-borde) var(--v,50%) 100%) }
 .zona-app .range::-webkit-slider-thumb { -webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:var(--color-texto);border:0 }
 .zona-app .range::-moz-range-thumb { width:22px;height:22px;border-radius:50%;background:var(--color-texto);border:0 }

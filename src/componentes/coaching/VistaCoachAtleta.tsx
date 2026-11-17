@@ -17,7 +17,7 @@ import { formatear_fecha } from '@/lib/fechas'; // Fecha corta
 import type { Carrera } from '@/tipos/dominio'; // Carrera vinculada
 
 // VARIABLES
-const texto_archivo_base = 'MP4, MOV o WEBM · máximo 200 MB. De lado y de cuerpo completo.'; // Ayuda del selector de archivo
+const texto_archivo_base = 'MP4, MOV o WEBM · máximo 50 MB. De lado y de cuerpo completo.'; // Ayuda del selector de archivo
 
 // FUNCIONES
 // Texto de una carrera para el selector del video ("12 oct · Rodaje · 8 km")

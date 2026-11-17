@@ -71,7 +71,7 @@ select pg_temp.verifica(not exists (
     where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity
 ), 'RLS activada en todas las tablas de public');
 
-select pg_temp.verifica((select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r') = 27, 'hay 27 tablas');
+select pg_temp.verifica((select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r') = 29, 'hay 29 tablas');
 
 select pg_temp.verifica(not exists (
     select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace
@@ -223,6 +223,7 @@ insert into public.series (sesion_ejercicio_id, atleta_id, numero, reps, peso_kg
 insert into public.sesiones (atleta_id, titulo) values ('aaaaaaaa-0000-0000-0000-000000000001', 'Borrador');
 select pg_temp.debe_fallar($$insert into public.sesiones (atleta_id, titulo) values ('aaaaaaaa-0000-0000-0000-000000000001', 'Otro borrador')$$, 'un solo borrador por atleta y fecha');
 select pg_temp.debe_fallar($$insert into public.series (sesion_ejercicio_id, atleta_id, numero, completada) values ('a4000000-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-000000000001', 2, true)$$, 'una serie completada necesita reps y peso');
+insert into public.borradores_sesion (atleta_id, contenido) values ('aaaaaaaa-0000-0000-0000-000000000001', '{"ejercicios": []}');
 
 insert into public.carreras (atleta_id, tipo, distancia_km, duracion_seg) values ('aaaaaaaa-0000-0000-0000-000000000001', 'rodaje', 5, 1500);
 select pg_temp.verifica((select ritmo_seg_km from public.carreras) = 300, 'el ritmo se calcula solo (5 km en 25 min = 300 s/km)');
@@ -255,6 +256,8 @@ select pg_temp.verifica((select count(*) from public.records_personales) + (sele
 select pg_temp.verifica((select count(*) from public.ejercicios) = 1 and (select count(*) from public.rutinas) = 1, 'B solo ve el catálogo y las plantillas del sistema');
 select pg_temp.verifica(pg_temp.filas($$update public.carreras set distancia_km = 1$$) = 0 and pg_temp.filas($$delete from public.sesiones$$) = 0, 'B no edita ni borra datos de A');
 select pg_temp.debe_fallar($$insert into public.carreras (atleta_id, tipo, distancia_km, duracion_seg) values ('aaaaaaaa-0000-0000-0000-000000000001', 'rodaje', 1, 1)$$, 'B no registra carreras a nombre de A');
+select pg_temp.verifica((select count(*) from public.borradores_sesion) = 0, 'B no ve el borrador de A');
+select pg_temp.debe_fallar($$insert into public.borradores_sesion (atleta_id, contenido) values ('aaaaaaaa-0000-0000-0000-000000000001', '{}')$$, 'B no escribe el borrador de A');
 select pg_temp.debe_fallar($$insert into public.sesiones_ejercicios (sesion_id, atleta_id, ejercicio_id, orden) values ('a3000000-0000-0000-0000-000000000001', 'bbbbbbbb-0000-0000-0000-000000000002', 'e0000000-0000-0000-0000-000000000001', 9)$$, 'B no agrega ejercicios a una sesión de A');
 
 insert into public.sesiones (id, atleta_id, estado, completada_en) values ('b3000000-0000-0000-0000-000000000001', 'bbbbbbbb-0000-0000-0000-000000000002', 'completada', now());
@@ -275,7 +278,12 @@ select pg_temp.verifica((select count(*) from public.perfiles_atleta) = 1 and (s
 select pg_temp.verifica((select count(*) from public.records_personales) = 1 and (select count(*) from public.historial_actividades) = 3, 'C ve las vistas de A');
 select pg_temp.verifica((select count(*) from public.metas_running) + (select count(*) from public.carreras_programadas)
     + (select count(*) from public.fotos_progreso) + (select count(*) from public.escaneos) = 0, 'C no ve metas, calendario, fotos ni escaneos de A');
-select pg_temp.verifica(pg_temp.filas($$update public.carreras set distancia_km = 1$$) = 0 and pg_temp.filas($$delete from public.series$$) = 0, 'C solo lee: no edita ni borra datos de A');
+select pg_temp.verifica(pg_temp.filas($$update public.carreras set distancia_km = 5$$) = 1 and pg_temp.filas($$delete from public.series$$) = 0, 'C corrige las carreras de A, pero no edita ni borra su fuerza');
+select pg_temp.debe_fallar($$update public.carreras set atleta_id = 'bbbbbbbb-0000-0000-0000-000000000002'$$, 'C no pasa una carrera de A a otro atleta');
+select pg_temp.verifica((select count(*) from public.borradores_sesion) = 0, 'C no ve el borrador de A');
+insert into public.notas_coach (vinculo_id, atleta_id, coach_id, texto) select id, 'aaaaaaaa-0000-0000-0000-000000000001', 'cccccccc-0000-0000-0000-000000000003', 'Baja más la cadera' from public.vinculos where coach_id = 'cccccccc-0000-0000-0000-000000000003' and estado = 'activa';
+select pg_temp.verifica((select count(*) from public.notas_coach) = 1, 'C escribe una nota a su atleta');
+select pg_temp.debe_fallar($$insert into public.notas_coach (vinculo_id, atleta_id, coach_id, texto) select id, 'aaaaaaaa-0000-0000-0000-000000000001', 'dddddddd-0000-0000-0000-000000000004', 'Otra nota' from public.vinculos where coach_id = 'cccccccc-0000-0000-0000-000000000003' and estado = 'activa'$$, 'C no firma notas como otro coach');
 select pg_temp.debe_fallar($$insert into public.carreras (atleta_id, tipo, distancia_km, duracion_seg) values ('aaaaaaaa-0000-0000-0000-000000000001', 'rodaje', 1, 1)$$, 'C no registra carreras para A');
 select pg_temp.debe_fallar($$insert into public.sesiones (atleta_id) values ('cccccccc-0000-0000-0000-000000000003')$$, 'un coach no puede tener sesiones (la FK exige atleta)');
 
@@ -283,6 +291,8 @@ select pg_temp.debe_fallar($$insert into public.sesiones (atleta_id) values ('cc
 select pg_temp.como('dddddddd-0000-0000-0000-000000000004');
 select pg_temp.verifica((select count(*) from public.sesiones) + (select count(*) from public.carreras) + (select count(*) from public.perfiles_atleta)
     + (select count(*) from public.records_personales) = 0, 'D no ve nada de A');
+select pg_temp.debe_fallar($$insert into public.notas_coach (vinculo_id, atleta_id, coach_id, texto) select id, 'aaaaaaaa-0000-0000-0000-000000000001', 'dddddddd-0000-0000-0000-000000000004', 'Hola' from public.vinculos where coach_id = 'dddddddd-0000-0000-0000-000000000004' limit 1$$, 'D no escribe notas sin vínculo activo');
+select pg_temp.verifica((select count(*) from public.notas_coach) = 0, 'D no ve las notas de C');
 
 -- 9. REVISIONES Y STORAGE
 select pg_temp.como('aaaaaaaa-0000-0000-0000-000000000001');
@@ -310,6 +320,14 @@ select pg_temp.verifica((select count(*) from storage.objects) = 1 and (select b
 select pg_temp.como('aaaaaaaa-0000-0000-0000-000000000001');
 select pg_temp.verifica((select count(*) from public.revisiones_comentarios) = 1, 'A lee los comentarios de su coach');
 select pg_temp.debe_fallar($$insert into public.revisiones_comentarios (revision_id, autor_id, segundo, texto) values ('a7000000-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-000000000001', 1, 'x')$$, 'solo el coach comenta');
+insert into public.revisiones (atleta_id, coach_id, escenario, carrera_id, video_ruta) values ('aaaaaaaa-0000-0000-0000-000000000001', 'cccccccc-0000-0000-0000-000000000003', 'running', (select id from public.carreras limit 1), 'aaaaaaaa-0000-0000-0000-000000000001/run1.mp4');
+select pg_temp.verifica((select count(*) from public.revisiones where escenario = 'running') = 1, 'A envía un video de running ligado a su carrera');
+select pg_temp.debe_fallar($$insert into public.revisiones (atleta_id, coach_id, escenario, ejercicio_id, video_ruta) values ('aaaaaaaa-0000-0000-0000-000000000001', 'cccccccc-0000-0000-0000-000000000003', 'running', 'ea000000-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-000000000001/run2.mp4')$$, 'un video de running no lleva ejercicio');
+select pg_temp.debe_fallar($$insert into public.revisiones (atleta_id, coach_id, escenario, video_ruta) values ('aaaaaaaa-0000-0000-0000-000000000001', 'cccccccc-0000-0000-0000-000000000003', 'fuerza', 'aaaaaaaa-0000-0000-0000-000000000001/f2.mp4')$$, 'un video de fuerza necesita ejercicio');
+select pg_temp.verifica((select count(*) from public.notas_coach) = 1, 'A lee la nota de su coach');
+select pg_temp.debe_fallar($$insert into public.notas_coach (vinculo_id, atleta_id, coach_id, texto) select id, 'aaaaaaaa-0000-0000-0000-000000000001', 'cccccccc-0000-0000-0000-000000000003', 'Me la escribo yo' from public.vinculos where coach_id = 'cccccccc-0000-0000-0000-000000000003'$$, 'A no escribe notas de coach');
+select pg_temp.debe_fallar($$update public.notas_coach set texto = 'editada'$$, 'una nota no se edita');
+select pg_temp.verifica(pg_temp.filas($$delete from public.notas_coach$$) = 0, 'A no borra las notas de su coach');
 
 select pg_temp.como('dddddddd-0000-0000-0000-000000000004');
 select pg_temp.verifica((select count(*) from public.revisiones) + (select count(*) from public.revisiones_comentarios) + (select count(*) from storage.objects) = 0, 'D no ve revisiones, comentarios ni videos');
@@ -327,6 +345,7 @@ select pg_temp.como('cccccccc-0000-0000-0000-000000000003');
 select pg_temp.verifica(pg_temp.filas($$update public.mensajes set leido_en = now()$$) = 1, 'C marca como leído el mensaje recibido');
 select pg_temp.como('bbbbbbbb-0000-0000-0000-000000000002');
 select pg_temp.verifica((select count(*) from public.mensajes) = 0, 'B no lee mensajes ajenos');
+select pg_temp.verifica((select count(*) from public.notas_coach) = 0, 'B no lee notas ajenas');
 
 -- 11. AL FINALIZAR EL VÍNCULO EL COACH PIERDE EL ACCESO
 select pg_temp.como('aaaaaaaa-0000-0000-0000-000000000001');
@@ -343,9 +362,14 @@ select pg_temp.debe_fallar($$select * from public.perfiles$$, 'anon no lee perfi
 select pg_temp.debe_fallar($$select * from public.carreras$$, 'anon no lee carreras');
 select pg_temp.debe_fallar($$select * from public.records_personales$$, 'anon no lee vistas');
 select pg_temp.debe_fallar($$select public.solicitar_vinculo('ZZZZZZZZ')$$, 'anon no ejecuta RPC');
+select pg_temp.debe_fallar($$select public.eliminar_mi_cuenta()$$, 'anon no borra cuentas');
 
 -- 13. BORRAR LA CUENTA BORRA SUS DATOS
 reset role;
+select pg_temp.como('bbbbbbbb-0000-0000-0000-000000000002');
+select public.eliminar_mi_cuenta();
+reset role;
+select pg_temp.verifica(not exists (select 1 from auth.users where id = 'bbbbbbbb-0000-0000-0000-000000000002') and exists (select 1 from auth.users where id = 'aaaaaaaa-0000-0000-0000-000000000001'), 'eliminar_mi_cuenta borra solo la cuenta de quien la llama');
 delete from auth.users where id = 'aaaaaaaa-0000-0000-0000-000000000001';
 set constraints all immediate; -- comprueba ya las FK diferidas, como al confirmar
 select pg_temp.verifica(not exists (select 1 from public.ejercicios where nombre = 'Mi press') and not exists (select 1 from public.sesiones where atleta_id = 'aaaaaaaa-0000-0000-0000-000000000001')

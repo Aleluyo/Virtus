@@ -27,7 +27,7 @@ export interface DatosVideoNuevo
 
 // VARIABLES
 const tipos_video = ['video/mp4', 'video/quicktime', 'video/webm']; // Formatos aceptados
-const maximo_video_mb = 200; // Tamaño máximo
+const maximo_video_mb = 50; // Tamaño máximo, igual al del bucket videos_tecnica y al límite global de Storage
 const aviso_sin_sesion = 'Inicia sesión para enviar tu video.';
 const aviso_sin_coach = 'Vincula a tu coach antes de enviar un video.';
 const aviso_subida = 'No se pudo subir el video. Revisa tu conexión e inténtalo de nuevo.';
@@ -38,6 +38,20 @@ const aviso_revision = 'No se pudo guardar la revisión en la nube.';
 const urls_videos = new Map<string, string>();
 // URLs firmadas ya pedidas: ruta → URL temporal
 const urls_firmadas = new Map<string, string>();
+
+// Al cerrar sesión o cambiar de cuenta se olvidan los videos de la cuenta anterior.
+// Vive aquí y no en cerrar_sesion porque este servicio ya importa servicios/cuenta.
+useCuenta.subscribe((estado_val, previo_val) =>
+{
+    if (estado_val.correo_activo === previo_val.correo_activo)
+    {
+        return;
+    }
+
+    urls_videos.forEach((url_val) => URL.revokeObjectURL(url_val));
+    urls_videos.clear();
+    urls_firmadas.clear();
+});
 
 // FUNCIONES
 // URL local del video subido en esta pestaña, si existe
@@ -107,7 +121,7 @@ export function validar_archivo_video(archivo_val: File)
 
     if (archivo_val.size > maximo_video_mb * 1048576)
     {
-        return `El video pesa ${formatear_numero(archivo_val.size / 1048576, 0)} MB. El máximo es 200 MB.`;
+        return `El video pesa ${formatear_numero(archivo_val.size / 1048576, 0)} MB. El máximo es ${maximo_video_mb} MB.`;
     }
 
     return '';

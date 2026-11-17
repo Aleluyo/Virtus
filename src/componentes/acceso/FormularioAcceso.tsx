@@ -22,9 +22,36 @@ import type { Disciplina, Especialidad, ModoRutina, Nivel, Objetivo } from '@/ti
 // TIPOS
 type Modo = 'login' | 'registro';
 
+// Mensaje bajo el formulario: error (por defecto) o confirmación
+interface MensajeAcceso
+{
+    texto: string;
+    error: boolean;
+}
+
+interface PropsMensajeFormulario
+{
+    mensaje: MensajeAcceso;
+    titulo?: string;
+}
+
 // VARIABLES
 // Opciones de rutinas: [valor, texto]
 const opciones_rutina = [['plantilla', 'Usar la plantilla de VIRTUS'], ['propia', 'Personalizar mi plan']] as const;
+
+// FUNCIONES
+// Mensaje del formulario: los errores salen en un recuadro rojo con ícono y título para que no pasen desapercibidos
+function MensajeFormulario({ mensaje, titulo }: PropsMensajeFormulario)
+{
+    const es_error = Boolean(mensaje.texto) && mensaje.error; // Hay un error que mostrar
+
+    return (
+        <p className={clsx('form-msg', es_error && 'is-error')} role="status" aria-live="polite">
+            {es_error && titulo ? <strong className="form-msg-titulo">{titulo}</strong> : null}
+            {mensaje.texto}
+        </p>
+    );
+}
 
 // COMPONENTE PRINCIPAL
 // Acceso a la cuenta: iniciar sesión o crear cuenta en dos pasos (#auth de legacy)
@@ -34,7 +61,7 @@ export default function FormularioAcceso()
     const parametros_val = useSearchParams(); // ?modo=registro&rol=coach
     const modo_val: Modo = parametros_val.get('modo') === 'registro' ? 'registro' : 'login'; // Pestaña activa
     const [paso_val, set_paso_val] = useState(1); // Paso del registro
-    const [mensaje_val, set_mensaje_val] = useState(''); // Mensaje del formulario visible
+    const [mensaje_val, set_mensaje_val] = useState<MensajeAcceso>({ texto: '', error: true }); // Mensaje del formulario visible
     const [invalido_val, set_invalido_val] = useState(''); // Campo marcado en error
     const [enviando_val, set_enviando_val] = useState(false); // Esperando a Supabase
     const [login_val, set_login_val] = useState({ correo: '', contrasena: '' }); // Datos de inicio de sesión
@@ -73,20 +100,22 @@ export default function FormularioAcceso()
     function marcar_error(campo_val: string, texto_val: string)
     {
         set_invalido_val(campo_val);
-        set_mensaje_val(texto_val);
+        set_mensaje_val({ texto: texto_val, error: true });
     }
 
     // Limpia el error al escribir
     function limpiar_error()
     {
         set_invalido_val('');
-        set_mensaje_val('');
+        set_mensaje_val({ texto: '', error: true });
     }
 
     // Props comunes de un input con error
     function props_campo(campo_val: string)
     {
-        return { className: clsx('input', invalido_val === campo_val && 'is-invalid'), 'aria-invalid': invalido_val === campo_val || undefined };
+        const invalido_campo = invalido_val === campo_val || (invalido_val === 'credenciales' && campo_val.startsWith('login_')); // ¿Este campo está en error?
+
+        return { className: clsx('input', invalido_campo && 'is-invalid'), 'aria-invalid': invalido_campo || undefined };
     }
 
     // Cambia de pestaña y reinicia el registro al paso 1
@@ -137,7 +166,11 @@ export default function FormularioAcceso()
             return;
         }
 
-        set_mensaje_val(resultado_val.estado === 'error' ? resultado_val.error.mensaje : '');
+        // Credenciales rechazadas: se marcan los dos campos, porque no se sabe cuál de los dos está mal
+        if (resultado_val.estado === 'error')
+        {
+            marcar_error(resultado_val.error.campo === 'credenciales' ? 'credenciales' : '', resultado_val.error.mensaje);
+        }
     }
 
     // Valida el paso 1 y avanza (si el correo ya existe, Supabase lo avisa al crear la cuenta)
@@ -188,7 +221,7 @@ export default function FormularioAcceso()
         {
             cambiar_modo('login');
             set_login_val({ correo: registro_val.correo.trim().toLowerCase(), contrasena: '' });
-            set_mensaje_val('Cuenta creada. Revisa tu correo para confirmarla y luego inicia sesión.');
+            set_mensaje_val({ texto: 'Cuenta creada. Revisa tu correo para confirmarla y luego inicia sesión.', error: false });
 
             return;
         }
@@ -202,7 +235,7 @@ export default function FormularioAcceso()
             return;
         }
 
-        set_mensaje_val(resultado_val.error.mensaje);
+        set_mensaje_val({ texto: resultado_val.error.mensaje, error: true });
     }
 
     // Crea la cuenta (Enter en el paso 1 solo avanza)
@@ -290,7 +323,7 @@ export default function FormularioAcceso()
                                 <CampoFormulario etiqueta="Contraseña">
                                     <input {...props_campo('login_contrasena')} name="password" type="password" autoComplete="current-password" placeholder="Tu contraseña" required value={login_val.contrasena} onChange={(evento_val) => { limpiar_error(); set_login_val({ ...login_val, contrasena: evento_val.target.value }); }} />
                                 </CampoFormulario>
-                                <p className="form-msg" role="status" aria-live="polite">{mensaje_val}</p>
+                                <MensajeFormulario mensaje={mensaje_val} titulo="No pudimos iniciar sesión" />
                                 <Boton type="submit" ancho_completo disabled={enviando_val}>{enviando_val ? 'Entrando…' : 'Entrar'}</Boton>
                                 <p className="switch-note">¿No tienes cuenta? <button type="button" onClick={() => cambiar_modo('registro')}>Crea una</button></p>
                             </form>
@@ -315,7 +348,7 @@ export default function FormularioAcceso()
                                             <legend className="legend" style={{ marginBottom: 10 }}>Soy</legend>
                                             <GrupoPildoras nombre="role" opciones={[['atleta', 'Atleta'], ['coach', 'Coach']]} valor={registro_val.rol} al_cambiar={(valor_nuevo) => cambiar_registro('rol', valor_nuevo)} />
                                         </fieldset>
-                                        <p className="form-msg" role="status" aria-live="polite">{mensaje_val}</p>
+                                        <MensajeFormulario mensaje={mensaje_val} />
                                         <Boton ancho_completo onClick={continuar}>Continuar</Boton>
                                         <p className="switch-note">¿Ya tienes cuenta? <button type="button" onClick={() => cambiar_modo('login')}>Inicia sesión</button></p>
                                     </div>
@@ -362,7 +395,7 @@ export default function FormularioAcceso()
                                             </div>
                                         )}
 
-                                        <p className="form-msg" role="status" aria-live="polite">{mensaje_val}</p>
+                                        <MensajeFormulario mensaje={mensaje_val} />
                                         <div className="form-foot">
                                             <Boton variante="fantasma" disabled={enviando_val} onClick={() => { limpiar_error(); set_paso_val(1); }}>Atrás</Boton>
                                             <Boton type="submit" disabled={enviando_val}>{enviando_val ? 'Creando cuenta…' : 'Crear cuenta'}</Boton>

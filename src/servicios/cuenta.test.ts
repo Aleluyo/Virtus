@@ -285,7 +285,7 @@ describe('servicios/cuenta', () =>
     describe('iniciar_sesion', () =>
     {
         it.each([
-            ['invalid_credentials', '', 'Correo o contraseña incorrectos.'],
+            ['invalid_credentials', 'credenciales', 'El correo o la contraseña no coinciden. Revísalos e inténtalo de nuevo.'],
             ['email_not_confirmed', '', 'Confirma tu correo con el enlace que te enviamos y vuelve a intentar.'],
             ['weak_password', 'contrasena', 'La contraseña no cumple los requisitos de seguridad.'],
             ['over_request_rate_limit', '', 'Demasiados intentos. Espera unos minutos y vuelve a intentar.'],

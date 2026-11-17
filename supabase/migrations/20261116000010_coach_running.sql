@@ -2,7 +2,9 @@
 -- Cambios de esquema y permisos para que el coach acompañe a sus atletas de Running:
 --   1. Los videos de técnica pueden ser de fuerza (ejercicio) o de running (carrera opcional).
 --   2. El coach con vínculo activo puede corregir y borrar las carreras de sus atletas.
---   3. El bucket de videos acepta el mismo máximo que muestra la interfaz (200 MB).
+--   3. Una carrera no cambia de atleta (ni el coach la pasa de un atleta suyo a otro).
+-- El bucket de videos se queda en 50 MB: es también el límite global de Storage del proyecto,
+-- así que la interfaz usa ese mismo máximo.
 
 -- 1. VIDEOS DE RUNNING
 -- En fuerza el video se ata a un ejercicio; en running puede atarse a una carrera o quedar libre.
@@ -50,8 +52,25 @@ with check (atleta_id in (select privado.atletas_del_coach()));
 create policy "carreras: coach borra de sus atletas" on public.carreras for delete to authenticated
 using (atleta_id in (select privado.atletas_del_coach()));
 
--- 3. TAMAÑO DE LOS VIDEOS
--- La interfaz permite 200 MB; el bucket se queda corto en 50 MB.
-update storage.buckets
-set file_size_limit = 209715200
-where id = 'videos_tecnica';
+-- 3. LA CARRERA SIGUE SIENDO DEL MISMO ATLETA
+-- Las políticas de update solo revisan que el atleta sea del coach; sin esto el coach podría mover
+-- una carrera de un atleta suyo a otro.
+create or replace function privado.fijar_atleta_carrera()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+    if new.atleta_id is distinct from old.atleta_id then
+        raise exception 'Una carrera no cambia de atleta' using errcode = '42501';
+    end if;
+
+    return new;
+end;
+$$;
+
+revoke all on function privado.fijar_atleta_carrera() from public, anon; -- Solo la usa el trigger, igual que las demás de privado
+
+create trigger fijar_atleta_carrera
+    before update on public.carreras
+    for each row execute function privado.fijar_atleta_carrera();

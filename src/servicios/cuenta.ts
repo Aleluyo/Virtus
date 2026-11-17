@@ -155,7 +155,7 @@ function traducir_error_auth(error_val: AuthError): ErrorCampo
     switch (error_val.code)
     {
         case 'invalid_credentials':
-            return { campo: '', mensaje: 'Correo o contraseña incorrectos.' };
+            return { campo: 'credenciales', mensaje: 'El correo o la contraseña no coinciden. Revísalos e inténtalo de nuevo.' };
         case 'email_not_confirmed':
             return { campo: '', mensaje: 'Confirma tu correo con el enlace que te enviamos y vuelve a intentar.' };
         case 'user_already_exists':
