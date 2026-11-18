@@ -11,7 +11,7 @@ import { cargar_borrador_bd, eliminar_borrador_bd, eliminar_rutina_bd, guardar_b
 import { marcar_mensajes_leidos_bd } from '@/servicios/mensajes_repositorio'; // Mensajes leídos en Supabase
 import { clave_fecha, formatear_fecha, obtener_hoy } from '@/lib/fechas'; // Fechas
 import { crear_uuid, es_uuid } from '@/lib/numeros'; // Ids de Supabase
-import { maquinas } from '@/datos/maquinas'; // Máquinas del escáner
+import type { EjercicioMaquina } from '@/datos/maquinas'; // Ejercicio propuesto por el escáner
 import { grupos_split_propio, titulo_marca } from '@/datos/plantillas_rutina'; // Grupos de Upper/Lower y título de las marcas sueltas
 import { nombre_plan } from '@/lib/entrenamiento_bd'; // Nombre reservado del plan semanal
 import { borrador_desde_sesion, calcular_records, resumen_sesion, marca_de_tipo, siguiente_nombre_split, tipo_de_split, calcular_ultima_vez, clave_por_defecto, sesion_fuerza_del_dia, construir_ejercicios, crear_ejercicio_borrador, texto_ultima_vez, titulo_de_clave } from '@/lib/calculos_entrenamiento'; // Lógica de la sesión
@@ -650,10 +650,9 @@ export async function eliminar_rutina(id_rutina: string)
 }
 
 // Agrega un ejercicio de una máquina escaneada a la sesión en curso (addScanExercise de legacy)
-export function agregar_ejercicio_escaner(atleta_val: UsuarioAtleta, borrador_val: Borrador, indice_maquina: number, indice_ejercicio: number)
+// Recibe el ejercicio ya resuelto: vale tanto para el catálogo como para las máquinas que la IA identifica fuera de él.
+export function agregar_ejercicio_escaner(atleta_val: UsuarioAtleta, borrador_val: Borrador, ejercicio_val: EjercicioMaquina)
 {
-    const ejercicio_val = maquinas[indice_maquina].ejercicios[indice_ejercicio]; // Ejercicio elegido
-
     agregar_al_borrador(atleta_val, borrador_val, ejercicio_val.nombre, ejercicio_val.series, ejercicio_val.reps);
 }
 

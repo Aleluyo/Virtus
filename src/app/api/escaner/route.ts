@@ -1,6 +1,6 @@
 // IMPORTACIONES
 import { NextResponse, type NextRequest } from 'next/server'; // Respuestas y peticiones del App Router
-import { maquinas } from '@/datos/maquinas'; // Catálogo de máquinas de hipertrofia
+import { maquinas, type EjercicioMaquina, type Maquina } from '@/datos/maquinas'; // Catálogo de máquinas de hipertrofia
 
 // TIPOS
 interface ModeloGemini
@@ -39,6 +39,12 @@ interface AnalisisGemini
     es_maquina: boolean;
     nombre_maquina: string;
     confianza: number;
+    grupo_muscular?: string;
+    musculos?: string[];
+    ejercicios?: EjercicioMaquina[];
+    pasos?: string[];
+    errores?: string[];
+    seguridad?: string[];
 }
 
 // VARIABLES
@@ -48,16 +54,23 @@ const lista_nombres_prompt = nombres_catalogo.map((nombre_val) => `- ${nombre_va
 
 // Prompt del sistema para Gemini Flash
 const prompt_sistema = `Eres un experto biomecánico y de equipamiento de gimnasio para la aplicación VIRTUS (sección de hipertrofia).
-Analiza la fotografía adjunta y determina si muestra una máquina de gimnasio.
+Analiza la fotografía adjunta y determina si muestra una máquina o equipamiento de gimnasio.
 
-NUESTRO CATÁLOGO OFICIAL DE MÁQUINAS:
+NUESTRO CATÁLOGO DE REFERENCIA (si coincide con alguna de estas máquinas, utiliza exactamente su nombre oficial):
 ${lista_nombres_prompt}
 
 REGLAS DE IDENTIFICACIÓN:
-1. Si la máquina en la foto coincide con alguna de las máquinas de nuestro catálogo, devuelve su nombre EXACTO en "nombre_maquina".
-2. Si la foto muestra una máquina de gimnasio pero NO pertenece al catálogo oficial, pon "Otra" en "nombre_maquina".
-3. Si la foto NO muestra una máquina de entrenamiento (ej. personas, selfie, comida, mancuernas sueltas, exteriores, etc.), pon "es_maquina": false.
-4. "confianza" debe ser un número entre 0.50 y 0.99 que represente el nivel de certeza.`;
+1. Si la máquina en la foto coincide con alguna del catálogo de referencia, devuelve ese nombre exacto en "nombre_maquina".
+2. Si la foto muestra CUALQUIER OTRA máquina o estación de gimnasio (ej. Sentadilla Hack, Prensa horizontal, Hip Thrust, Curl femoral tumbado, Banco Scott de predicador, Polea alta para tríceps, Fondos asistidos, Gemelos de pie, etc.), identifica su nombre común en español en "nombre_maquina".
+3. Si la foto NO muestra equipamiento de gimnasio (ej. personas, selfie, comida, ropa, paisajes, etc.), pon "es_maquina": false.
+4. "confianza" debe ser un número flotante entre 0.50 y 0.99.
+5. Siempre proporciona:
+   - "grupo_muscular": Tren superior, Tren inferior, Pecho, Espalda, Hombro, Brazos o Core.
+   - "musculos": lista de 2 a 4 músculos que trabaja principalmente (ej. ["Cuádriceps", "Glúteo mayor"]).
+   - "ejercicios": lista de 2 o 3 ejercicios posibles en esa máquina, con "nombre", "series" (entero), "reps" (ej. "8–12" o "10–12") y "musculo" de foco.
+   - "pasos": 3 a 5 indicaciones breves de ajuste, postura y recorrido concéntrico/excéntrico.
+   - "errores": 2 o 3 errores comunes típicos a evitar.
+   - "seguridad": 1 o 2 consejos de seguridad indispensables.`;
 
 // FUNCIONES
 // Normaliza texto para comparación tolerante (sin acentos, minúsculas)
@@ -165,7 +178,8 @@ async function resolver_modelo_activo(clave_api: string): Promise<string>
         else
         {
             const detalle_listado = await respuesta_modelos.text();
-            console.error('[Escáner IA] Error al listar modelos (status ' + respuesta_modelos.status + '):', detalle_listado);
+
+            console.error(`[Escáner IA] Error al listar modelos (status ${respuesta_modelos.status}):`, detalle_listado);
         }
     }
     catch (err: unknown)
@@ -221,6 +235,36 @@ async function consultar_gemini(clave_api: string, mime_type: string, base64: st
                                 es_maquina: { type: 'BOOLEAN' },
                                 nombre_maquina: { type: 'STRING' },
                                 confianza: { type: 'NUMBER' },
+                                grupo_muscular: { type: 'STRING' },
+                                musculos: {
+                                    type: 'ARRAY',
+                                    items: { type: 'STRING' },
+                                },
+                                ejercicios: {
+                                    type: 'ARRAY',
+                                    items: {
+                                        type: 'OBJECT',
+                                        properties: {
+                                            nombre: { type: 'STRING' },
+                                            series: { type: 'INTEGER' },
+                                            reps: { type: 'STRING' },
+                                            musculo: { type: 'STRING' },
+                                        },
+                                        required: ['nombre', 'series', 'reps', 'musculo'],
+                                    },
+                                },
+                                pasos: {
+                                    type: 'ARRAY',
+                                    items: { type: 'STRING' },
+                                },
+                                errores: {
+                                    type: 'ARRAY',
+                                    items: { type: 'STRING' },
+                                },
+                                seguridad: {
+                                    type: 'ARRAY',
+                                    items: { type: 'STRING' },
+                                },
                             },
                             required: ['es_maquina', 'nombre_maquina', 'confianza'],
                         },
@@ -267,7 +311,7 @@ async function consultar_gemini(clave_api: string, mime_type: string, base64: st
 }
 
 // COMPONENTE PRINCIPAL
-// Endpoint del Escáner IA: analiza la foto con Gemini Flash y la cruza con el catálogo
+// Endpoint del Escáner IA: analiza la foto con Gemini Flash y la cruza con el catálogo o genera dinámicamente
 export async function POST(peticion_val: NextRequest)
 {
     try
@@ -316,22 +360,48 @@ export async function POST(peticion_val: NextRequest)
             });
         }
 
-        const indice_catalogo = buscar_indice_catalogo(analisis_val.nombre_maquina);
         const confianza_porcentaje = Math.min(99, Math.max(50, Math.round(analisis_val.confianza * 100)));
+        const indice_catalogo = buscar_indice_catalogo(analisis_val.nombre_maquina);
 
-        if (indice_catalogo === -1)
+        // Caso 1: Pertenece al catálogo precargado de Virtus
+        if (indice_catalogo !== -1)
         {
             return NextResponse.json({
-                reconocida: false,
-                nombre_detectado: analisis_val.nombre_maquina,
+                reconocida: true,
+                origen: 'catalogo',
+                indice_maquina: indice_catalogo,
+                maquina: maquinas[indice_catalogo],
+                nombre_detectado: maquinas[indice_catalogo].nombre,
                 confianza: confianza_porcentaje,
             });
         }
 
+        // Caso 2: Es una máquina válida fuera del catálogo (generada dinámicamente por la IA)
+        const maquina_dinamica: Maquina = {
+            nombre: analisis_val.nombre_maquina,
+            uso: `la ${analisis_val.nombre_maquina.toLowerCase()}`,
+            grupo: analisis_val.grupo_muscular || 'Tren superior',
+            musculos: analisis_val.musculos && analisis_val.musculos.length > 0 ? analisis_val.musculos : ['Fuerza principal'],
+            ejercicios: analisis_val.ejercicios && analisis_val.ejercicios.length > 0
+                ? analisis_val.ejercicios
+                : [{ nombre: analisis_val.nombre_maquina, series: 4, reps: '10–12', musculo: 'Principal' }],
+            pasos: analisis_val.pasos && analisis_val.pasos.length > 0
+                ? analisis_val.pasos
+                : ['Ajusta el asiento o apoyo a tu estatura.', 'Mantén la postura firme y realiza el recorrido completo sin bloquear las articulaciones.'],
+            errores: analisis_val.errores && analisis_val.errores.length > 0
+                ? analisis_val.errores
+                : ['Usar balanceo o impulso del cuerpo.', 'Dejar caer el peso en la fase de regreso.'],
+            seguridad: analisis_val.seguridad && analisis_val.seguridad.length > 0
+                ? analisis_val.seguridad
+                : ['Asegura los topes y no cargues más peso del que puedas controlar.'],
+        };
+
         return NextResponse.json({
             reconocida: true,
-            indice_maquina: indice_catalogo,
-            nombre_detectado: maquinas[indice_catalogo].nombre,
+            origen: 'ia_dinamica',
+            indice_maquina: null,
+            maquina: maquina_dinamica,
+            nombre_detectado: maquina_dinamica.nombre,
             confianza: confianza_porcentaje,
         });
     }

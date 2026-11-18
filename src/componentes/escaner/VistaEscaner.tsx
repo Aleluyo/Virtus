@@ -10,8 +10,8 @@ import { useAtletaActivo } from '@/servicios/cuenta'; // Atleta con sesión
 import { useHoy } from '@/servicios/fecha_actual'; // Fecha de referencia
 import { agregar_ejercicio_escaner, useBorradorActual } from '@/servicios/entrenamiento'; // Añadir a la sesión
 import { validar_archivo_imagen } from '@/servicios/perfil'; // Validación de imagen
-import { identificar_maquina_con_ia } from '@/servicios/escaner_ia'; // Identificación con Gemini Flash
-import { maquinas } from '@/datos/maquinas'; // Máquinas reconocidas
+import { identificar_maquina_con_ia, maquina_del_resultado } from '@/servicios/escaner_ia'; // Identificación con Gemini Flash
+import { maquinas, type Maquina } from '@/datos/maquinas'; // Catálogo y forma de la máquina
 
 // TIPOS
 type EstadoEscaneo = 'espera' | 'analizando' | 'desconocida' | 'listo';
@@ -20,7 +20,7 @@ interface Escaneo
 {
     estado: EstadoEscaneo;
     url: string | null;
-    maquina: number | null;
+    maquina: Maquina | null;
     confianza: number;
     error: string;
     manual: boolean;
@@ -62,7 +62,7 @@ export default function VistaEscaner()
 
     const atleta = atleta_val; // Atleta no nulo
     const borrador = borrador_val; // Borrador no nulo
-    const maquina_val = escaneo_val.maquina != null ? maquinas[escaneo_val.maquina] : null; // Máquina detectada
+    const maquina_val = escaneo_val.maquina; // Máquina detectada (del catálogo o generada por la IA)
     const con_consejos = escaneo_val.estado === 'espera' || escaneo_val.estado === 'desconocida'; // Mostrar consejos
 
     // Valida la foto y analiza la máquina con Gemini Flash
@@ -97,12 +97,15 @@ export default function VistaEscaner()
                     return previo_val;
                 }
 
-                if (resultado_val.reconocida && resultado_val.indice_maquina !== null)
+                // La máquina puede venir del catálogo (por índice) o haberla generado la IA fuera de él
+                const maquina_nueva = maquina_del_resultado(resultado_val);
+
+                if (resultado_val.reconocida && maquina_nueva)
                 {
                     return {
                         ...previo_val,
                         estado: 'listo',
-                        maquina: resultado_val.indice_maquina,
+                        maquina: maquina_nueva,
                         confianza: resultado_val.confianza,
                         error: '',
                     };
@@ -137,7 +140,14 @@ export default function VistaEscaner()
     // Elección manual de la máquina
     function elegir_maquina(indice_val: number)
     {
-        set_escaneo_val({ ...escaneo_val, maquina: indice_val, manual: true, corrigiendo: false, estado: 'listo', error: '' });
+        const maquina_elegida = maquinas[indice_val]; // Máquina del catálogo
+
+        if (!maquina_elegida)
+        {
+            return;
+        }
+
+        set_escaneo_val({ ...escaneo_val, maquina: maquina_elegida, manual: true, corrigiendo: false, estado: 'listo', error: '' });
     }
 
     // Lleva al video y lo reproduce con sonido
@@ -244,17 +254,17 @@ export default function VistaEscaner()
                             {informacion()}
                         </div>
                     </section>
-                    {maquina_val && escaneo_val.maquina != null ? (
+                    {maquina_val ? (
                         <>
                             <div>
                                 <p className="card-t">Ejercicios que puedes hacer</p>
                                 <div className="ex-cards">
                                     {maquina_val.ejercicios.map((ejercicio_val, indice_val) => (
-                                        <article key={ejercicio_val.nombre} className="ex-card">
+                                        <article key={`${ejercicio_val.nombre}-${indice_val}`} className="ex-card">
                                             <div className="ex-img" aria-hidden="true"><svg viewBox="0 0 32 32" width="34" height="34" fill="none" stroke="#A3A3A3" strokeWidth="1.6" aria-hidden="true"><path d="M5 12v8M9 9v14M23 9v14M27 12v8M9 16h14" /></svg></div>
                                             <h3>{ejercicio_val.nombre}</h3>
                                             <div className="tags"><span className="tag">{ejercicio_val.series} × {ejercicio_val.reps}</span><span className="tag">{ejercicio_val.musculo}</span></div>
-                                            <Boton variante="fantasma" chico ancho_completo onClick={() => agregar_ejercicio_escaner(atleta, borrador, escaneo_val.maquina as number, indice_val)}>+ Agregar a mi sesión</Boton>
+                                            <Boton variante="fantasma" chico ancho_completo onClick={() => agregar_ejercicio_escaner(atleta, borrador, ejercicio_val)}>+ Agregar a mi sesión</Boton>
                                         </article>
                                     ))}
                                 </div>
