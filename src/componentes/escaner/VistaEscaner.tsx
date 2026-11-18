@@ -5,12 +5,14 @@ import { useState } from 'react'; // Estado del escaneo
 import Boton from '@/componentes/ui/Boton'; // Botones de la marca
 import CampoFormulario, { Selector } from '@/componentes/ui/CampoFormulario'; // Campos
 import EncabezadoVista from '@/componentes/ui/EncabezadoVista'; // Encabezado de la vista
+import FiguraMaquina from '@/componentes/escaner/FiguraMaquina'; // Figura animada de la técnica
 import { useAtletaActivo } from '@/servicios/cuenta'; // Atleta con sesión
 import { useHoy } from '@/servicios/fecha_actual'; // Fecha de referencia
 import { agregar_ejercicio_escaner, useBorradorActual } from '@/servicios/entrenamiento'; // Añadir a la sesión
 import { validar_archivo_imagen } from '@/servicios/perfil'; // Validación de imagen
 import { identificar_maquina_con_ia, maquina_del_resultado } from '@/servicios/escaner_ia'; // Identificación con Gemini Flash
 import { maquinas, type Maquina } from '@/datos/maquinas'; // Catálogo y forma de la máquina
+import { figura_de_maquina } from '@/datos/figuras_maquinas'; // Figura de la máquina o de la más parecida
 
 // TIPOS
 type EstadoEscaneo = 'espera' | 'analizando' | 'desconocida' | 'listo';
@@ -60,6 +62,8 @@ export default function VistaEscaner()
     const atleta = atleta_val; // Atleta no nulo
     const borrador = borrador_val; // Borrador no nulo
     const maquina_val = escaneo_val.maquina; // Máquina detectada (del catálogo o generada por la IA)
+    const figura_val = maquina_val ? figura_de_maquina(maquina_val.nombre) : null; // Del catálogo o, si la generó la IA, la del movimiento más parecido
+    const ejercicio_figura = maquina_val?.ejercicios[0]?.nombre ?? figura_val?.ejercicio ?? ''; // Ejercicio principal de la máquina detectada
     const con_consejos = escaneo_val.estado === 'espera' || escaneo_val.estado === 'desconocida'; // Mostrar consejos
 
     // Valida la foto y analiza la máquina con Gemini Flash
@@ -256,7 +260,15 @@ export default function VistaEscaner()
                             </div>
                             <section className="card">
                                 <h2 className="how-h">Cómo usar {maquina_val.uso}</h2>
-                                <ol className="cues how-steps">{maquina_val.pasos.map((paso_val, indice_val) => <li key={indice_val}><b>{indice_val + 1}</b><span>{paso_val}</span></li>)}</ol>
+                                <div className={figura_val ? 'how-grid' : undefined}>
+                                    {figura_val ? (
+                                        <figure className="how-fig">
+                                            <FiguraMaquina datos={{ ...figura_val, ejercicio: ejercicio_figura }} />
+                                            <figcaption className="muted small">{ejercicio_figura}</figcaption>
+                                        </figure>
+                                    ) : null}
+                                    <ol className="cues how-steps">{maquina_val.pasos.map((paso_val, indice_val) => <li key={indice_val}><b>{indice_val + 1}</b><span>{paso_val}</span></li>)}</ol>
+                                </div>
                                 <div className="how-boxes">
                                     <div className="how-box"><p className="card-t" style={{ margin: '0 0 10px' }}>Errores comunes</p><ul>{maquina_val.errores.map((error_item) => <li key={error_item}>{error_item}</li>)}</ul></div>
                                     <div className="how-box"><p className="card-t" style={{ margin: '0 0 10px' }}>Consejo de seguridad</p><ul>{maquina_val.seguridad.map((consejo_val) => <li key={consejo_val}>{consejo_val}</li>)}</ul></div>

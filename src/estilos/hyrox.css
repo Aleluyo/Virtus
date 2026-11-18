@@ -178,22 +178,6 @@
 .zona-hyrox .reg-card.is-invalid { border-color:var(--danger) }
 .zona-hyrox .reg-visual { position:relative;display:flex;align-items:center;justify-content:center;min-height:220px;padding:10px;background:var(--bg-main);border-right:1px solid var(--border-color) }
 .zona-hyrox .reg-visual::after { content:'VIRTUS';position:absolute;left:16px;bottom:10px;font-family:var(--font-titulo);font-weight:800;font-size:40px;letter-spacing:.04em;color:rgba(245,245,245,.035);pointer-events:none }
-.zona-hyrox .fig-estacion { width:100%;max-width:240px;height:auto;display:block;position:relative;z-index:1 }
-.zona-hyrox .fig-seg { stroke-linecap:round;fill:none }
-.zona-hyrox .fig-cuerpo { stroke:#D4D8DC }
-.zona-hyrox .fig-lima { stroke:var(--accent-lime) }
-.zona-hyrox .fig-lejano { opacity:.5 }
-.zona-hyrox .fig-cabeza { fill:#D4D8DC }
-.zona-hyrox .fig-equipo { fill:#5A5F66;stroke:#5A5F66 }
-.zona-hyrox .fig-balon { fill:#8A9099;stroke:#5A5F66;stroke-width:1.5 }
-.zona-hyrox .fig-maquina { fill:var(--bg-elevated);stroke:#3A3F45;stroke-width:1.5 }
-.zona-hyrox .fig-poste { stroke:#4A5058;stroke-width:4;stroke-linecap:round }
-.zona-hyrox .fig-cable { stroke:#7A8088;stroke-width:1.4 }
-.zona-hyrox .fig-cuerda { stroke:#A08A5A;stroke-width:2.2;stroke-linecap:round }
-.zona-hyrox .fig-rueda { stroke:#6A7078;stroke-width:3;stroke-linecap:round }
-.zona-hyrox .fig-objetivo { stroke:var(--accent-lime);stroke-width:3;stroke-linecap:round }
-.zona-hyrox .fig-suelo { stroke:var(--border-color);stroke-width:2 }
-.zona-hyrox .fig-suelo-marcas { stroke:#262626;stroke-width:2;stroke-dasharray:14 14 }
 .zona-hyrox .reg-panel { display:flex;flex-direction:column;gap:6px;padding:18px 20px }
 .zona-hyrox .reg-head { display:flex;align-items:center;gap:12px;margin-bottom:2px }
 .zona-hyrox .reg-num { display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;flex-shrink:0;border-radius:50%;border:1px solid var(--border-color);background:var(--bg-main);font-size:15px;font-weight:800;font-variant-numeric:tabular-nums }

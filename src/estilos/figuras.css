@@ -1,0 +1,23 @@
+/* Figuras animadas del atleta (FiguraAtleta): estaciones de HYROX y máquinas del escáner.
+   Sin zona: se importa en cada área que las usa y toma los tokens de globals.css. */
+@layer components {
+.fig-estacion { width:100%;max-width:240px;height:auto;display:block;position:relative;z-index:1 }
+.fig-seg { stroke-linecap:round;fill:none }
+.fig-cuerpo { stroke:#D4D8DC }
+.fig-lima { stroke:var(--color-acento) }
+.fig-lejano { opacity:.5 }
+.fig-cabeza { fill:#D4D8DC }
+.fig-equipo { fill:#5A5F66;stroke:#5A5F66 }
+.fig-balon { fill:#8A9099;stroke:#5A5F66;stroke-width:1.5 }
+.fig-maquina { fill:var(--color-elevado);stroke:#3A3F45;stroke-width:1.5 }
+.fig-poste { stroke:#4A5058;stroke-width:4;stroke-linecap:round }
+.fig-cable { stroke:#7A8088;stroke-width:1.4 }
+.fig-cuerda { stroke:#A08A5A;stroke-width:2.2;stroke-linecap:round }
+.fig-rueda { stroke:#6A7078;stroke-width:3;stroke-linecap:round }
+.fig-objetivo { stroke:var(--color-acento);stroke-width:3;stroke-linecap:round }
+.fig-suelo { stroke:var(--color-borde);stroke-width:2 }
+.fig-suelo-marcas { stroke:#262626;stroke-width:2;stroke-dasharray:14 14 }
+.fig-palanca { stroke:#3A3F45;stroke-width:5;stroke-linecap:round }
+.fig-barra { stroke:#8A9099;stroke-width:4;stroke-linecap:round }
+.fig-pesa { fill:#3A3F45 }
+}
