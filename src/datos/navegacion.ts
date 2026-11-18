@@ -3,6 +3,9 @@ import type { SeccionNavegacion } from '@/componentes/ui/NavegacionLateral'; // 
 import type { Disciplina } from '@/tipos/dominio'; // Disciplinas del atleta
 
 // VARIABLES
+// Secciones de Hipertrofia que también funcionan en celular (se registran en el gimnasio); el resto pide computadora
+export const rutas_movil = ['/atleta/hoy', '/atleta/registro', '/atleta/plan', '/atleta/historial', '/atleta/records'];
+
 // Menú del atleta (NAV_A de legacy); Running y HYROX abren sus dashboards
 export const navegacion_atleta: SeccionNavegacion[] = [
     { href: '/atleta/hoy', etiqueta: 'Hoy' },
@@ -49,3 +52,10 @@ export const navegacion_coach: SeccionNavegacion[] = [
     { href: '/coach/atletas', etiqueta: 'Atletas' },
     { href: '/coach/perfil', etiqueta: 'Perfil', separador_antes: true },
 ];
+
+// FUNCIONES
+// ¿La ruta (o una subruta) funciona en celular?
+export function es_ruta_movil(ruta_val: string)
+{
+    return rutas_movil.some((ruta_item) => ruta_val === ruta_item || ruta_val.startsWith(ruta_item + '/'));
+}

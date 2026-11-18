@@ -4,7 +4,9 @@
 import { Fragment } from 'react'; // Agrupar separador y enlace
 import Link from 'next/link'; // Navegación interna sin recargar
 import { usePathname } from 'next/navigation'; // Ruta actual para marcar la sección activa
+import clsx from 'clsx'; // Composición de clases condicionales
 import { rellenar_2 } from '@/lib/formato_tiempo'; // Número de sección con dos dígitos
+import { es_ruta_movil } from '@/datos/navegacion'; // Secciones disponibles en celular
 
 // TIPOS
 export interface SeccionNavegacion
@@ -49,7 +51,7 @@ export default function NavegacionLateral({ secciones, etiqueta_aria, titulo, ch
                 return (
                     <Fragment key={seccion.href}>
                         {seccion.separador_antes ? <hr /> : null}
-                        <Link href={seccion.href} className={activa_val ? 'active' : undefined} aria-current={activa_val ? 'page' : undefined}>
+                        <Link href={seccion.href} className={clsx(activa_val && 'active', !es_ruta_movil(seccion.href) && 'solo-escritorio')} aria-current={activa_val ? 'page' : undefined}>
                             <span className="n">{rellenar_2(indice_val + 1)}</span>
                             <span>{seccion.etiqueta}{seccion.contador ? ` (${seccion.contador})` : ''}</span>
                         </Link>

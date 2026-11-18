@@ -21,7 +21,7 @@ export default function ResumenSesion({ sesion }: PropsResumenSesion)
             <>
                 <Kpi etiqueta="Ejercicios" valor={sesion.ejercicios?.length ?? '—'} />
                 <Kpi etiqueta="Series" valor={sesion.series} />
-                <Kpi etiqueta="Sensaciones" valor={sesion.sensaciones} unidad="/10" />
+                <Kpi etiqueta="Esfuerzo (RPE)" valor={sesion.rpe ?? '—'} unidad={sesion.rpe ? '/10' : undefined} />
             </>
         );
     }

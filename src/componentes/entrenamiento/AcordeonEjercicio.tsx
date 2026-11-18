@@ -119,41 +119,43 @@ export default function AcordeonEjercicio({ ejercicio, indice, abierto, al_alter
                 <span className="acc-thumb" aria-hidden="true"><IconoMancuerna /></span>
                 <span className="acc-t">
                     <b>{indice + 1}. {ejercicio.nombre}</b>
-                    <small>{ejercicio.series.length} series · {ejercicio.reps_objetivo} reps · {formatear_kg(ejercicio.peso_asignado)} asignado</small>
+                    <small>Objetivo: {ejercicio.series.length} × {ejercicio.reps_objetivo || '—'} · {formatear_kg(ejercicio.peso_asignado)}</small>
                 </span>
                 <ChipAvance ejercicio={ejercicio} />
                 <i className="acc-chev" aria-hidden="true" />
             </button>
             <div className="acc-b">
-                <div className="grid2" style={{ gridTemplateColumns: 'repeat(2,minmax(0,180px))', marginBottom: 14 }}>
-                    <CampoFormulario etiqueta="Peso asignado">
-                        <ConUnidad unidad="kg"><input className="input" type="number" min="0" max="500" step="0.5" inputMode="decimal" placeholder="0" value={ejercicio.peso_asignado || ''} aria-label={`Peso asignado de ${ejercicio.nombre}`} onChange={(evento_val) => cambiar_asignado(evento_val.target.value)} /></ConUnidad>
-                    </CampoFormulario>
-                    <CampoFormulario etiqueta="Reps objetivo">
-                        <input className="input" type="text" inputMode="numeric" maxLength={7} placeholder="10 u 8–10" value={ejercicio.reps_objetivo} aria-label={`Repeticiones objetivo de ${ejercicio.nombre}`} onChange={(evento_val) => al_cambiar({ ...ejercicio, reps_objetivo: evento_val.target.value.replace(/[^\d–-]/g, '') })} />
-                    </CampoFormulario>
-                </div>
-                <div className="shead" aria-hidden="true"><span>Serie</span><span>Peso asignado</span><span>Peso usado</span><span>Reps obj.</span><span>Reps hechas</span><span>Hecha</span><span /></div>
+                <div className="shead" aria-hidden="true"><span>Serie</span><span>Peso (kg)</span><span>Reps</span><span>Hecha</span><span /></div>
                 {ejercicio.series.map((serie_val, indice_serie) =>
                 {
-                    const hecha_val = Number(serie_val.reps) > 0; // Serie completada
+                    const hecha_val = Number(serie_val.reps) > 0; // Serie completada: escribir las reps ya la marca
 
                     return (
-                        <div key={indice_serie} className="srow">
+                        <div key={indice_serie} className={clsx('srow', hecha_val && 'hecha')}>
                             <b>{indice_serie + 1}</b>
-                            <span>{formatear_kg(serie_val.peso_asignado)}</span>
-                            <input className="input reg-in" type="number" min="0" max="500" step="0.5" inputMode="decimal" placeholder="kg" value={serie_val.peso} aria-label={`Peso usado, serie ${indice_serie + 1} de ${ejercicio.nombre}`} onChange={(evento_val) => cambiar_serie(indice_serie, 'peso', evento_val.target.value)} />
-                            <span>{ejercicio.reps_objetivo}</span>
-                            <input className="input reg-in" type="number" min="0" max="100" inputMode="numeric" placeholder="reps" value={serie_val.reps} aria-label={`Repeticiones hechas, serie ${indice_serie + 1} de ${ejercicio.nombre}`} onChange={(evento_val) => cambiar_serie(indice_serie, 'reps', evento_val.target.value)} />
-                            <label className="check">
-                                <input type="checkbox" className="reg-chk" checked={hecha_val} aria-label={`Serie ${indice_serie + 1} de ${ejercicio.nombre} completada`} onChange={(evento_val) => marcar_serie(indice_serie, evento_val.target.checked)} />
+                            <input className="input reg-in" type="number" min="0" max="500" step="0.5" inputMode="decimal" placeholder={String(serie_val.peso_asignado || 'kg')} value={serie_val.peso} aria-label={`Peso, serie ${indice_serie + 1} de ${ejercicio.nombre}`} onChange={(evento_val) => cambiar_serie(indice_serie, 'peso', evento_val.target.value)} />
+                            <input className="input reg-in" type="number" min="0" max="100" inputMode="numeric" placeholder={ejercicio.reps_objetivo || 'reps'} value={serie_val.reps} aria-label={`Repeticiones, serie ${indice_serie + 1} de ${ejercicio.nombre} (objetivo ${ejercicio.reps_objetivo || 'libre'})`} onChange={(evento_val) => cambiar_serie(indice_serie, 'reps', evento_val.target.value)} />
+                            <label className="check" title="Hecha como el objetivo">
+                                <input type="checkbox" className="reg-chk" checked={hecha_val} aria-label={`Serie ${indice_serie + 1} de ${ejercicio.nombre} hecha como el objetivo`} onChange={(evento_val) => marcar_serie(indice_serie, evento_val.target.checked)} />
                                 <span className="check-box"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 7l3.5 3.5L12 4" /></svg></span>
                             </label>
                             <button type="button" className="icon-btn" aria-label={`Quitar serie ${indice_serie + 1}`} disabled={ejercicio.series.length < 2} onClick={() => quitar_serie(indice_serie)}>×</button>
                         </div>
                     );
                 })}
+                <p className="muted small srow-pista">Escribe las reps que hiciste, o toca ✓ si hiciste justo el objetivo.</p>
                 <button type="button" className="add-set" onClick={agregar_serie}>+ Agregar serie</button>
+                <details className="acc-objetivo">
+                    <summary>Cambiar objetivo</summary>
+                    <div className="grid2" style={{ gridTemplateColumns: 'repeat(2,minmax(0,180px))', marginTop: 12 }}>
+                        <CampoFormulario etiqueta="Peso objetivo">
+                            <ConUnidad unidad="kg"><input className="input" type="number" min="0" max="500" step="0.5" inputMode="decimal" placeholder="0" value={ejercicio.peso_asignado || ''} aria-label={`Peso objetivo de ${ejercicio.nombre}`} onChange={(evento_val) => cambiar_asignado(evento_val.target.value)} /></ConUnidad>
+                        </CampoFormulario>
+                        <CampoFormulario etiqueta="Reps objetivo">
+                            <input className="input" type="text" inputMode="numeric" maxLength={7} placeholder="10 u 8–10" value={ejercicio.reps_objetivo} aria-label={`Repeticiones objetivo de ${ejercicio.nombre}`} onChange={(evento_val) => al_cambiar({ ...ejercicio, reps_objetivo: evento_val.target.value.replace(/[^\d–-]/g, '') })} />
+                        </CampoFormulario>
+                    </div>
+                </details>
                 <label className="field" style={{ marginTop: 12 }}>
                     <span className="muted small">Comentario del ejercicio (opcional)</span>
                     <input className="input reg-note" type="text" maxLength={120} placeholder="Cansancio, molestia, sin tiempo…" value={ejercicio.nota ?? ''} onChange={(evento_val) => al_cambiar({ ...ejercicio, nota: evento_val.target.value })} />
@@ -171,7 +173,7 @@ export default function AcordeonEjercicio({ ejercicio, indice, abierto, al_alter
                             <span className="acc-thumb" aria-hidden="true"><IconoMancuerna /></span>
                             <div>
                                 <h2 id={`titulo-quitar-${indice}`}>{indice + 1}. {ejercicio.nombre}</h2>
-                                <p className="muted small" style={{ margin: 0 }}>{ejercicio.series.length} series · {ejercicio.reps_objetivo} reps · {formatear_kg(ejercicio.peso_asignado)} asignado</p>
+                                <p className="muted small" style={{ margin: 0 }}>Objetivo: {ejercicio.series.length} × {ejercicio.reps_objetivo || '—'} · {formatear_kg(ejercicio.peso_asignado)}</p>
                             </div>
                         </div>
                         <p className="muted small" style={{ margin: 0 }}>{hechas_val ? `Ya registraste ${hechas_val} de ${ejercicio.series.length} series; se perderán.` : 'Se quitará de la sesión de hoy.'}</p>

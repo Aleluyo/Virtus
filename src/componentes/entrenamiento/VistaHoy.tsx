@@ -12,9 +12,9 @@ import ResumenSesion from '@/componentes/entrenamiento/ResumenSesion'; // Indica
 import { FormularioBloque, FormularioSalida } from '@/componentes/entrenamiento/FormulariosRapidos'; // Running y HYROX rápidos
 import { useAtletaActivo } from '@/servicios/cuenta'; // Atleta con sesión
 import { useHoy } from '@/servicios/fecha_actual'; // Fecha de referencia
-import { editar_sesion, marcar_mensajes_vistos, useBorradorActual, useBorradorGuardado } from '@/servicios/entrenamiento'; // Sesión de fuerza
+import { editar_sesion, marcar_mensajes_vistos, registrar_dia, useBorradorActual, useBorradorGuardado } from '@/servicios/entrenamiento'; // Sesión de fuerza
 import { calc_racha, dia_plan_atleta, falta_split_virtus, hizo_sesion, plan_atleta, resumen_sesion, sin_splits_propios } from '@/lib/calculos_entrenamiento'; // Lógica de entrenamiento
-import { clave_fecha, formatear_fecha, formatear_fecha_larga, lunes_de, sumar_dias } from '@/lib/fechas'; // Fechas
+import { clave_fecha, dia_semana, formatear_fecha, formatear_fecha_larga, lunes_de, sumar_dias } from '@/lib/fechas'; // Fechas
 import { formatear_kg, plural } from '@/lib/formato'; // Formato de texto
 import type { Mensaje, UsuarioAtleta, VideoTecnica } from '@/tipos/dominio'; // Tipos de dominio
 
@@ -124,7 +124,7 @@ export default function VistaHoy()
 
         return (
             <>
-                <EncabezadoVista antetitulo={antetitulo_val} titulo="Sesión registrada." entradilla={`${sesion_val?.titulo} · ${sesion_val?.duracion_min} min. Racha actual: ${racha_val} días.`} />
+                <EncabezadoVista antetitulo={antetitulo_val} titulo="Sesión registrada." entradilla={`${sesion_val?.titulo} · ${sesion_val?.duracion_min} min. Racha actual: ${plural(racha_val, 'día', 'días')}.`} />
                 {avisos_nodo}
                 <div className="card">
                     <p className="card-t">Resumen</p>
@@ -172,10 +172,37 @@ export default function VistaHoy()
     // Día de descanso del plan
     if (!guardado_val && con_plan && tipo_val === 'descanso')
     {
+        const plan_val = plan_atleta(atleta_val); // Semana del plan
+        const dias_hasta = [1, 2, 3, 4, 5, 6, 7].find((dias_val) => plan_val[(dia_semana(hoy_val) + dias_val) % 7][0] !== 'descanso'); // Días al siguiente entrenamiento
+        const proximo_dia = dias_hasta ? plan_val[(dia_semana(hoy_val) + dias_hasta) % 7] : null; // Lo que toca ese día
+        const proximo_val = proximo_dia && dias_hasta ? { titulo: proximo_dia[1], detalle: proximo_dia[2], cuando: dias_hasta === 1 ? 'Mañana' : formatear_fecha_larga(sumar_dias(hoy_val, dias_hasta)) } : null; // Próximo entrenamiento
+
         return (
             <>
                 <EncabezadoVista antetitulo={antetitulo_val} titulo="Hoy toca descanso." entradilla={`${detalle_val}. El músculo crece cuando descansas.`} />
-                {avisos_nodo}
+                <div className="hoy-grid">
+                    <section className="card">
+                        <p className="card-t">Tu próximo entrenamiento</p>
+                        {proximo_val ? (
+                            <>
+                                <h2 className="next-t" style={{ margin: '0 0 6px' }}>{proximo_val.titulo}</h2>
+                                <p className="muted small" style={{ margin: '0 0 20px' }}>{proximo_val.cuando} · {proximo_val.detalle}</p>
+                            </>
+                        ) : <p className="muted small" style={{ margin: '0 0 20px' }}>Tu plan no tiene más entrenamientos esta semana.</p>}
+                        <div className="row wrap" style={{ gap: 12 }}>
+                            <Boton variante="contorno" chico href="/atleta/plan">Ver mi plan</Boton>
+                            <Boton variante="fantasma" chico onClick={() => { registrar_dia(atleta_val, hoy_val); router.push('/atleta/registro'); }}>¿Entrenaste igual? Registrar</Boton>
+                        </div>
+                    </section>
+                    <div className="stack">
+                        {avisos_nodo}
+                        <div className="card">
+                            <p className="card-t">Esta semana</p>
+                            <SemanaMini atleta={atleta_val} hoy={hoy_val} />
+                            <p className="muted small" style={{ marginTop: 16 }}>Racha actual: <b style={{ color: 'var(--color-texto)' }}>{plural(racha_val, 'día', 'días')}</b></p>
+                        </div>
+                    </div>
+                </div>
             </>
         );
     }
@@ -207,7 +234,7 @@ export default function VistaHoy()
     const resumen_val = resumen_sesion(borrador_val); // Contadores del borrador
     const sin_rutinas = propias_val && !atleta_val.datos.rutinas.length; // Splits propios sin crear
     const con_previos = Object.keys(atleta_val.datos.ultima_vez).length > 0; // Ya registró alguna sesión de fuerza
-    let entradilla_val = `${con_plan ? detalle_val + ' · ' : ''}Registra tu entrenamiento al terminar. Cada ejercicio viene con ${con_previos ? 'tu última vez' : 'la carga sugerida por tu plan'}.`; // Texto bajo el título
+    let entradilla_val = `${con_plan ? detalle_val + ' · ' : ''}Registra tu entrenamiento al terminar. Cada ejercicio viene con ${con_previos ? 'tu última vez o la carga de tu plan' : 'la carga sugerida por tu plan'}.`; // Texto bajo el título
 
     if (guardado_val)
     {
@@ -241,7 +268,7 @@ export default function VistaHoy()
                     <div className="card">
                         <p className="card-t">Esta semana</p>
                         <SemanaMini atleta={atleta_val} hoy={hoy_val} />
-                        <p className="muted small" style={{ marginTop: 16 }}>Racha actual: <b style={{ color: 'var(--color-texto)' }}>{racha_val} días</b></p>
+                        <p className="muted small" style={{ marginTop: 16 }}>Racha actual: <b style={{ color: 'var(--color-texto)' }}>{plural(racha_val, 'día', 'días')}</b></p>
                         <p className="muted small" style={{ margin: '8px 0 0' }}>Plan activo: <b style={{ color: 'var(--color-texto)' }}>{propias_val ? 'Personalizado' : 'Plantilla de VIRTUS'}</b> · <Link href="/atleta/plan">Cambiar</Link></p>
                     </div>
                 </div>

@@ -1,6 +1,6 @@
 // IMPORTACIONES
 import { describe, expect, it } from 'vitest'; // Pruebas unitarias
-import { borrador_desde_sesion, calc_cumplimiento, catalogo_por_tipo, tipo_de_ejercicio, construir_ejercicios, dia_lower, dia_upper, opciones_sesion, descripcion_variante, nombre_variante, siguiente_nombre_split, tipo_de_split, calc_racha, calcular_records, calcular_ultima_vez, clave_por_defecto, crear_ejercicio_borrador, ejercicios_para, estimar_1rm, etiqueta_cumplimiento, hizo_sesion, plan_atleta, sesion_fuerza_del_dia, resultado_ejercicio, resumen_sesion, series_hechas, sin_splits_propios, split_virtus, dia_entrenamiento, info_split, marca_de_tipo, grupo_de_ejercicio, falta_split_virtus, split_elegido, splits_de_nivel } from './calculos_entrenamiento'; // Funciones a probar
+import { borrador_desde_sesion, calc_cumplimiento, catalogo_por_tipo, tipo_de_ejercicio, construir_ejercicios, dia_lower, dia_upper, opciones_sesion, descripcion_variante, nombre_variante, siguiente_nombre_split, tipo_de_split, calc_racha, calcular_records, calcular_ultima_vez, clave_por_defecto, crear_ejercicio_borrador, ejercicios_para, estimar_1rm, etiqueta_cumplimiento, hizo_sesion, plan_atleta, sesion_fuerza_del_dia, resultado_ejercicio, resumen_sesion, series_hechas, sin_splits_propios, split_virtus, dia_entrenamiento, info_split, marca_de_tipo, grupo_de_ejercicio, falta_split_virtus, split_elegido, splits_de_nivel, volumen_sesion, cambio_volumen, progreso_1rm } from './calculos_entrenamiento'; // Funciones a probar
 import { constructor_sesion } from './constructor_sesion'; // Constructor de sesiones de prueba
 import { dias_entrenamiento, planes_semanales, splits_virtus } from '@/datos/plantillas_rutina'; // Catálogo de splits
 import type { Borrador, Rutina, SesionHistorial, UsuarioAtleta } from '@/tipos/dominio'; // Tipos de dominio
@@ -83,7 +83,7 @@ describe('splits, plan propio, récords y última vez', () =>
     {
         const plan_val = plan_atleta(atleta_prueba); // Plan resuelto
 
-        expect(plan_val[0]).toEqual(['fuerza', 'Lower Body', 'Lower Body · Cuádriceps · 1 ejercicio']);
+        expect(plan_val[0]).toEqual(['fuerza', 'Lower Body', 'Cuádriceps · 1 ejercicio']);
         expect(plan_val[1]).toEqual(['fuerza', 'Upper Body', 'Aún sin ejercicios: ármalo']); // Upper aún no armado
         expect(plan_val[2][0]).toBe('descanso');
         expect(plan_atleta({ ...atleta_prueba, rutina: 'plantilla', nivel: 'Intermedio', split: 'upper_lower' })[0][1]).toBe('Upper Body');
@@ -259,7 +259,7 @@ describe('splits, plan propio, récords y última vez', () =>
 
             expect(plan_atleta(upper_lower_val)).toEqual(planes_semanales.Hipertrofia);
             expect(ejercicios_para('Upper Body', 'Hipertrofia', 'Intermedio')[0]).toEqual({ nombre: 'Press banca inclinado', series: 4, reps: 8, objetivo: '8', peso: 72.5 });
-            expect(info_split({ titulo: 'Upper Body', clave: 't:Upper Body' } as Borrador, upper_lower_val, lunes_val).encabezado).toBe('UPPER — Pecho · Espalda · Hombro · Brazos');
+            expect(info_split({ titulo: 'Upper Body', clave: 't:Upper Body' } as Borrador, upper_lower_val, lunes_val)).toEqual({ titulo: 'Upper Body', musculos: ['Pecho', 'Espalda', 'Hombro', 'Brazos'], etiquetas: ['Día 1 de 4 de tu semana'] });
         });
 
         it('cambiar de split regenera la semana con sus días y descansos', () =>
@@ -298,7 +298,7 @@ describe('splits, plan propio, récords y última vez', () =>
             expect(marca_de_tipo['Upper Body']).toBe(dia_upper);
             expect(marca_de_tipo.Push).toBe('tipo:push');
             expect(marca_de_tipo['Full Body']).toBe('tipo:full_body');
-            expect(plan_atleta(atleta_val)[0]).toEqual(['fuerza', 'Push (Pecho y tríceps)', 'Push · Pecho · Tríceps · 1 ejercicio']);
+            expect(plan_atleta(atleta_val)[0]).toEqual(['fuerza', 'Push (Pecho y tríceps)', 'Pecho · Tríceps · 1 ejercicio']);
             expect(plan_atleta(atleta_val)[1]).toEqual(['fuerza', 'Pull', 'Aún sin ejercicios: ármalo']);
             expect(clave_por_defecto(atleta_val, lunes_val)).toBe('r:p-1');
             expect(descripcion_variante(push_val)).toBe('Pecho y tríceps');
@@ -319,5 +319,34 @@ describe('splits, plan propio, récords y última vez', () =>
             expect(tipo_de_ejercicio('Curl martillo')).toBe('Upper Body');
             expect(tipo_de_ejercicio('Hip thrust')).toBe('Lower Body');
         });
+    });
+});
+
+describe('volumen de las sesiones', () =>
+{
+    const serie_val = (peso_val: number, reps_val: number) => ({ peso: peso_val, reps: reps_val, peso_asignado: peso_val }); // Serie hecha
+    const sesion_val = (fecha_val: string, titulo_val: string, peso_val: number): SesionHistorial => ({ fecha: fecha_val, tipo: 'Fuerza', titulo: titulo_val, duracion_min: 50, sensaciones: 8, ejercicios: [{ nombre: 'Press', series_hechas: 2, reps: 10, peso: peso_val, peso_asignado: peso_val, reps_objetivo: '10', series: [serie_val(peso_val, 10), serie_val(peso_val, 10)] }] }); // Sesión de fuerza
+
+    it('suma kilos por repeticiones de todas las series', () =>
+    {
+        expect(volumen_sesion(sesion_val('2026-11-10', 'Upper', 40))).toBe(800);
+        expect(volumen_sesion({ ejercicios: undefined })).toBe(0);
+    });
+
+    it('compara contra la sesión anterior del mismo split', () =>
+    {
+        const vieja_val = sesion_val('2026-11-03', 'Upper', 40); // 800 kg
+        const otra_val = sesion_val('2026-11-05', 'Lower', 100); // Otro split: no cuenta
+        const nueva_val = sesion_val('2026-11-10', 'Upper', 50); // 1000 kg
+
+        expect(cambio_volumen(nueva_val, [vieja_val, otra_val, nueva_val])).toBe(25);
+        expect(cambio_volumen(vieja_val, [vieja_val, otra_val, nueva_val])).toBeNull();
+    });
+
+    it('arma la serie del 1RM estimado de un ejercicio, de la más antigua a la más reciente', () =>
+    {
+        const valores_val = progreso_1rm([sesion_val('2026-11-10', 'Upper', 50), sesion_val('2026-11-03', 'Upper', 40), sesion_val('2026-11-05', 'Lower', 0)], 'Press'); // La de 0 kg no cuenta
+
+        expect(valores_val).toEqual([estimar_1rm(40, 10), estimar_1rm(50, 10)]);
     });
 });

@@ -1,6 +1,6 @@
 // IMPORTACIONES
 import BarrasMini from '@/componentes/graficas/BarrasMini'; // Peso por sesión
-import { estimar_1rm, texto_ultima_vez } from '@/lib/calculos_entrenamiento'; // 1RM y "3 × 10 · 80 kg"
+import { estimar_1rm } from '@/lib/calculos_entrenamiento'; // 1RM estimado
 import { formatear_fecha } from '@/lib/fechas'; // Fecha corta
 import { formatear_kg, formatear_numero, iniciales } from '@/lib/formato'; // Formato de texto
 import { ordenar_notas_coach } from '@/servicios/coach'; // Notas recientes primero
@@ -24,23 +24,17 @@ function historial_ejercicio(atleta_val: UsuarioAtleta, nombre_val: string)
 }
 
 // COMPONENTE PRINCIPAL
-// Progreso, última vez y nota del coach del ejercicio enfocado (sideCards de legacy)
+// Progreso y nota del coach del ejercicio enfocado (sideCards de legacy); la última vez ya va bajo cada ejercicio
 export default function TarjetasLaterales({ atleta, ejercicio }: PropsTarjetasLaterales)
 {
     if (!ejercicio)
     {
-        return (
-            <section className="card">
-                <p className="card-t">Progreso</p>
-                <p className="muted small" style={{ margin: 0 }}>Añade un ejercicio para ver su progreso.</p>
-            </section>
-        );
+        return null;
     }
 
     const historial_val = historial_ejercicio(atleta, ejercicio.nombre); // Sesiones con este ejercicio
     const puntos_val = historial_val.slice(-6); // Últimas 6
     const record_val = atleta.datos.records.find((record_item) => record_item.nombre === ejercicio.nombre); // Mejor marca
-    const ultima_val = atleta.datos.ultima_vez[ejercicio.nombre]; // Última vez
     const recientes_val = historial_val.slice(-3).reverse(); // Últimas 3, recientes primero
     const video_val = atleta.datos.videos
         .filter((video_item) => video_item.estado === 'Calificado' && video_item.ejercicio === ejercicio.nombre)
@@ -66,34 +60,35 @@ export default function TarjetasLaterales({ atleta, ejercicio }: PropsTarjetasLa
         lineas_val.push([nota_general.id, nota_general.coach, `General: ${nota_general.texto}`]);
     }
 
+    const con_progreso = puntos_val.length >= 2 || Boolean(record_val) || recientes_val.length > 1; // Hay algo que mostrar
+
+    // Sin historial ni notas: no se muestran tarjetas vacías
+    if (!con_progreso && !lineas_val.length)
+    {
+        return null;
+    }
+
     return (
         <>
-            <section className="card">
-                <p className="card-t">Progreso · {ejercicio.nombre}</p>
-                {puntos_val.length >= 2
-                    ? <BarrasMini valores={puntos_val.map((punto_val) => punto_val.peso)} etiqueta_aria="Peso por sesión" />
-                    : <p className="muted small" style={{ margin: '0 0 8px' }}>Registra al menos dos sesiones con este ejercicio para ver tu curva.</p>}
-                <p className="muted small" style={{ margin: '8px 0 0' }}>
-                    {record_val ? <>Mejor marca: <b style={{ color: 'var(--color-texto)' }}>{formatear_kg(record_val.valor)}{record_val.reps ? ` × ${record_val.reps}` : ''}</b>{record_val.reps && record_val.reps > 1 ? ` · 1RM estimado ${formatear_kg(estimar_1rm(record_val.valor, record_val.reps))}` : ''}</> : 'Aún sin marca registrada.'}
-                </p>
-            </section>
-            <section className="card">
-                <p className="card-t">La última vez</p>
-                {ultima_val ? (
-                    <>
-                        <p style={{ margin: '0 0 6px', fontWeight: 600 }}>{texto_ultima_vez(ultima_val)}</p>
-                        {ultima_val.fecha ? <p className="muted small" style={{ margin: '0 0 10px' }}>{formatear_fecha(ultima_val.fecha)}</p> : null}
-                    </>
-                ) : <p className="muted small" style={{ margin: '0 0 10px' }}>Sin registros previos.</p>}
-                {recientes_val.length ? (
-                    <ul className="weights">
-                        {recientes_val.map((punto_val) => <li key={punto_val.fecha}><span>{formatear_fecha(punto_val.fecha)}</span><span>{punto_val.series_hechas} × {punto_val.reps} · {formatear_numero(punto_val.peso, punto_val.peso % 1 ? 1 : 0)} kg</span></li>)}
-                    </ul>
-                ) : null}
-            </section>
-            <section className="card">
-                <p className="card-t">Nota del coach</p>
-                {lineas_val.length ? (
+            {con_progreso ? (
+                <section className="card">
+                    <p className="card-t">Progreso · {ejercicio.nombre}</p>
+                    {puntos_val.length >= 2 ? <BarrasMini valores={puntos_val.map((punto_val) => punto_val.peso)} etiqueta_aria="Peso por sesión" /> : null}
+                    {record_val ? (
+                        <p className="muted small" style={{ margin: '8px 0 0' }}>
+                            Mejor marca: <b style={{ color: 'var(--color-texto)' }}>{formatear_kg(record_val.valor)}{record_val.reps ? ` × ${record_val.reps}` : ''}</b>{record_val.reps && record_val.reps > 1 ? ` · 1RM estimado ${formatear_kg(estimar_1rm(record_val.valor, record_val.reps))}` : ''}
+                        </p>
+                    ) : null}
+                    {recientes_val.length > 1 ? (
+                        <ul className="weights" style={{ marginTop: 12 }}>
+                            {recientes_val.map((punto_val) => <li key={punto_val.fecha}><span>{formatear_fecha(punto_val.fecha)}</span><span>{punto_val.series_hechas} × {punto_val.reps} · {formatear_numero(punto_val.peso, punto_val.peso % 1 ? 1 : 0)} kg</span></li>)}
+                        </ul>
+                    ) : null}
+                </section>
+            ) : null}
+            {lineas_val.length ? (
+                <section className="card">
+                    <p className="card-t">Nota del coach</p>
                     <div className="stack" style={{ gap: 12 }}>
                         {lineas_val.map(([id_val, coach_val, texto_val]) => (
                             <div key={id_val} className="row" style={{ alignItems: 'flex-start' }}>
@@ -105,8 +100,8 @@ export default function TarjetasLaterales({ atleta, ejercicio }: PropsTarjetasLa
                             </div>
                         ))}
                     </div>
-                ) : <p className="muted small" style={{ margin: 0 }}>Sin notas del coach para este ejercicio.</p>}
-            </section>
+                </section>
+            ) : null}
         </>
     );
 }

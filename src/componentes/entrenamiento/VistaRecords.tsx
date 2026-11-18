@@ -4,14 +4,14 @@
 import { useState } from 'react'; // Formulario de marca y búsqueda
 import clsx from 'clsx'; // Composición de clases condicionales
 import Boton from '@/componentes/ui/Boton'; // Botones de la marca
-import CampoFormulario, { ConUnidad } from '@/componentes/ui/CampoFormulario'; // Campos
+import CampoFormulario, { ConUnidad, Selector } from '@/componentes/ui/CampoFormulario'; // Campos
 import EncabezadoVista from '@/componentes/ui/EncabezadoVista'; // Encabezado de la vista
 import EstadoVacio from '@/componentes/ui/EstadoVacio'; // Lista vacía
 import TarjetaRecord from '@/componentes/ui/TarjetaRecord'; // Tarjeta de récord
 import { useAtletaActivo } from '@/servicios/cuenta'; // Atleta con sesión
 import { useHoy } from '@/servicios/fecha_actual'; // Fecha de referencia
 import { registrar_marca } from '@/servicios/entrenamiento'; // Marca a mano
-import { catalogo_ejercicios, estimar_1rm } from '@/lib/calculos_entrenamiento'; // Catálogo y 1RM
+import { catalogo_ejercicios, estimar_1rm, progreso_1rm } from '@/lib/calculos_entrenamiento'; // Catálogo, 1RM y su progreso
 import { mejor_simulacro, tiempo_total } from '@/lib/calculos_hyrox'; // Mejor simulacro
 import { mejor_tiempo_distancia } from '@/lib/calculos_running'; // Mejor marca de running
 import { clave_fecha } from '@/lib/fechas'; // Fechas
@@ -48,7 +48,9 @@ function detalle_record(peso_val: number, reps_val: number)
 // Registro a mano de una marca hecha fuera de una sesión registrada
 function FormularioMarca({ atleta, hoy }: { atleta: UsuarioAtleta; hoy: Date })
 {
+    const [abierto_val, set_abierto_val] = useState(false); // Formulario visible
     const clave_hoy = clave_fecha(hoy); // Hoy
+    const catalogo_val = catalogo_ejercicios(atleta); // Solo ejercicios de la lista
     const [campos_val, set_campos_val] = useState({ nombre: '', peso: '', reps: '1', fecha: clave_hoy }); // Valores
     const [error_val, set_error_val] = useState({ campo: '', mensaje: '' }); // Error visible
 
@@ -64,6 +66,14 @@ function FormularioMarca({ atleta, hoy }: { atleta: UsuarioAtleta; hoy: Date })
     {
         evento_val.preventDefault();
 
+        // No se aceptan nombres escritos a mano: solo ejercicios del catálogo
+        if (!catalogo_val.includes(campos_val.nombre))
+        {
+            set_error_val({ campo: 'nombre', mensaje: 'Elige un ejercicio de la lista.' });
+
+            return;
+        }
+
         const resultado_val = registrar_marca(campos_val.nombre, parseFloat(campos_val.peso), Number(campos_val.reps), campos_val.fecha); // Error o null
 
         if (resultado_val)
@@ -74,6 +84,18 @@ function FormularioMarca({ atleta, hoy }: { atleta: UsuarioAtleta; hoy: Date })
         }
 
         set_campos_val({ nombre: '', peso: '', reps: '1', fecha: clave_hoy });
+        set_abierto_val(false);
+    }
+
+    // Cerrado: solo el botón, para que los récords sean lo principal
+    if (!abierto_val)
+    {
+        return (
+            <div className="row wrap" style={{ gap: 12 }}>
+                <Boton variante="contorno" chico onClick={() => set_abierto_val(true)}>+ Registrar una marca</Boton>
+                <span className="muted small">¿Hiciste un máximo fuera de tu sesión? Anótalo aquí.</span>
+            </div>
+        );
     }
 
     return (
@@ -81,12 +103,14 @@ function FormularioMarca({ atleta, hoy }: { atleta: UsuarioAtleta; hoy: Date })
             <p className="card-t" style={{ margin: 0 }}>Registrar una marca</p>
             <p className="muted small" style={{ margin: 0 }}>¿Hiciste un máximo fuera de tu sesión? Anótalo aquí; se guarda en tu historial y cuenta para tus récords.</p>
             <CampoFormulario etiqueta="Ejercicio">
-                <input className={clsx('input', error_val.campo === 'nombre' && 'is-invalid')} aria-invalid={error_val.campo === 'nombre' || undefined} name="ex" type="text" list="marca-catalogo" maxLength={60} placeholder="Sentadilla trasera" value={campos_val.nombre} onChange={(evento_val) => cambiar('nombre', evento_val.target.value)} />
+                <Selector className={clsx('input', error_val.campo === 'nombre' && 'is-invalid')} aria-invalid={error_val.campo === 'nombre' || undefined} name="ex" value={campos_val.nombre} onChange={(evento_val) => cambiar('nombre', evento_val.target.value)}>
+                    <option value="" disabled>Elige un ejercicio…</option>
+                    {catalogo_val.map((nombre_val) => <option key={nombre_val} value={nombre_val}>{nombre_val}</option>)}
+                </Selector>
             </CampoFormulario>
-            <datalist id="marca-catalogo">{catalogo_ejercicios(atleta).map((nombre_val) => <option key={nombre_val} value={nombre_val} />)}</datalist>
             <div className="grid2" style={{ gridTemplateColumns: 'repeat(3,minmax(0,1fr))' }}>
                 <CampoFormulario etiqueta="Peso">
-                    <ConUnidad unidad="kg"><input className={clsx('input', error_val.campo === 'peso' && 'is-invalid')} aria-invalid={error_val.campo === 'peso' || undefined} name="peso" type="number" min="0.5" max="500" step="0.5" inputMode="decimal" placeholder="120" value={campos_val.peso} onChange={(evento_val) => cambiar('peso', evento_val.target.value)} /></ConUnidad>
+                    <ConUnidad unidad="kg"><input className={clsx('input', error_val.campo === 'peso' && 'is-invalid')} aria-invalid={error_val.campo === 'peso' || undefined} name="peso" type="number" min="0.5" max="500" step="0.5" inputMode="decimal" placeholder="0" value={campos_val.peso} onChange={(evento_val) => cambiar('peso', evento_val.target.value)} /></ConUnidad>
                 </CampoFormulario>
                 <CampoFormulario etiqueta="Repeticiones">
                     <input className={clsx('input', error_val.campo === 'reps' && 'is-invalid')} aria-invalid={error_val.campo === 'reps' || undefined} name="reps" type="number" min="1" max="100" inputMode="numeric" value={campos_val.reps} onChange={(evento_val) => cambiar('reps', evento_val.target.value)} />
@@ -96,7 +120,10 @@ function FormularioMarca({ atleta, hoy }: { atleta: UsuarioAtleta; hoy: Date })
                 </CampoFormulario>
             </div>
             <p className="form-msg" role="status" aria-live="polite">{error_val.mensaje}</p>
-            <Boton type="submit" style={{ width: 'max-content' }}>Guardar marca</Boton>
+            <div className="row wrap" style={{ gap: 8 }}>
+                <Boton type="submit" style={{ width: 'max-content' }}>Guardar marca</Boton>
+                <Boton variante="fantasma" onClick={() => set_abierto_val(false)}>Cancelar</Boton>
+            </div>
         </form>
     );
 }
@@ -128,7 +155,7 @@ export default function VistaRecords()
             {atleta_val.disciplina === 'Hipertrofia' ? (
                 <>
                     <div className="row between wrap" style={{ marginBottom: 12, gap: 12 }}>
-                        <p className="card-t" style={{ margin: 0 }}>Fuerza · {atleta_val.datos.records.length} ejercicios</p>
+                        <p className="card-t" style={{ margin: 0 }}>Fuerza · {atleta_val.datos.records.length} {atleta_val.datos.records.length === 1 ? 'ejercicio' : 'ejercicios'}</p>
                         <input className="input" type="search" placeholder="Buscar ejercicio" aria-label="Buscar récord por ejercicio" value={busqueda_val} onChange={(evento_val) => set_busqueda_val(evento_val.target.value)} style={{ maxWidth: 260 }} />
                     </div>
                     {records_val.length ? (
@@ -146,6 +173,7 @@ export default function VistaRecords()
                                         detalle={detalle_record(record_val.valor, record_val.reps ?? 0)}
                                         fecha={record_val.fecha}
                                         mejora={diferencia_val > 0 ? `+${kilos(diferencia_val)} kg` : ''}
+                                        serie={progreso_1rm(atleta_val.datos.historial, record_val.nombre)}
                                     />
                                 );
                             })}

@@ -13,7 +13,6 @@ import AcordeonEjercicio from '@/componentes/entrenamiento/AcordeonEjercicio'; /
 import TarjetasLaterales from '@/componentes/entrenamiento/TarjetasLaterales'; // Progreso y última vez
 import ResumenSesion from '@/componentes/entrenamiento/ResumenSesion'; // Indicadores de una sesión
 import { RejillaKpi } from '@/componentes/ui/Kpi'; // Rejilla de indicadores
-import { notificar } from '@/estado/useNotificacion'; // Avisos
 import { useAtletaActivo } from '@/servicios/cuenta'; // Atleta con sesión
 import { useHoy } from '@/servicios/fecha_actual'; // Fecha de referencia
 import { cambiar_acordeon, descartar_borrador, editar_sesion, finalizar_borrador, guardar_borrador, registrar_dia, useAcordeonRegistro, useBorradorActual, useBorradorGuardado } from '@/servicios/entrenamiento'; // Sesión en curso
@@ -89,13 +88,20 @@ function YaRegistrado({ atleta, sesion, hoy }: PropsYaRegistrado)
     );
 }
 
-// Día de descanso del plan: no se precarga ningún split; solo puede registrar un día que se le pasó
+// Día de descanso del plan: no se precarga ningún split; puede entrenar igual (sesión extra) o registrar un día que se le pasó
 function DiaDescanso({ atleta, hoy, detalle }: { atleta: UsuarioAtleta; hoy: Date; detalle: string })
 {
     return (
         <>
             <EncabezadoVista antetitulo={`Hoy · ${formatear_fecha_larga(hoy)}`} titulo="Hoy toca descanso." entradilla={`${detalle}. Tu plan no tiene entrenamiento hoy; el músculo crece cuando descansas.`} />
-            <OtroDia atleta={atleta} hoy={hoy} />
+            <div className="stack">
+                <div className="card log-form">
+                    <p className="card-t" style={{ margin: 0 }}>¿Entrenaste igual?</p>
+                    <p className="muted small" style={{ margin: 0 }}>Registra una sesión extra de hoy; cuenta para tu historial y tus récords.</p>
+                    <Boton variante="contorno" style={{ width: 'max-content' }} onClick={() => registrar_dia(atleta, hoy)}>Registrar sesión extra</Boton>
+                </div>
+                <OtroDia atleta={atleta} hoy={hoy} />
+            </div>
         </>
     );
 }
@@ -132,6 +138,9 @@ export default function VistaRegistro()
     const sesion_hoy = sesion_fuerza_del_dia(atleta.datos.historial, clave_hoy); // Entrenamiento ya registrado hoy
 
     const editando_val = Boolean(borrador.id_sesion); // Corrige una sesión ya registrada
+    const tipo_sesion = tipo_de_sesion(borrador, atleta); // Upper, Lower… si se sabe
+    const catalogo_val = tipo_sesion ? catalogo_por_tipo(atleta, tipo_sesion) : catalogo_ejercicios(atleta); // Ejercicios que se pueden añadir
+    const disponibles_val = catalogo_val.filter((nombre_val) => !borrador.ejercicios.some((ejercicio_val) => ejercicio_val.nombre === nombre_val)); // Sin los que ya están en la sesión
 
     // Ya entrenó hoy y no hay borrador en curso: un solo registro de fuerza por día
     if (!guardado_val && sesion_hoy && borrador.fecha === clave_hoy)
@@ -210,11 +219,12 @@ export default function VistaRegistro()
     // Añade un ejercicio con su última vez si existe
     function agregar_ejercicio()
     {
-        const nombre_val = nuevo_ejercicio.trim(); // Nombre escrito
+        const nombre_val = nuevo_ejercicio; // Ejercicio elegido
 
-        if (nombre_val.length < 2)
+        // Solo se pueden añadir ejercicios del catálogo, no nombres escritos a mano
+        if (!catalogo_val.includes(nombre_val))
         {
-            set_mensaje_val('Escribe el nombre del ejercicio.');
+            set_mensaje_val('Elige un ejercicio de la lista.');
 
             return;
         }
@@ -229,7 +239,7 @@ export default function VistaRegistro()
         const ultima_val = atleta.datos.ultima_vez[nombre_val]; // Registro previo
         const ejercicio_nuevo = ultima_val
             ? crear_ejercicio_borrador(nombre_val, ultima_val.series, ultima_val.peso, ultima_val.reps, `Última vez: ${texto_ultima_vez(ultima_val)}`)
-            : { ...crear_ejercicio_borrador(nombre_val, 3, 0, 10, 'Añadido por ti · escribe el peso asignado y los kg de cada serie'), series: Array.from({ length: 3 }, () => ({ peso_asignado: 0, peso: '' as const, reps: '' as const })) }; // Ejercicio nuevo: kg por llenar
+            : { ...crear_ejercicio_borrador(nombre_val, 3, 0, 10, 'Nuevo en tu registro · escribe los kg y las reps de cada serie'), series: Array.from({ length: 3 }, () => ({ peso_asignado: 0, peso: '' as const, reps: '' as const })) }; // Ejercicio nuevo: kg por llenar
         const indice_nuevo = borrador.ejercicios.length; // Posición del nuevo
 
         cambiar_acordeon([...abiertos_val, indice_nuevo], indice_nuevo);
@@ -294,8 +304,12 @@ export default function VistaRegistro()
                 <div className="stack">
                     <section className="card">
                         <div className="row between wrap" style={{ alignItems: 'flex-start' }}>
-                            <div><p className="card-t" style={{ margin: '0 0 6px' }}>Split del día</p><h2 className="split-h">{split_val.encabezado}</h2><p className="muted small" style={{ margin: '6px 0 0' }}>Plan activo: {atleta.rutina === 'propia' ? 'Personalizado' : 'Plantilla de VIRTUS'} · <Link href="/atleta/plan">Cambiar</Link></p></div>
-                            <div className="tags">{split_val.etiquetas.map((etiqueta_val) => <span key={etiqueta_val} className="tag">{etiqueta_val}</span>)}</div>
+                            <div>
+                                <p className="card-t" style={{ margin: '0 0 6px' }}>Split del día</p>
+                                <h2 className="split-h">{split_val.titulo}</h2>
+                                {split_val.musculos.length ? <div className="tags" style={{ marginTop: 10 }}>{split_val.musculos.map((musculo_val) => <span key={musculo_val} className="tag">{musculo_val}</span>)}</div> : null}
+                            </div>
+                            {split_val.etiquetas.length ? <div className="tags">{split_val.etiquetas.map((etiqueta_val) => <span key={etiqueta_val} className="tag neon">{etiqueta_val}</span>)}</div> : null}
                         </div>
                         <div className="reg-controls">
                             <CampoFormulario etiqueta="Fecha">
@@ -310,8 +324,8 @@ export default function VistaRegistro()
                         <div className="reg-stats">
                             <div className="reg-stat"><span>Ejercicios</span><b>{resumen_val.ejercicios_completos} / {resumen_val.ejercicios}</b></div>
                             <div className="reg-stat"><span>Series</span><b>{resumen_val.series_hechas} / {resumen_val.series_totales}</b></div>
-                            <label className="reg-stat">
-                                <span>Duración</span>
+                            <label className="reg-stat reg-stat-edit">
+                                <span>Duración <i aria-hidden="true">✎</i></span>
                                 <input className="stat-input" id="reg-dur" value={duracion_txt ?? formatear_hh_mm(borrador.duracion_min)} inputMode="numeric" aria-label="Duración de la sesión, horas y minutos" onChange={(evento_val) => cambiar_duracion(evento_val.target.value)} onBlur={() => set_duracion_txt(null)} />
                             </label>
                         </div>
@@ -332,16 +346,18 @@ export default function VistaRegistro()
                             )) : <EstadoVacio>{borrador.clave.startsWith('l:') ? <>Entrenamiento libre: añade tus ejercicios abajo. Si los repites seguido, guárdalos como split en <Link href="/atleta/plan">Plan</Link>.</> : 'Este split aún no tiene ejercicios. Añade uno abajo.'}</EstadoVacio>}
                         </div>
                         <div className="add-ex" style={{ marginTop: 12 }}>
-                            <input className="input" id="reg-newex" list="ex-catalog" placeholder="Añadir otro ejercicio" aria-label="Nombre del ejercicio" value={nuevo_ejercicio} onChange={(evento_val) => { set_mensaje_val(''); set_nuevo_ejercicio(evento_val.target.value); }} />
-                            <datalist id="ex-catalog">{(tipo_de_sesion(borrador, atleta) ? catalogo_por_tipo(atleta, tipo_de_sesion(borrador, atleta)!) : catalogo_ejercicios(atleta)).map((nombre_val) => <option key={nombre_val} value={nombre_val} />)}</datalist>
-                            <Boton variante="fantasma" chico onClick={agregar_ejercicio}>Añadir ejercicio</Boton>
+                            <Selector id="reg-newex" aria-label="Ejercicio a añadir" value={nuevo_ejercicio} disabled={!disponibles_val.length} onChange={(evento_val) => { set_mensaje_val(''); set_nuevo_ejercicio(evento_val.target.value); }}>
+                                <option value="" disabled>{disponibles_val.length ? 'Elige un ejercicio para añadir…' : 'Ya añadiste todos los ejercicios disponibles'}</option>
+                                {disponibles_val.map((nombre_val) => <option key={nombre_val} value={nombre_val}>{nombre_val}</option>)}
+                            </Selector>
+                            <Boton variante="fantasma" chico disabled={!nuevo_ejercicio} onClick={agregar_ejercicio}>Añadir ejercicio</Boton>
                         </div>
                     </div>
                     <section className="card">
                         <p className="card-t">Notas de la sesión</p>
                         <textarea className="input reg-notes" id="reg-notes" rows={3} placeholder="Escribe cómo te sentiste…" aria-label="Notas de la sesión" value={borrador.notas} onChange={(evento_val) => guardar({ notas: evento_val.target.value })} />
                         <div className="rpe">
-                            <span>Esfuerzo percibido (RPE)</span>
+                            <span>¿Qué tan duro fue? (RPE)<small className="muted">1 = muy fácil · 10 = al fallo</small></span>
                             <div className="rpe-pills" role="group" aria-label="Esfuerzo percibido de 1 a 10">
                                 {Array.from({ length: 10 }, (_, indice_val) => indice_val + 1).map((valor_val) => (
                                     <button key={valor_val} type="button" className={clsx(borrador.rpe === valor_val && 'on')} aria-pressed={borrador.rpe === valor_val} onClick={() => guardar({ rpe: borrador.rpe === valor_val ? null : valor_val })}>{valor_val}</button>
@@ -349,19 +365,14 @@ export default function VistaRegistro()
                             </div>
                         </div>
                         <p className="form-msg" id="reg-msg" role="status" aria-live="polite">{mensaje_val}</p>
-                        <div className="row wrap between">
-                            <span className="muted small" id="draft-status">{borrador.guardado_en ? `Borrador guardado · ${borrador.guardado_en}` : 'Se guarda solo como borrador mientras escribes.'}</span>
-                            <div className="row wrap">
-                                {guardado_val ? <Boton variante="fantasma" onClick={cancelar}>{editando_val ? 'Cancelar' : 'Descartar borrador'}</Boton> : null}
-                                {editando_val ? null : <Boton variante="fantasma" onClick={() => { guardar({}); notificar('Borrador guardado'); }}>Guardar borrador</Boton>}
-                                <Boton onClick={finalizar}>{editando_val ? 'Guardar cambios' : 'Finalizar entrenamiento'}</Boton>
-                            </div>
+                        <div className="reg-pie">
+                            <Boton onClick={finalizar}>{editando_val ? 'Guardar cambios' : 'Finalizar entrenamiento'}</Boton>
+                            <span className="muted small" id="draft-status">{borrador.guardado_en ? `Se guarda solo · ${borrador.guardado_en}` : 'Se guarda solo mientras escribes.'}</span>
+                            {guardado_val ? <button type="button" className="link-btn small" onClick={cancelar}>{editando_val ? 'Cancelar cambios' : 'Descartar registro'}</button> : null}
                         </div>
                     </section>
                 </div>
-                <aside className="stack reg-side">
-                    <div className="stack" id="side-cards"><TarjetasLaterales atleta={atleta} ejercicio={borrador.ejercicios[enfocado_val]} /></div>
-                </aside>
+                <aside className="stack reg-side" id="side-cards"><TarjetasLaterales atleta={atleta} ejercicio={borrador.ejercicios[enfocado_val]} /></aside>
             </div>
         </>
     );

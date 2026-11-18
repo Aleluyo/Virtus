@@ -1,7 +1,7 @@
 // IMPORTACIONES
 import { dias_entrenamiento, grupos_por_tipo, ejercicios_inferior, ejercicios_superior, encabezados_split, factores_nivel, planes_semanales, split_por_defecto, splits_virtus, titulo_marca } from '@/datos/plantillas_rutina'; // Plantillas de VIRTUS y catálogo de splits
 import { maquinas } from '@/datos/maquinas'; // Ejercicios del escáner
-import { clave_fecha, dia_semana, dias_entre, fecha_de_clave, sumar_dias } from './fechas'; // Fechas
+import { clave_fecha, dia_semana, fecha_de_clave, sumar_dias } from './fechas'; // Fechas
 import { formatear_kg, formatear_numero, primer_entero } from './formato'; // Formato de texto
 import { redondear_2_5 } from './numeros'; // Redondeo a discos
 import type { Borrador, DiaPlan, Disciplina, EjercicioBorrador, EjercicioRegistrado, Nivel, RecordPersonal, Rutina, SesionHistorial, TipoSplit, UltimaVez, UsuarioAtleta } from '@/tipos/dominio'; // Tipos de dominio
@@ -205,7 +205,11 @@ function dia_propio(valor_val: string | null | undefined, rutinas_val: Rutina[])
 
     if (rutina_val)
     {
-        return ['fuerza', rutina_val.nombre, `${tipo_de_split(rutina_val)} · ${detalle_split(rutina_val)}`];
+        const tipo_rutina = tipo_de_split(rutina_val); // Upper, Push…
+        const tipo_corto = tipo_rutina.split(' ')[0]; // "Upper" de "Upper Body"
+
+        // Si el nombre ya dice el tipo ("Upper Body", "Push (Pecho)") no se repite en el detalle
+        return ['fuerza', rutina_val.nombre, rutina_val.nombre.includes(tipo_corto) ? detalle_split(rutina_val) : `${tipo_rutina} · ${detalle_split(rutina_val)}`];
     }
 
     return tipo_val ? ['fuerza', tipo_val, 'Aún sin ejercicios: ármalo'] : ['descanso', 'Descanso', 'Recuperación'];
@@ -398,26 +402,22 @@ export function calc_racha(historial_val: SesionHistorial[], plan_o_disciplina: 
 export function info_split(borrador_val: Borrador, atleta_val: UsuarioAtleta, hoy_val: Date)
 {
     const titulo_val = borrador_val.titulo; // Nombre de la sesión
+    const fecha_val = borrador_val.fecha ? fecha_de_clave(borrador_val.fecha) : hoy_val; // Día que se registra
     const plan_val = plan_atleta(atleta_val); // Plan de la semana
     const dias_entreno = plan_val.map((dia_val, indice_val) => [dia_val, indice_val] as const).filter(([dia_val]) => dia_val[0] !== 'descanso'); // Días con entrenamiento
-    const posicion_hoy = dias_entreno.findIndex(([, indice_val]) => indice_val === dia_semana(hoy_val)); // Día del plan que es hoy
-    const semana_val = Math.max(1, Math.floor(dias_entre(fecha_de_clave(atleta_val.creado), hoy_val) / 7) + 1); // Semana desde que creó la cuenta
-    const etiquetas_val = [`Semana ${semana_val}`, posicion_hoy >= 0 ? `Día ${posicion_hoy + 1} de ${dias_entreno.length}` : 'Sesión extra']; // Semana y día
+    const posicion_dia = dias_entreno.findIndex(([, indice_val]) => indice_val === dia_semana(fecha_val)); // Lugar del día en la semana del plan
+    const etiquetas_val = posicion_dia >= 0 && dias_entreno.length > 1 ? [`Día ${posicion_dia + 1} de ${dias_entreno.length} de tu semana`] : []; // Solo si aporta
     const dia_val = dia_entrenamiento(titulo_val); // Día del catálogo
-    let encabezado_val = encabezados_split[titulo_val]
-        || (dia_val ? `${titulo_val.toUpperCase()} — ${dia_val.musculos.join(' · ')}` : '')
-        || (/inferior/i.test(titulo_val) ? encabezados_split['Lower Body'] : /Upper/i.test(titulo_val) ? encabezados_split['Upper Body'] : `${titulo_val.toUpperCase()} — Cuerpo completo`); // Grupos musculares
-
+    const encabezado_val = encabezados_split[titulo_val] ?? (/inferior/i.test(titulo_val) ? encabezados_split['Lower Body'] : /Upper/i.test(titulo_val) ? encabezados_split['Upper Body'] : ''); // "UPPER — Pecho · …"
+    let musculos_val = dia_val?.musculos ?? (encabezado_val ? encabezado_val.split(' — ')[1].split(' · ') : []); // Grupos musculares
 
     // Split propio: sus grupos musculares
     if (borrador_val.clave.startsWith('r:'))
     {
-        const grupos_val = atleta_val.datos.rutinas.find((rutina_val) => rutina_val.id === borrador_val.clave.slice(2))?.grupos ?? []; // Grupos del split
-
-        encabezado_val = `${titulo_val.toUpperCase()} — ${grupos_val.length ? grupos_val.join(' · ') : 'Split propio'}`;
+        musculos_val = atleta_val.datos.rutinas.find((rutina_val) => rutina_val.id === borrador_val.clave.slice(2))?.grupos ?? [];
     }
 
-    return { encabezado: encabezado_val, etiquetas: etiquetas_val };
+    return { titulo: titulo_val, musculos: musculos_val, etiquetas: etiquetas_val };
 }
 
 // Ejercicio nuevo del borrador con sus series precargadas (mkEx de legacy)
@@ -862,4 +862,32 @@ export function tipo_de_sesion(borrador_val: Borrador, atleta_val: UsuarioAtleta
     }
 
     return /upper|superior/i.test(borrador_val.titulo) ? 'Upper Body' : null;
+}
+
+// Volumen de una sesión de fuerza: suma de kilos × repeticiones de todas sus series (0 si no tiene ejercicios)
+export function volumen_sesion(sesion_val: Pick<SesionHistorial, 'ejercicios'>)
+{
+    return (sesion_val.ejercicios ?? []).reduce((total_val, ejercicio_val) => total_val + ejercicio_val.series.reduce((suma_val, serie_val) => suma_val + serie_val.peso * serie_val.reps, 0), 0);
+}
+
+// Cambio de volumen contra la sesión anterior con el mismo título (en %); null si no hay con qué comparar
+export function cambio_volumen(sesion_val: SesionHistorial, historial_val: SesionHistorial[])
+{
+    const anterior_val = historial_val
+        .filter((item_val) => item_val !== sesion_val && item_val.tipo === 'Fuerza' && item_val.titulo === sesion_val.titulo && item_val.fecha < sesion_val.fecha && item_val.ejercicios?.length)
+        .sort((a_val, b_val) => b_val.fecha.localeCompare(a_val.fecha))[0]; // La más reciente antes de esta
+    const previo_val = anterior_val ? volumen_sesion(anterior_val) : 0; // Volumen anterior
+    const actual_val = volumen_sesion(sesion_val); // Volumen de esta sesión
+
+    return previo_val > 0 && actual_val > 0 ? Math.round((actual_val - previo_val) / previo_val * 100) : null;
+}
+
+// 1RM estimado de un ejercicio en cada sesión que lo tiene, de la más antigua a la más reciente (la mejor serie de cada día)
+export function progreso_1rm(historial_val: SesionHistorial[], nombre_val: string)
+{
+    return historial_val
+        .filter((sesion_val) => sesion_val.ejercicios?.some((ejercicio_val) => ejercicio_val.nombre === nombre_val))
+        .sort((a_val, b_val) => a_val.fecha.localeCompare(b_val.fecha))
+        .map((sesion_val) => Math.max(0, ...sesion_val.ejercicios!.filter((ejercicio_val) => ejercicio_val.nombre === nombre_val).flatMap((ejercicio_val) => ejercicio_val.series.map((serie_val) => estimar_1rm(serie_val.peso, serie_val.reps)))))
+        .filter((valor_val) => valor_val > 0);
 }

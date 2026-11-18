@@ -177,7 +177,8 @@
 .zona-app .chips button.on { background:var(--color-acento);color:var(--color-fondo) }
 .zona-app .list { margin:0;padding:0;list-style:none;border-top:1px solid var(--color-borde) }
 .zona-app .list li { display:grid;grid-template-columns:110px minmax(0,1fr) auto;gap:16px;align-items:center;padding:16px 4px;border-bottom:1px solid var(--color-borde) }
-.zona-app .list .d { font-size:14px;color:var(--color-texto-tenue);font-variant-numeric:tabular-nums;text-transform:capitalize }
+.zona-app .list .d { font-size:14px;color:var(--color-texto-tenue);font-variant-numeric:tabular-nums }
+.zona-app .list .d::first-letter { text-transform:uppercase }
 .zona-app .list .t { display:flex;flex-direction:column;gap:4px;min-width:0 }
 .zona-app .list .t b { font-size:16px;font-weight:600 }
 .zona-app .list .t span { font-size:14px;color:var(--color-texto-tenue);font-variant-numeric:tabular-nums }
@@ -244,7 +245,8 @@
 .zona-app .body-grid { display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px }
 .zona-app .weights { margin:0;padding:0;list-style:none }
 .zona-app .weights li { display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--color-borde);font-size:14px;font-variant-numeric:tabular-nums }
-.zona-app .weights li span:first-child { color:var(--color-texto-tenue);text-transform:capitalize }
+.zona-app .weights li span:first-child { color:var(--color-texto-tenue) }
+.zona-app .weights li span:first-child::first-letter { text-transform:uppercase }
 .zona-app .danger { color:var(--color-texto-tenue);border-color:var(--color-borde) }
 .zona-app .danger:hover { color:var(--color-texto);border-color:var(--color-texto) }
 .zona-app .modal { position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(18,18,18,.82);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);animation:fade .2s var(--ease) both }
@@ -338,6 +340,7 @@
 .zona-app .icon-btn:hover { border-color:var(--color-texto);color:var(--color-texto) }
 .zona-app .add-ex { display:flex;gap:10px;align-items:center }
 .zona-app .add-ex .input { flex:1 }
+.zona-app .add-ex .select-wrap { flex:1;min-width:0 }
 .zona-app .sliders { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;padding-top:6px }
 .zona-app .aviso { border-color:var(--color-acento) }
 .zona-app .avisos { margin:0 0 16px;padding:0;list-style:none;display:flex;flex-direction:column;gap:12px }
@@ -452,18 +455,33 @@
 .zona-app .acc.open .acc-chev { transform:rotate(-135deg) }
 .zona-app .acc-b { display:none;padding:0 16px 16px }
 .zona-app .acc.open .acc-b { display:block }
-.zona-app .shead, .zona-app .srow { display:grid;grid-template-columns:48px repeat(4,minmax(0,1fr)) 64px 30px;gap:10px;align-items:center }
+.zona-app .shead, .zona-app .srow { display:grid;grid-template-columns:44px minmax(0,1fr) minmax(0,1fr) 56px 32px;gap:10px;align-items:center }
 .zona-app .shead { padding:8px 10px;border-radius:8px;background:var(--color-elevado);font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--color-texto-tenue) }
 .zona-app .srow { padding:8px 10px;border-bottom:1px solid var(--color-borde);font-size:14px;font-variant-numeric:tabular-nums }
 .zona-app .srow>span { color:var(--color-texto-tenue) }
 .zona-app .srow b { font-weight:600 }
 .zona-app .srow .input { height:40px;padding:0 10px;text-align:center }
 .zona-app .srow .check { margin:0 auto }
+.zona-app .srow .check-box { width:28px;height:28px;border-radius:8px }
+.zona-app .srow.hecha b { color:var(--color-acento) }
+.zona-app .srow .input::placeholder { color:color-mix(in srgb,var(--color-texto-tenue) 70%,transparent) }
+.zona-app .srow-pista { margin:10px 0 0 }
+.zona-app .acc-objetivo { margin-top:14px;font-size:13px }
+.zona-app .acc-objetivo summary { width:max-content;cursor:pointer;color:var(--color-texto-tenue);font-weight:600 }
+.zona-app .acc-objetivo summary:hover { color:var(--color-texto) }
+.zona-app .reg-stat-edit { cursor:text }
+.zona-app .reg-stat-edit span i { font-style:normal;letter-spacing:0;margin-left:4px;color:var(--color-acento) }
+.zona-app .reg-stat-edit .stat-input { padding:4px 8px;margin-left:-8px;border:1px solid var(--color-borde);border-radius:8px }
+.zona-app .reg-stat-edit .stat-input:focus { border-color:var(--color-acento) }
+.zona-app .reg-pie { display:flex;align-items:center;gap:16px;flex-wrap:wrap }
+.zona-app .reg-pie .link-btn { margin-left:auto }
+.zona-app .reg-layout:has(.reg-side:empty) { grid-template-columns:minmax(0,1fr) }
 .zona-app .icon-btn:disabled { opacity:.3;cursor:default }
 .zona-app .add-set { width:100%;height:40px;margin-top:12px;border:1px dashed var(--color-borde);border-radius:10px;background:none;color:var(--color-texto-tenue);font:inherit;font-size:13px;cursor:pointer;transition:border-color .2s var(--ease),color .2s var(--ease) }
 .zona-app .add-set:hover { border-color:var(--color-acento);color:var(--color-acento) }
 .zona-app .reg-notes { height:auto;padding:12px 16px;resize:vertical;line-height:1.5 }
 .zona-app .rpe { display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:16px 0 12px;font-size:14px;font-weight:600 }
+.zona-app .rpe>span small { display:block;margin-top:2px;font-size:12px;font-weight:400 }
 .zona-app .rpe-pills { display:flex;gap:6px;flex-wrap:wrap }
 .zona-app .rpe-pills button { width:34px;height:34px;border-radius:8px;border:1px solid var(--color-borde);background:var(--color-fondo);color:var(--color-texto);font:inherit;font-weight:600;font-size:13px;cursor:pointer;transition:border-color .2s var(--ease) }
 .zona-app .rpe-pills button:hover { border-color:var(--color-texto-tenue) }
@@ -585,4 +603,72 @@
 .zona-app .notifs { grid-template-columns:1fr }
 .zona-app .clients { grid-template-columns:1fr }
 }
+/* Hipertrofia: piezas nuevas de Historial, Récords y Plan */
+.zona-app .list .t .cambio { font-size:13px;font-weight:600 }
+.zona-app .list .t .cambio.sube { color:var(--color-acento) }
+.zona-app .list .t .cambio.baja { color:var(--color-texto-tenue) }
+.zona-app .pr-linea { width:100%;height:36px;color:var(--color-texto-tenue);overflow:visible }
+.zona-app .h2-sec { margin:0;font-family:var(--font-titulo);font-variation-settings:"wdth" 125;font-weight:700;font-size:clamp(22px,2.4vw,28px);line-height:1.1 }
+.zona-app .plan-modo { margin:0 0 20px }
+.zona-app .plan-modo b { color:var(--color-texto) }
+.zona-app .day h3.day-rest { color:var(--color-texto-tenue);font-weight:500 }
+/* Celular: solo las secciones de Hipertrofia marcadas (.movil-ok) se muestran; las demás siguen pidiendo computadora */
+@media(max-width:1023px) {
+.zona-app.movil-ok #app { display:block!important }
+.zona-app.movil-ok .desktop-only { display:none!important }
+.zona-app.movil-ok .topbar { height:60px;padding:0 16px }
+.zona-app.movil-ok .brandmark svg { width:28px;height:26px }
+.zona-app.movil-ok .user-chip { height:40px;padding:0 4px }
+.zona-app.movil-ok .user-chip b { display:none }
+.zona-app.movil-ok .shell { display:block;padding:0 16px 72px }
+.zona-app.movil-ok .sidenav { position:sticky;top:60px;z-index:20;flex-direction:row;gap:4px;margin:0 -16px 20px;padding:8px 16px;border:0;border-bottom:1px solid var(--color-borde);border-radius:0;background:rgba(18,18,18,.92);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);overflow-x:auto;scrollbar-width:none }
+.zona-app.movil-ok .sidenav::-webkit-scrollbar { display:none }
+.zona-app.movil-ok .sidenav a { display:inline-flex;flex:0 0 auto;height:38px;padding:0 16px;border:1px solid var(--color-borde) }
+.zona-app.movil-ok .sidenav a.active { border-color:var(--color-acento) }
+.zona-app.movil-ok .sidenav a .n, .zona-app.movil-ok .sidenav hr, .zona-app.movil-ok .sidenav .solo-escritorio { display:none }
+.zona-app.movil-ok .view { padding-top:4px }
+.zona-app.movil-ok .card { padding:18px }
+.zona-app.movil-ok .lead { font-size:15px }
+.zona-app.movil-ok .two-col, .zona-app.movil-ok .reg-layout, .zona-app.movil-ok .hoy-grid { grid-template-columns:minmax(0,1fr) }
+.zona-app.movil-ok .reg-side { position:static }
+.zona-app.movil-ok .reg-controls { grid-template-columns:minmax(0,1fr) }
+.zona-app.movil-ok .reg-stats { grid-template-columns:repeat(3,minmax(0,1fr));gap:8px }
+.zona-app.movil-ok .reg-stat { padding:10px 12px }
+.zona-app.movil-ok .reg-stat span { font-size:10px }
+.zona-app.movil-ok .reg-stat b, .zona-app.movil-ok .stat-input { font-size:20px }
+.zona-app.movil-ok .acc-h { grid-template-columns:minmax(0,1fr) auto 14px;padding:14px }
+.zona-app.movil-ok .acc-thumb { display:none }
+.zona-app.movil-ok .acc-b { padding:0 12px 14px }
+.zona-app.movil-ok .shead, .zona-app.movil-ok .srow { grid-template-columns:38px minmax(0,1fr) minmax(0,1fr) 44px 28px;gap:6px }
+.zona-app.movil-ok .shead { padding:8px 6px;font-size:10px;letter-spacing:.02em }
+.zona-app.movil-ok .srow { padding:8px 6px }
+.zona-app.movil-ok .srow .input { height:44px;font-size:16px }
+.zona-app.movil-ok .add-ex { flex-wrap:wrap }
+.zona-app.movil-ok .add-ex .btn, .zona-app.movil-ok .add-ex .select-wrap { width:100%;flex:1 1 100% }
+.zona-app.movil-ok .reg-pie .btn { width:100% }
+.zona-app.movil-ok .reg-pie .link-btn { margin-left:0 }
+.zona-app.movil-ok .rpe { flex-direction:column;align-items:stretch }
+.zona-app.movil-ok .rpe-pills { display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px }
+.zona-app.movil-ok .rpe-pills button { width:auto;height:40px }
+.zona-app.movil-ok .week { grid-template-columns:minmax(0,1fr);gap:8px }
+.zona-app.movil-ok .day { min-height:0;padding:12px 14px;gap:6px }
+.zona-app.movil-ok .day h3 { margin:0 }
+.zona-app.movil-ok .prs { grid-template-columns:minmax(0,1fr) }
+.zona-app.movil-ok .pr { min-height:0 }
+.zona-app.movil-ok .list li { grid-template-columns:minmax(0,1fr) auto;gap:6px 12px }
+.zona-app.movil-ok .list .d { grid-column:1 / -1 }
+.zona-app.movil-ok .chips { width:auto;max-width:100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none }
+.zona-app.movil-ok .chips button { flex:0 0 auto }
+.zona-app.movil-ok .view-head { margin-bottom:20px }
+.zona-app.movil-ok .modal { padding:12px }
+.zona-app.movil-ok .modal-card { padding:22px }
 }
+@media(max-width:640px) {
+.zona-app.movil-ok .grid2 { grid-template-columns:minmax(0,1fr)!important }
+.zona-app.movil-ok .reg-stats { grid-template-columns:repeat(3,minmax(0,1fr)) }
+.zona-app.movil-ok input[type=search].input { max-width:none!important }
+}
+}
+
+/* Fuera de la capa: debe ganarle a la utilidad min-w-[1024px] del body en las secciones que funcionan en celular */
+body:has(.zona-app.movil-ok) { min-width:0 }
