@@ -1,7 +1,10 @@
 'use client';
 
 // IMPORTACIONES
+import { useState } from 'react'; // Pregunta de quitar ejercicio
 import clsx from 'clsx'; // Composición de clases condicionales
+import Boton from '@/componentes/ui/Boton'; // Botones del diálogo
+import Modal from '@/componentes/ui/Modal'; // Confirmación de quitar ejercicio
 import CampoFormulario, { ConUnidad } from '@/componentes/ui/CampoFormulario'; // Campos con etiqueta
 import { series_hechas } from '@/lib/calculos_entrenamiento'; // Series con reps
 import { formatear_kg, primer_entero } from '@/lib/formato'; // Formato de texto
@@ -45,6 +48,9 @@ function ChipAvance({ ejercicio }: { ejercicio: EjercicioBorrador })
 // Ejercicio desplegable con sus series (accHTML y setRow de legacy)
 export default function AcordeonEjercicio({ ejercicio, indice, abierto, al_alternar, al_cambiar, al_quitar }: PropsAcordeonEjercicio)
 {
+    const [preguntando_val, set_preguntando_val] = useState(false); // true: diálogo de quitar abierto
+    const hechas_val = series_hechas(ejercicio); // Series ya registradas
+
     // Cambia un campo de una serie (vacío se guarda como '')
     function cambiar_serie(indice_serie: number, campo_val: 'peso' | 'reps', texto_val: string)
     {
@@ -53,7 +59,7 @@ export default function AcordeonEjercicio({ ejercicio, indice, abierto, al_alter
         al_cambiar({ ...ejercicio, series: series_val });
     }
 
-    // Marca la serie: usa el peso asignado y, si no hay reps, las del objetivo
+    // Marca la serie como hecha: conserva el peso escrito (o toma el asignado si está vacío) y, si no hay reps, usa las del objetivo
     function marcar_serie(indice_serie: number, marcada_val: boolean)
     {
         const series_val = ejercicio.series.map((serie_val, posicion_val): SerieBorrador =>
@@ -68,7 +74,7 @@ export default function AcordeonEjercicio({ ejercicio, indice, abierto, al_alter
                 return { ...serie_val, reps: '' };
             }
 
-            return { ...serie_val, peso: serie_val.peso_asignado, reps: Number(serie_val.reps) > 0 ? serie_val.reps : primer_entero(ejercicio.reps_objetivo) || 10 };
+            return { ...serie_val, peso: serie_val.peso === '' ? serie_val.peso_asignado : serie_val.peso, reps: Number(serie_val.reps) > 0 ? serie_val.reps : primer_entero(ejercicio.reps_objetivo) || 10 };
         }); // Series nuevas
 
         al_cambiar({ ...ejercicio, series: series_val });
@@ -127,10 +133,10 @@ export default function AcordeonEjercicio({ ejercicio, indice, abierto, al_alter
                         <input className="input" type="text" inputMode="numeric" maxLength={7} placeholder="10 u 8–10" value={ejercicio.reps_objetivo} aria-label={`Repeticiones objetivo de ${ejercicio.nombre}`} onChange={(evento_val) => al_cambiar({ ...ejercicio, reps_objetivo: evento_val.target.value.replace(/[^\d–-]/g, '') })} />
                     </CampoFormulario>
                 </div>
-                <div className="shead" aria-hidden="true"><span>Serie</span><span>Peso asignado</span><span>Peso usado</span><span>Reps obj.</span><span>Reps hechas</span><span>¿Usó peso?</span><span /></div>
+                <div className="shead" aria-hidden="true"><span>Serie</span><span>Peso asignado</span><span>Peso usado</span><span>Reps obj.</span><span>Reps hechas</span><span>Hecha</span><span /></div>
                 {ejercicio.series.map((serie_val, indice_serie) =>
                 {
-                    const cumplida_val = Number(serie_val.reps) > 0 && Number(serie_val.peso) === Number(serie_val.peso_asignado); // Usó el peso asignado
+                    const hecha_val = Number(serie_val.reps) > 0; // Serie completada
 
                     return (
                         <div key={indice_serie} className="srow">
@@ -140,7 +146,7 @@ export default function AcordeonEjercicio({ ejercicio, indice, abierto, al_alter
                             <span>{ejercicio.reps_objetivo}</span>
                             <input className="input reg-in" type="number" min="0" max="100" inputMode="numeric" placeholder="reps" value={serie_val.reps} aria-label={`Repeticiones hechas, serie ${indice_serie + 1} de ${ejercicio.nombre}`} onChange={(evento_val) => cambiar_serie(indice_serie, 'reps', evento_val.target.value)} />
                             <label className="check">
-                                <input type="checkbox" className="reg-chk" checked={cumplida_val} aria-label={`Serie ${indice_serie + 1}: usó el peso asignado`} onChange={(evento_val) => marcar_serie(indice_serie, evento_val.target.checked)} />
+                                <input type="checkbox" className="reg-chk" checked={hecha_val} aria-label={`Serie ${indice_serie + 1} de ${ejercicio.nombre} completada`} onChange={(evento_val) => marcar_serie(indice_serie, evento_val.target.checked)} />
                                 <span className="check-box"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 7l3.5 3.5L12 4" /></svg></span>
                             </label>
                             <button type="button" className="icon-btn" aria-label={`Quitar serie ${indice_serie + 1}`} disabled={ejercicio.series.length < 2} onClick={() => quitar_serie(indice_serie)}>×</button>
@@ -154,9 +160,28 @@ export default function AcordeonEjercicio({ ejercicio, indice, abierto, al_alter
                 </label>
                 <div className="row between" style={{ marginTop: 10 }}>
                     <span className="muted small">{ejercicio.pista}</span>
-                    <button type="button" className="link-btn small" onClick={al_quitar}>Quitar ejercicio</button>
+                    <button type="button" className="link-btn small" onClick={() => set_preguntando_val(true)}>Quitar ejercicio</button>
                 </div>
             </div>
+            {preguntando_val ? (
+                <Modal id_titulo={`titulo-quitar-${indice}`} al_cerrar={() => set_preguntando_val(false)}>
+                    <div className="modal-card quitar-ej">
+                        <p className="card-t" style={{ margin: 0 }}>¿Quitar este ejercicio?</p>
+                        <div className="quitar-ej-cuerpo">
+                            <span className="acc-thumb" aria-hidden="true"><IconoMancuerna /></span>
+                            <div>
+                                <h2 id={`titulo-quitar-${indice}`}>{indice + 1}. {ejercicio.nombre}</h2>
+                                <p className="muted small" style={{ margin: 0 }}>{ejercicio.series.length} series · {ejercicio.reps_objetivo} reps · {formatear_kg(ejercicio.peso_asignado)} asignado</p>
+                            </div>
+                        </div>
+                        <p className="muted small" style={{ margin: 0 }}>{hechas_val ? `Ya registraste ${hechas_val} de ${ejercicio.series.length} series; se perderán.` : 'Se quitará de la sesión de hoy.'}</p>
+                        <div className="row wrap" style={{ gap: 8, justifyContent: 'flex-end' }}>
+                            <Boton variante="fantasma" autoFocus onClick={() => set_preguntando_val(false)}>Cancelar</Boton>
+                            <Boton variante="peligro" onClick={() => { set_preguntando_val(false); al_quitar(); }}>Sí, quitar</Boton>
+                        </div>
+                    </div>
+                </Modal>
+            ) : null}
         </article>
     );
 }

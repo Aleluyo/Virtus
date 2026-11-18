@@ -1,11 +1,10 @@
 'use client';
 
 // IMPORTACIONES
-import { useRef, useState } from 'react'; // Estado del escaneo
+import { useState } from 'react'; // Estado del escaneo
 import Boton from '@/componentes/ui/Boton'; // Botones de la marca
 import CampoFormulario, { Selector } from '@/componentes/ui/CampoFormulario'; // Campos
 import EncabezadoVista from '@/componentes/ui/EncabezadoVista'; // Encabezado de la vista
-import VideoFondo from '@/componentes/ui/VideoFondo'; // Video con carga diferida
 import { useAtletaActivo } from '@/servicios/cuenta'; // Atleta con sesión
 import { useHoy } from '@/servicios/fecha_actual'; // Fecha de referencia
 import { agregar_ejercicio_escaner, useBorradorActual } from '@/servicios/entrenamiento'; // Añadir a la sesión
@@ -52,8 +51,6 @@ export default function VistaEscaner()
     const hoy_val = useHoy(); // Fecha de referencia
     const borrador_val = useBorradorActual(atleta_val, hoy_val); // Sesión donde se agregan ejercicios
     const [escaneo_val, set_escaneo_val] = useState<Escaneo>(escaneo_inicial); // Estado del escaneo
-    const ref_video = useRef<HTMLVideoElement>(null); // Video demostrativo
-    const ref_lateral = useRef<HTMLElement>(null); // Tarjeta del video
 
     if (!atleta_val || !borrador_val || atleta_val.disciplina !== 'Hipertrofia')
     {
@@ -148,18 +145,6 @@ export default function VistaEscaner()
         }
 
         set_escaneo_val({ ...escaneo_val, maquina: maquina_elegida, manual: true, corrigiendo: false, estado: 'listo', error: '' });
-    }
-
-    // Lleva al video y lo reproduce con sonido
-    function ver_video()
-    {
-        ref_lateral.current?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
-
-        if (ref_video.current)
-        {
-            ref_video.current.muted = false;
-            ref_video.current.play().catch(() => undefined);
-        }
     }
 
     // Panel derecho del encabezado según el estado
@@ -277,18 +262,12 @@ export default function VistaEscaner()
                                     <div className="how-box"><p className="card-t" style={{ margin: '0 0 10px' }}>Consejo de seguridad</p><ul>{maquina_val.seguridad.map((consejo_val) => <li key={consejo_val}>{consejo_val}</li>)}</ul></div>
                                 </div>
                                 <div className="row wrap" style={{ justifyContent: 'flex-end', marginTop: 24 }}>
-                                    <Boton variante="fantasma" onClick={ver_video}>Ver video demostrativo</Boton>
                                     <Boton onClick={() => { set_escaneo_val(escaneo_inicial); window.scrollTo(0, 0); }}>Iniciar nuevo escaneo</Boton>
                                 </div>
                             </section>
                         </>
                     ) : null}
                 </div>
-                <aside className="card scan-side" id="scan-video" aria-label="Videos de técnica" ref={ref_lateral}>
-                    <p className="card-t">Videos de técnica</p>
-                    <div className="scan-vid"><VideoFondo ref={ref_video} id="demo-video" nombre="tecnica_bucle" controls aria-label="Video demostrativo de técnica" /></div>
-                    <p className="muted small" style={{ marginTop: 12 }}>{maquina_val ? `Técnica · ${maquina_val.nombre}.` : 'Aquí verás el video de técnica de la máquina que escanees.'}</p>
-                </aside>
             </div>
         </>
     );

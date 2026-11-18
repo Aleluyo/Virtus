@@ -2,6 +2,7 @@
 
 // IMPORTACIONES
 import { useState } from 'react'; // Filtro y foto ampliada
+import Boton from '@/componentes/ui/Boton'; // Botones de quitar y confirmar
 import GrupoChips from '@/componentes/ui/GrupoChips'; // Filtro de ángulo
 import Modal from '@/componentes/ui/Modal'; // Foto ampliada
 import { useUrlsFotos } from '@/servicios/avance'; // URL de cada foto
@@ -29,6 +30,7 @@ export default function LineaTiempoFotos({ fotos, pesos, nombre, al_quitar }: Pr
     const [filtro_val, set_filtro_val] = useState('Todas'); // Ángulo visible
     const [ampliada_val, set_ampliada_val] = useState<FotoProgreso | null>(null); // Foto abierta
     const [quitando_val, set_quitando_val] = useState(false); // Evita dobles clics
+    const [preguntando_val, set_preguntando_val] = useState(false); // true: se pide confirmar antes de borrar
     const registros_val = registros_avance(fotos, pesos); // Días con fotos, del más reciente al más antiguo
     const urls_val = useUrlsFotos(fotos); // URL de cada foto
     const de_quien = nombre ? ` de ${nombre}` : ''; // Texto alternativo
@@ -56,6 +58,13 @@ export default function LineaTiempoFotos({ fotos, pesos, nombre, al_quitar }: Pr
         );
     }
 
+    // Cierra la foto ampliada y descarta la pregunta pendiente
+    function cerrar()
+    {
+        set_ampliada_val(null);
+        set_preguntando_val(false);
+    }
+
     // Quita la foto abierta y cierra el diálogo
     async function quitar()
     {
@@ -70,7 +79,7 @@ export default function LineaTiempoFotos({ fotos, pesos, nombre, al_quitar }: Pr
 
         if (correcto_val)
         {
-            set_ampliada_val(null);
+            cerrar();
         }
     }
 
@@ -122,16 +131,26 @@ export default function LineaTiempoFotos({ fotos, pesos, nombre, al_quitar }: Pr
                 </div>
             )}
             {ampliada_val ? (
-                <Modal id_titulo="titulo-foto-avance" al_cerrar={() => set_ampliada_val(null)}>
+                <Modal id_titulo="titulo-foto-avance" al_cerrar={cerrar}>
                     <div className="modal-card av-modal">
                         <div className="row between">
                             <h2 id="titulo-foto-avance" style={{ fontSize: 22 }}>{ampliada_val.angulo}</h2>
-                            <button type="button" className="link-btn" onClick={() => set_ampliada_val(null)}>Cerrar</button>
+                            <button type="button" className="link-btn" onClick={cerrar}>Cerrar</button>
                         </div>
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         {urls_val[ampliada_val.id] ? <img src={urls_val[ampliada_val.id]} alt={texto_foto(ampliada_val)} /> : <div className="av-hueco">Cargando…</div>}
                         <p className="muted small">{formatear_fecha_anio(ampliada_val.fecha)}{ampliada_val.nota ? ` · «${ampliada_val.nota}»` : ''}</p>
-                        {al_quitar ? <button type="button" className="link-btn small del" disabled={quitando_val} onClick={quitar}>{quitando_val ? 'Quitando…' : 'Quitar esta foto'}</button> : null}
+                        {/* Quitar en dos pasos: botón visible y luego pregunta explícita */}
+                        {al_quitar && !preguntando_val ? <Boton variante="peligro" chico onClick={() => set_preguntando_val(true)}>Eliminar foto</Boton> : null}
+                        {al_quitar && preguntando_val ? (
+                            <div className="av-confirmar" role="alertdialog" aria-labelledby="pregunta-quitar-foto">
+                                <p id="pregunta-quitar-foto" style={{ margin: 0 }}><b>¿Eliminar esta foto?</b> No se puede deshacer.</p>
+                                <div className="row wrap" style={{ gap: 8, justifyContent: 'flex-end' }}>
+                                    <Boton variante="fantasma" chico autoFocus disabled={quitando_val} onClick={() => set_preguntando_val(false)}>Cancelar</Boton>
+                                    <Boton variante="peligro" chico disabled={quitando_val} onClick={quitar}>{quitando_val ? 'Eliminando…' : 'Sí, eliminar'}</Boton>
+                                </div>
+                            </div>
+                        ) : null}
                     </div>
                 </Modal>
             ) : null}

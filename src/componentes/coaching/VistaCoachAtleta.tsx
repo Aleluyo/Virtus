@@ -6,18 +6,26 @@ import clsx from 'clsx'; // Composición de clases condicionales
 import Boton from '@/componentes/ui/Boton'; // Botones de la marca
 import CampoFormulario, { ConUnidad, Selector } from '@/componentes/ui/CampoFormulario'; // Campos
 import EncabezadoVista from '@/componentes/ui/EncabezadoVista'; // Encabezado de la vista
+import Modal from '@/componentes/ui/Modal'; // Reproductor del video enviado
 import MiniaturaVideo from '@/componentes/coaching/MiniaturaVideo'; // Miniatura
 import TarjetaVinculos from '@/componentes/coaching/TarjetaVinculos'; // Vincularse con un coach
 import TarjetaComunicacionCoach from '@/componentes/coaching/TarjetaComunicacionCoach'; // Mensajes e indicaciones del coach
 import { useAtletaActivo } from '@/servicios/cuenta'; // Atleta con sesión
-import { enviar_video, marcar_revisiones_vistas, validar_archivo_video } from '@/servicios/revisiones'; // Videos de técnica
+import { enviar_video, marcar_revisiones_vistas, useUrlVideo, validar_archivo_video } from '@/servicios/revisiones'; // Videos de técnica
 import { sincronizar_revisiones } from '@/servicios/revisiones_sincronizacion'; // Videos de la nube
 import { useEstadoVinculoAtleta } from '@/servicios/vinculos'; // Vínculo con el coach
 import { catalogo_ejercicios, texto_peso } from '@/lib/calculos_entrenamiento'; // Catálogo y peso
 import { carga_estacion, categoria_reciente, detalle_estacion, rama_reciente } from '@/lib/calculos_hyrox'; // Pesos oficiales de las estaciones
 import { estaciones_hyrox } from '@/datos/estaciones_hyrox'; // Estaciones de HYROX
 import { formatear_fecha } from '@/lib/fechas'; // Fecha corta
-import type { Carrera } from '@/tipos/dominio'; // Carrera vinculada
+import type { Carrera, VideoTecnica } from '@/tipos/dominio'; // Carrera vinculada y video enviado
+
+// TIPOS
+interface PropsReproductorVideo
+{
+    video: VideoTecnica;
+    al_cerrar: () => void;
+}
 
 // VARIABLES
 const texto_archivo_base = 'MP4, MOV o WEBM · máximo 50 MB. De lado y de cuerpo completo.'; // Ayuda del selector de archivo
@@ -27,6 +35,28 @@ const texto_archivo_base = 'MP4, MOV o WEBM · máximo 50 MB. De lado y de cuerp
 function texto_carrera(carrera_val: Carrera)
 {
     return `${formatear_fecha(carrera_val.fecha)} · ${carrera_val.titulo} · ${carrera_val.km} km`;
+}
+
+// Video enviado en grande, con controles y los comentarios del coach
+function ReproductorVideo({ video, al_cerrar }: PropsReproductorVideo)
+{
+    const url_val = useUrlVideo(video); // Video local o URL firmada de Supabase
+
+    return (
+        <Modal id_titulo="titulo-video-enviado" al_cerrar={al_cerrar}>
+            <div className="modal-card" style={{ maxWidth: 720 }}>
+                <div className="row between">
+                    <h2 id="titulo-video-enviado" style={{ fontSize: 22 }}>{video.ejercicio}</h2>
+                    <button type="button" className="link-btn" onClick={al_cerrar}>Cerrar</button>
+                </div>
+                <div className="rv-video">
+                    {url_val ? <video src={url_val} controls autoPlay playsInline preload="metadata" /> : <span className="rv-empty">{video.ruta ? 'Cargando…' : 'Este video no tiene archivo.'}</span>}
+                </div>
+                <p className="muted small" style={{ margin: 0 }}>Enviado el {formatear_fecha(video.fecha)} · {video.estado}</p>
+                {video.estado === 'Calificado' && video.comentarios.length ? <ul className="notes">{video.comentarios.map(([segundo_val, texto_val], indice_val) => <li key={indice_val}><span>{segundo_val}</span>{texto_val}</li>)}</ul> : null}
+            </div>
+        </Modal>
+    );
 }
 
 // COMPONENTE PRINCIPAL
@@ -40,6 +70,7 @@ export default function VistaCoachAtleta()
     const [campos_val, set_campos_val] = useState({ ejercicio: '', estacion: '', peso: '', reps: '', carrera_id: '', nota: '' }); // Contexto del video
     const [error_val, set_error_val] = useState({ campo: '', mensaje: '' }); // Error visible
     const [guardando_val, set_guardando_val] = useState(false); // Evita dobles envíos
+    const [video_abierto, set_video_abierto] = useState<VideoTecnica | null>(null); // Video enviado en reproducción
     const atleta_id = atleta_val?.id ?? null; // Id de Supabase
 
     // Al abrir la vista, se cargan las revisiones de la nube y las nuevas quedan vistas
@@ -268,7 +299,7 @@ export default function VistaCoachAtleta()
                 <div className="videos">
                     {videos_val.map((video_val) => (
                         <article key={video_val.id} className="video">
-                            <MiniaturaVideo video={video_val} />
+                            <button type="button" className="video-abrir" aria-label={`Ver video de ${video_val.ejercicio} del ${formatear_fecha(video_val.fecha)}`} onClick={() => set_video_abierto(video_val)}><MiniaturaVideo video={video_val} /></button>
                             <div className="video-b">
                                 <div className="row between"><span className={clsx('tag', video_val.estado !== 'Pendiente' && 'neon')}>{video_val.estado}</span><span className="muted small">{formatear_fecha(video_val.fecha)}</span></div>
                                 <b>{video_val.ejercicio}</b>
@@ -291,6 +322,7 @@ export default function VistaCoachAtleta()
                     ))}
                 </div>
             </div>
+            {video_abierto ? <ReproductorVideo video={video_abierto} al_cerrar={() => set_video_abierto(null)} /> : null}
         </>
     );
 }
