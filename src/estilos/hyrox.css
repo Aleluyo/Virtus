@@ -171,6 +171,63 @@
 .zona-hyrox .split-field span { font-size:11px;color:var(--text-muted);font-weight:600 }
 .zona-hyrox .split-input { width:100%;height:36px;padding:0 6px;border-radius:8px;border:1px solid var(--border-color);background:var(--bg-main);color:var(--text-main);font-size:13px;text-align:center;font-variant-numeric:tabular-nums;transition:border-color .2s var(--ease) }
 .zona-hyrox .split-input:focus { outline:none;border-color:var(--accent-lime) }
+/* Registro de bloque / simulacro: tarjetas con figura animada, deslizador y MIN : SEG */
+.zona-hyrox .reg-lista { display:flex;flex-direction:column;gap:12px }
+.zona-hyrox .reg-card { display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);border-radius:14px;border:1px solid var(--border-color);background:var(--bg-elevated);overflow:hidden;transition:border-color .2s var(--ease) }
+.zona-hyrox .reg-card:hover, .zona-hyrox .reg-card:focus-within { border-color:rgba(204,255,0,.35) }
+.zona-hyrox .reg-card.is-invalid { border-color:var(--danger) }
+.zona-hyrox .reg-visual { position:relative;display:flex;align-items:center;justify-content:center;min-height:220px;padding:10px;background:var(--bg-main);border-right:1px solid var(--border-color) }
+.zona-hyrox .reg-visual::after { content:'VIRTUS';position:absolute;left:16px;bottom:10px;font-family:var(--font-titulo);font-weight:800;font-size:40px;letter-spacing:.04em;color:rgba(245,245,245,.035);pointer-events:none }
+.zona-hyrox .fig-estacion { width:100%;max-width:240px;height:auto;display:block;position:relative;z-index:1 }
+.zona-hyrox .fig-seg { stroke-linecap:round;fill:none }
+.zona-hyrox .fig-cuerpo { stroke:#D4D8DC }
+.zona-hyrox .fig-lima { stroke:var(--accent-lime) }
+.zona-hyrox .fig-lejano { opacity:.5 }
+.zona-hyrox .fig-cabeza { fill:#D4D8DC }
+.zona-hyrox .fig-equipo { fill:#5A5F66;stroke:#5A5F66 }
+.zona-hyrox .fig-balon { fill:#8A9099;stroke:#5A5F66;stroke-width:1.5 }
+.zona-hyrox .fig-maquina { fill:var(--bg-elevated);stroke:#3A3F45;stroke-width:1.5 }
+.zona-hyrox .fig-poste { stroke:#4A5058;stroke-width:4;stroke-linecap:round }
+.zona-hyrox .fig-cable { stroke:#7A8088;stroke-width:1.4 }
+.zona-hyrox .fig-cuerda { stroke:#A08A5A;stroke-width:2.2;stroke-linecap:round }
+.zona-hyrox .fig-rueda { stroke:#6A7078;stroke-width:3;stroke-linecap:round }
+.zona-hyrox .fig-objetivo { stroke:var(--accent-lime);stroke-width:3;stroke-linecap:round }
+.zona-hyrox .fig-suelo { stroke:var(--border-color);stroke-width:2 }
+.zona-hyrox .fig-suelo-marcas { stroke:#262626;stroke-width:2;stroke-dasharray:14 14 }
+.zona-hyrox .reg-panel { display:flex;flex-direction:column;gap:6px;padding:18px 20px }
+.zona-hyrox .reg-head { display:flex;align-items:center;gap:12px;margin-bottom:2px }
+.zona-hyrox .reg-num { display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;flex-shrink:0;border-radius:50%;border:1px solid var(--border-color);background:var(--bg-main);font-size:15px;font-weight:800;font-variant-numeric:tabular-nums }
+.zona-hyrox .reg-name { font-size:15px;font-weight:800;letter-spacing:.02em;text-transform:uppercase;line-height:1.2 }
+.zona-hyrox .reg-info { display:inline-flex;align-items:center;color:var(--accent-lime);margin-left:6px;cursor:help;vertical-align:middle }
+.zona-hyrox .reg-sub { font-size:12px;color:var(--text-muted) }
+.zona-hyrox .reg-coach { color:var(--accent-lime) }
+.zona-hyrox .reg-tiempo { display:flex;flex-direction:column;gap:8px;margin-top:10px }
+.zona-hyrox .reg-tiempo + .reg-tiempo { margin-top:18px }
+.zona-hyrox .reg-label { display:flex;align-items:center;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--text-muted) }
+.zona-hyrox .reg-valor { font-size:20px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1 }
+.zona-hyrox .reg-range { -webkit-appearance:none;appearance:none;display:block;width:100%;height:7px;margin:10px 0 0;border-radius:4px;cursor:pointer;background:linear-gradient(to right,var(--accent-lime) 0 var(--v,0%),var(--border-color) var(--v,0%) 100%) }
+.zona-hyrox .reg-range::-webkit-slider-thumb { -webkit-appearance:none;width:20px;height:20px;border-radius:50%;background:var(--accent-lime);border:0;box-shadow:0 0 0 4px rgba(204,255,0,.15);transition:transform .15s var(--ease) }
+.zona-hyrox .reg-range::-moz-range-thumb { width:20px;height:20px;border-radius:50%;background:var(--accent-lime);border:0;box-shadow:0 0 0 4px rgba(204,255,0,.15) }
+.zona-hyrox .reg-range:active::-webkit-slider-thumb { transform:scale(1.15) }
+.zona-hyrox .reg-range:focus-visible { outline:2px solid var(--accent-lime);outline-offset:4px }
+.zona-hyrox .reg-limites { display:flex;justify-content:space-between;font-size:11px;color:var(--text-muted);font-variant-numeric:tabular-nums }
+.zona-hyrox .reg-mmss { display:flex;align-items:center;gap:8px;margin-top:6px }
+.zona-hyrox .reg-mmss label { font-size:11px;font-weight:800;text-transform:uppercase;color:var(--text-muted) }
+.zona-hyrox .reg-sep { color:var(--text-muted);font-weight:700 }
+.zona-hyrox .reg-campo { width:64px;height:42px;padding:0 10px;border-radius:9px;border:1px solid var(--border-color);background:var(--bg-main);color:var(--text-main);font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;transition:border-color .2s var(--ease);-moz-appearance:textfield;appearance:textfield }
+.zona-hyrox .reg-campo::-webkit-outer-spin-button, .zona-hyrox .reg-campo::-webkit-inner-spin-button { -webkit-appearance:none;margin:0 }
+.zona-hyrox .reg-campo:focus { outline:none;border-color:var(--accent-lime) }
+.zona-hyrox .reg-tiempo.is-invalid .reg-campo { border-color:var(--danger) }
+.zona-hyrox .reg-detalle > summary { cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px }
+.zona-hyrox .reg-detalle > summary::-webkit-details-marker { display:none }
+.zona-hyrox .reg-detalle > summary::before { content:'';width:6px;height:6px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);transition:transform .2s var(--ease) }
+.zona-hyrox .reg-detalle[open] > summary::before { transform:rotate(45deg) }
+.zona-hyrox .reg-detalle[open] > summary { margin-bottom:14px }
+@media(max-width:760px) {
+.zona-hyrox .reg-card { grid-template-columns:1fr }
+.zona-hyrox .reg-visual { min-height:170px;border-right:0;border-bottom:1px solid var(--border-color) }
+.zona-hyrox .fig-estacion { max-width:180px }
+}
 .zona-hyrox .toast { position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(14px);z-index:200;background:var(--bg-elevated);border:1px solid var(--border-color);border-radius:999px;padding:11px 18px;font-size:14px;font-weight:500;display:flex;align-items:center;gap:9px;min-width:220px;box-shadow:0 8px 32px rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:opacity .22s ease,transform .22s var(--ease) }
 .zona-hyrox .toast.show { opacity:1;transform:translateX(-50%) translateY(0) }
 .zona-hyrox .toast-icon { width:20px;height:20px;border-radius:50%;background:var(--accent-lime);display:flex;align-items:center;justify-content:center;flex-shrink:0 }

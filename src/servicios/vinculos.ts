@@ -37,6 +37,7 @@ const errores_solicitud: Record<string, string> = {
     P0002: 'Ese código no existe. Revísalo con la otra persona.',
     '22023': 'El vínculo debe ser entre un atleta y un coach.',
     '23505': 'Ya tienes una solicitud o un vínculo activo con esa persona.',
+    P0003: 'Ese coach es de otra rama: los coaches de HYROX trabajan solo con atletas de HYROX.',
     '42501': 'Inicia sesión para vincularte.',
 };
 
