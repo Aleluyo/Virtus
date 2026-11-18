@@ -9,7 +9,7 @@ export const tipo_sesion_de: Record<Disciplina, TipoSesion> = { Hipertrofia: 'Fu
 const inicio_de: Record<Disciplina, string> = { Hipertrofia: '/atleta/hoy', Running: '/atleta/running/actividad', HYROX: '/atleta/hyrox/resumen' };
 
 // Secciones comunes a todas las disciplinas
-const rutas_comunes = ['/atleta/historial', '/atleta/records', '/atleta/coach', '/atleta/perfil'];
+const rutas_comunes = ['/atleta/historial', '/atleta/records', '/atleta/avance', '/atleta/coach', '/atleta/perfil'];
 
 // Secciones propias de cada disciplina
 const rutas_de: Record<Disciplina, string[]> = {

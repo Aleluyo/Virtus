@@ -508,6 +508,53 @@
 .zona-app .photos img { width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:12px;border:1px solid var(--color-borde);background:var(--color-fondo) }
 .zona-app .photos figcaption { font-size:13px;color:var(--color-texto-tenue);text-align:center }
 .zona-app .photos .del { margin:0 auto }
+/* Avance: fotos en 4 ángulos, comparador y línea de tiempo */
+.zona-app .av-aviso { display:flex;flex-direction:column;gap:4px;border-color:var(--color-acento) }
+.zona-app .av-hueco { display:flex;align-items:center;justify-content:center;width:100%;height:100%;min-height:80px;color:var(--color-texto-tenue);font-size:13px;background:var(--color-fondo) }
+.zona-app .av-casillas { display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px }
+.zona-app .av-casilla { display:flex;flex-direction:column;gap:6px;align-items:flex-start }
+.zona-app .av-casilla-img { position:relative;width:100%;aspect-ratio:3/4;border-radius:12px;border:1px dashed var(--color-borde);background:var(--color-fondo);overflow:hidden;display:flex;align-items:center;justify-content:center }
+.zona-app .av-casilla.lista .av-casilla-img { border-style:solid;border-color:var(--color-acento) }
+.zona-app .av-casilla-img img { width:100%;height:100%;object-fit:cover }
+.zona-app .av-subiendo { position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(18,18,18,.7);font-size:13px;font-weight:600 }
+.zona-app .av-silueta { position:relative;width:40%;height:70%;opacity:.25 }
+.zona-app .av-silueta::before { content:'';position:absolute;top:0;left:50%;width:34%;aspect-ratio:1;transform:translateX(-50%);border-radius:50%;background:var(--color-texto) }
+.zona-app .av-silueta::after { content:'';position:absolute;top:24%;bottom:0;left:8%;right:8%;border-radius:40% 40% 12% 12%;background:var(--color-texto) }
+.zona-app .av-silueta-1::after, .zona-app .av-silueta-2::after { left:28%;right:28% }
+.zona-app .av-consejos { margin:18px 0 0;padding-left:18px;color:var(--color-texto-tenue);font-size:13px;line-height:1.7 }
+.zona-app .av-lado { display:grid;grid-template-columns:1fr 1fr;gap:14px }
+.zona-app .av-panel { margin:0;display:flex;flex-direction:column;gap:8px }
+.zona-app .av-panel img, .zona-app .av-panel .av-hueco { width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:12px;border:1px solid var(--color-borde) }
+.zona-app .av-panel figcaption { font-size:13px;color:var(--color-texto-tenue);text-align:center }
+.zona-app .av-deslizar { display:flex;flex-direction:column;gap:10px;max-width:420px;margin:0 auto }
+.zona-app .av-capas { position:relative;aspect-ratio:3/4;border-radius:12px;overflow:hidden;border:1px solid var(--color-borde);background:var(--color-fondo) }
+.zona-app .av-capas img { position:absolute;inset:0;width:100%;height:100%;object-fit:cover }
+.zona-app .av-linea { position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--color-acento);pointer-events:none }
+.zona-app .av-marca { position:absolute;top:10px;padding:2px 8px;border-radius:999px;background:rgba(18,18,18,.75);font-size:12px;font-weight:600 }
+.zona-app .av-marca-izq { left:10px }
+.zona-app .av-marca-der { right:10px }
+.zona-app .av-rango { width:100%;accent-color:var(--color-acento) }
+.zona-app .av-resumen { display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:18px;padding-top:16px;border-top:1px solid var(--color-borde) }
+.zona-app .av-resumen div { display:flex;flex-direction:column;gap:4px }
+.zona-app .av-resumen b { font-size:18px;font-variant-numeric:tabular-nums }
+.zona-app .av-tabla { display:flex;flex-direction:column;overflow-x:auto }
+.zona-app .av-fila { display:grid;grid-template-columns:120px repeat(4,minmax(72px,1fr));gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--color-borde);min-width:440px }
+.zona-app .av-cabecera { padding-top:0;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--color-texto-tenue) }
+.zona-app .av-dia { display:flex;flex-direction:column;gap:2px;font-size:14px }
+.zona-app .av-mini { display:flex;align-items:center;justify-content:center;width:100%;aspect-ratio:3/4;padding:0;border:1px solid var(--color-borde);border-radius:10px;background:var(--color-fondo);overflow:hidden;cursor:zoom-in;color:var(--color-texto-tenue) }
+.zona-app .av-mini img { width:100%;height:100%;object-fit:cover }
+.zona-app .av-mini:hover, .zona-app .av-mini:focus-visible { border-color:var(--color-acento) }
+.zona-app .av-vacia { cursor:default;border-style:dashed }
+.zona-app .av-secuencia { display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:14px }
+.zona-app .av-secuencia figure { margin:0;display:flex;flex-direction:column;gap:8px }
+.zona-app .av-secuencia figcaption { font-size:13px;color:var(--color-texto-tenue);text-align:center }
+.zona-app .av-modal { max-width:520px;max-height:calc(100vh - 48px);overflow:auto }
+.zona-app .av-modal img { width:100%;max-height:65vh;object-fit:contain;border-radius:12px;background:var(--color-fondo) }
+.zona-app .av-ficha > .card { padding:0;border:0;background:transparent }
+@media(max-width:640px) {
+    .zona-app .av-resumen { grid-template-columns:1fr 1fr }
+    .zona-app .av-lado { gap:8px }
+}
 .zona-app .chip-a { display:inline-flex;align-items:center;height:34px;padding:0 14px;border-radius:999px;font-size:13px;font-weight:600;color:var(--color-texto) }
 .zona-app .chip-a.on { background:var(--color-acento);color:var(--color-fondo) }
 .zona-app .rut-list { margin:0;padding:0;list-style:none;display:flex;flex-direction:column }

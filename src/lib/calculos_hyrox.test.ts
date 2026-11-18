@@ -1,7 +1,7 @@
 // IMPORTACIONES
 import { describe, expect, it } from 'vitest'; // Pruebas unitarias
 import { estaciones_hyrox, simulacros_semilla } from '@/datos/estaciones_hyrox'; // Datos de ejemplo
-import { cargas_de, crear_bloque, crear_simulacro, datos_categoria, detalle_estacion, rama_reciente, es_completo, estaciones_hechas, objetivo_categoria, objetivo_defecto_seg, objetivo_valido, estado_roxzone, filas_comparacion, mejor_simulacro, puntos_fuertes, ritmo_estacion, simulacro_referencia, simulacros_categoria, texto_diferencia, texto_km, tiempo_total, volumen_mes } from './calculos_hyrox'; // Funciones a probar
+import { carga_estacion, cargas_de, categoria_reciente, crear_bloque, crear_simulacro, datos_categoria, detalle_estacion, estacion_de_catalogo, mejor_tiempo_estacion, rama_reciente, es_completo, estaciones_hechas, objetivo_categoria, objetivo_defecto_seg, objetivo_valido, estado_roxzone, filas_comparacion, mejor_simulacro, puntos_fuertes, ritmo_estacion, simulacro_referencia, simulacros_categoria, texto_diferencia, texto_km, tiempo_total, volumen_mes } from './calculos_hyrox'; // Funciones a probar
 import { clave_fecha, sumar_dias } from './fechas'; // Fechas de ejemplo
 import type { Carrera, Simulacro } from '@/tipos/dominio'; // Tipos de carrera y simulacro
 
@@ -163,5 +163,21 @@ describe('calculos_hyrox', () =>
         expect(volumen_mes(simulacros_val, new Date(2026, 9, 20)).carrera_km).toBe(8); // Sin carreras, como antes
         expect(texto_km(16)).toBe('16');
         expect(texto_km(23.25)).toBe('23.3');
+    });
+
+    it('da el peso oficial, el mejor tiempo y la estación de catálogo para los videos', () =>
+    {
+        const parcial_val: Simulacro = { id: 'p', fecha: '2026-10-20', categoria: 'Pro', rama: 'Mujeres', tiempos_estaciones: [250, 0, 0, 0, 0, 0, 0, 0], splits_carrera: [0, 0, 0, 0, 0, 0, 0, 0], tiempos_roxzone: [0, 0, 0, 0, 0, 0, 0, 0], notas: '' }; // SkiErg en 4:10
+
+        expect(carga_estacion(estaciones_hyrox[1], 'Pro', 'Hombres')).toBe(202);
+        expect(carga_estacion(estaciones_hyrox[5], 'Open', 'Mujeres')).toBe(16); // Farmers: cada mancuerna
+        expect(carga_estacion(estaciones_hyrox[0], 'Open')).toBeNull(); // SkiErg sin peso
+        expect(estacion_de_catalogo('Wall balls')?.numero).toBe(8);
+        expect(estacion_de_catalogo('Sentadilla trasera')).toBeUndefined();
+        expect(estaciones_hyrox.every((estacion_val) => estacion_de_catalogo(estacion_val.catalogo) === estacion_val)).toBe(true);
+        expect(mejor_tiempo_estacion([...simulacros_val, parcial_val], estaciones_hyrox[0])).toBe(250); // El bloque parcial cuenta
+        expect(mejor_tiempo_estacion([parcial_val], estaciones_hyrox[1])).toBeNull(); // Nunca hizo Sled Push
+        expect(categoria_reciente([...simulacros_val, parcial_val])).toBe('Pro');
+        expect(categoria_reciente([])).toBe('Open');
     });
 });

@@ -103,7 +103,7 @@ export default function VistaAtletas({ correo_atleta }: PropsVistaAtletas)
                                 const [texto_cumplimiento, destacada_val] = etiqueta_cumplimiento(porcentaje_val); // Etiqueta
 
                                 return (
-                                    <Link key={atleta_val.correo} className="client-card" href={href_ficha(atleta_val, 'fotos')}>
+                                    <Link key={atleta_val.correo} className="client-card" href={href_ficha(atleta_val, atleta_val.disciplina === 'HYROX' ? 'hyrox' : 'fotos')}>
                                         <span className="avatar-lg" style={{ width: 56, height: 56, fontSize: 19 }}>
                                             {/* La foto es un data URL local; next/image no aporta nada aquí */}
                                             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -113,7 +113,7 @@ export default function VistaAtletas({ correo_atleta }: PropsVistaAtletas)
                                             <b>{atleta_val.nombre}</b>
                                             <small>{id_cliente(atleta_val.correo)} · {atleta_val.disciplina} · {atleta_val.nivel}</small>
                                             <span className="tags">
-                                                <span className={clsx('tag', destacada_val && 'neon')}>{texto_cumplimiento}{porcentaje_val != null ? ` · ${porcentaje_val}%` : ''}</span>
+                                                <span className={clsx('tag', destacada_val && 'neon')}>{texto_cumplimiento}{porcentaje_val != null ? ` · ${porcentaje_val}%${atleta_val.disciplina === 'HYROX' ? ' del objetivo' : ''}` : ''}</span>
                                                 {pendientes_val ? <span className="tag">{plural(pendientes_val, 'video', 'videos')}</span> : null}
                                             </span>
                                             <small>Última actividad: {ultima_val ? hace_cuanto(ultima_val, hoy_val).toLowerCase() : 'sin registros'}</small>

@@ -617,12 +617,12 @@ function generar_datos(atletas_val: Usuario[], coaches_val: Usuario[], catalogo_
             }
         }
 
-        // Fotos de progreso: 3 ángulos en las semanas 0, 4 y 8, y ayer
+        // Fotos de avance: 4 ángulos en las semanas 0, 4 y 8, y ayer
         const fotos_val: string[] = []; // Ids, para los avisos del coach
 
         for (const fecha_val of [inicio_val, mas_dias(inicio_val, 28), mas_dias(inicio_val, 56), mas_dias(hoy_val, -1)])
         {
-            for (const angulo_val of ['frontal', 'lateral', 'espalda'] as const)
+            for (const angulo_val of ['frontal', 'perfil_izquierdo', 'perfil_derecho', 'espalda'] as const)
             {
                 const foto_id = randomUUID(); // Id de la foto
                 const foto_ruta = `${atleta_val.id}/${foto_id}.png`; // Archivo en Storage

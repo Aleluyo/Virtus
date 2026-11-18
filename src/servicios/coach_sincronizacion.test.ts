@@ -3,9 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'; // Pru
 import { useCuenta } from '@/estado/useCuenta'; // Cuentas y sesión
 import { useNotificacion } from '@/estado/useNotificacion'; // Avisos
 import { cargar_atletas_bd, cargar_avisos_bd, cargar_carreras_bd, cargar_preferencias_bd, cargar_rutinas_bd, cargar_sesiones_bd, cargar_vinculos_bd, usuario_id_actual } from '@/servicios/coach_repositorio'; // Persistencia simulada
-import { cargar_simulacros_atletas_bd } from '@/servicios/hyrox_repositorio'; // Simulacros simulados
+import { cargar_bloques_atletas_bd, cargar_simulacros_atletas_bd } from '@/servicios/hyrox_repositorio'; // Simulacros y bloques simulados
 import { cargar_comunicacion_bd } from '@/servicios/mensajes_repositorio'; // Mensajes y notas simulados
 import { cargar_revisiones_bd } from '@/servicios/revisiones_repositorio'; // Revisiones simuladas
+import { cargar_fotos_bd } from '@/servicios/fotos_repositorio'; // Fotos simuladas
 import { cargar_codigo_vinculo_bd, cargar_solicitudes_vinculo_bd } from '@/servicios/vinculos_repositorio'; // Vínculos simulados
 import { sincronizar_coach } from './coach_sincronizacion'; // Servicio a probar
 import type { DatosAtleta, UsuarioAtleta, UsuarioCoach } from '@/tipos/dominio'; // Tipos de dominio
@@ -34,10 +35,15 @@ vi.mock('@/servicios/revisiones_repositorio', () => ({
 
 vi.mock('@/servicios/hyrox_repositorio', () => ({
     cargar_simulacros_atletas_bd: vi.fn(),
+    cargar_bloques_atletas_bd: vi.fn(),
 }));
 
 vi.mock('@/servicios/mensajes_repositorio', () => ({
     cargar_comunicacion_bd: vi.fn(),
+}));
+
+vi.mock('@/servicios/fotos_repositorio', () => ({
+    cargar_fotos_bd: vi.fn(),
 }));
 
 // VARIABLES
@@ -90,7 +96,9 @@ describe('servicios/coach_sincronizacion', () =>
         vi.mocked(cargar_codigo_vinculo_bd).mockResolvedValue('ABC123');
         vi.mocked(cargar_revisiones_bd).mockResolvedValue(new Map());
         vi.mocked(cargar_simulacros_atletas_bd).mockResolvedValue(new Map());
+        vi.mocked(cargar_fotos_bd).mockResolvedValue(new Map());
         vi.mocked(cargar_comunicacion_bd).mockResolvedValue(null); // Sin lectura: se conserva lo local
+        vi.mocked(cargar_bloques_atletas_bd).mockResolvedValue(new Map());
     });
 
     afterEach(() =>
@@ -227,5 +235,36 @@ describe('servicios/coach_sincronizacion', () =>
 
         expect(await sincronizar_coach()).toBe(true); // El resto de la ficha se carga igual
         expect(atleta_guardado().datos.simulacros).toEqual([simulacro_nube]);
+    });
+
+    it('trae las fotos de avance de la nube y conserva las que había si la lectura falla', async () =>
+    {
+        const foto_nube = { id: '66666666-6666-4666-8666-666666666666', fecha: '2026-11-02', angulo: 'Perfil izquierdo' as const, ruta: `${uuid_atleta}/66666666-6666-4666-8666-666666666666.jpg` }; // Foto en Storage
+        useCuenta.setState({ usuarios: { [correo_coach]: coach_prueba(), [uuid_atleta]: atleta_prueba({}, { fotos: [{ id: 'p1', fecha: '2026-08-01', angulo: 'Frontal', src: '/vieja.png' }] }) } });
+        vi.mocked(cargar_fotos_bd).mockResolvedValue(new Map([[uuid_atleta, [foto_nube]]]));
+
+        expect(await sincronizar_coach()).toBe(true);
+        expect(cargar_fotos_bd).toHaveBeenCalledWith([uuid_atleta]);
+        expect(atleta_guardado().datos.fotos).toEqual([foto_nube]); // La nube reemplaza la copia vieja
+
+        vi.mocked(cargar_fotos_bd).mockResolvedValue(null); // Error de lectura
+
+        expect(await sincronizar_coach()).toBe(true);
+        expect(atleta_guardado().datos.fotos).toEqual([foto_nube]);
+    });
+
+    it('trae los bloques HYROX rápidos al historial y conserva los que había si la lectura falla', async () =>
+    {
+        const bloque_nube = { id: '66666666-6666-4666-8666-666666666666', atleta_id: uuid_atleta, fecha: '2026-11-10', titulo: 'Estaciones', tiempo_seg: 2300, pulso_medio: 162, sensaciones: 8 }; // Bloque de la nube
+        vi.mocked(cargar_bloques_atletas_bd).mockResolvedValue(new Map([[uuid_atleta, [bloque_nube]]]));
+
+        expect(await sincronizar_coach()).toBe(true);
+        expect(cargar_bloques_atletas_bd).toHaveBeenCalledWith([uuid_atleta]);
+        expect(atleta_guardado().datos.historial).toEqual([expect.objectContaining({ tipo: 'HYROX', titulo: 'Estaciones', tiempo_seg: 2300, pulso: 162, duracion_min: 38, id_bloque: bloque_nube.id })]);
+
+        vi.mocked(cargar_bloques_atletas_bd).mockResolvedValue(null); // Error de lectura
+
+        expect(await sincronizar_coach()).toBe(true);
+        expect(atleta_guardado().datos.historial).toEqual([expect.objectContaining({ id_bloque: bloque_nube.id })]);
     });
 });

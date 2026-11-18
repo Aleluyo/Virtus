@@ -7,6 +7,7 @@ export interface EstacionHyrox
     numero: number;
     nombre: string;
     detalle: string;
+    catalogo: string; // Nombre del ejercicio en el catálogo de Supabase (videos de técnica)
     unidad: 'erg' | 'sled' | 'body' | 'carry';
     critica?: boolean;
     metros_erg?: number;
@@ -27,14 +28,14 @@ export interface CargasHyrox
 // VARIABLES
 // Las 8 estaciones en orden de carrera (ST_DEF de legacy)
 export const estaciones_hyrox: readonly EstacionHyrox[] = [
-    { numero: 1, nombre: 'SkiErg 1000m', detalle: 'Ski ergómetro', unidad: 'erg', critica: true, metros_erg: 1000 },
-    { numero: 2, nombre: 'Sled Push 50m', detalle: '152 kg', unidad: 'sled', critica: true, carga: 'sled_push', sled: true },
-    { numero: 3, nombre: 'Sled Pull 50m', detalle: '103 kg', unidad: 'sled', carga: 'sled_pull', sled: true },
-    { numero: 4, nombre: 'Burpee Broad Jumps 80m', detalle: 'Sin peso', unidad: 'body', critica: true },
-    { numero: 5, nombre: 'Remo 1000m', detalle: 'Remo ergómetro', unidad: 'erg', metros_erg: 1000 },
-    { numero: 6, nombre: 'Farmers Carry 200m', detalle: '2 × 24 kg', unidad: 'carry', carga: 'farmers' },
-    { numero: 7, nombre: 'Sandbag Lunges 100m', detalle: '20 kg', unidad: 'carry', carga: 'sandbag' },
-    { numero: 8, nombre: 'Wall Balls 100 reps', detalle: '6 kg', unidad: 'body', carga: 'wall_ball' },
+    { numero: 1, nombre: 'SkiErg 1000m', detalle: 'Ski ergómetro', catalogo: 'SkiErg', unidad: 'erg', critica: true, metros_erg: 1000 },
+    { numero: 2, nombre: 'Sled Push 50m', detalle: '152 kg', catalogo: 'Sled push', unidad: 'sled', critica: true, carga: 'sled_push', sled: true },
+    { numero: 3, nombre: 'Sled Pull 50m', detalle: '103 kg', catalogo: 'Sled pull', unidad: 'sled', carga: 'sled_pull', sled: true },
+    { numero: 4, nombre: 'Burpee Broad Jumps 80m', detalle: 'Sin peso', catalogo: 'Burpee broad jump', unidad: 'body', critica: true },
+    { numero: 5, nombre: 'Remo 1000m', detalle: 'Remo ergómetro', catalogo: 'Remo ergómetro', unidad: 'erg', metros_erg: 1000 },
+    { numero: 6, nombre: 'Farmers Carry 200m', detalle: '2 × 24 kg', catalogo: 'Farmers carry', unidad: 'carry', carga: 'farmers' },
+    { numero: 7, nombre: 'Sandbag Lunges 100m', detalle: '20 kg', catalogo: 'Sandbag lunges', unidad: 'carry', carga: 'sandbag' },
+    { numero: 8, nombre: 'Wall Balls 100 reps', detalle: '6 kg', catalogo: 'Wall balls', unidad: 'body', carga: 'wall_ball' },
 ];
 
 export const categorias_hyrox: readonly CategoriaHyrox[] = ['Open', 'Pro', 'Doubles', 'Relay'];

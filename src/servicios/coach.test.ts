@@ -4,8 +4,8 @@ import { useCuenta } from '@/estado/useCuenta'; // Cuentas y sesión
 import { useNotificacion } from '@/estado/useNotificacion'; // Avisos
 import { guardar_preferencias_bd, marcar_avisos_bd, usuario_id_actual } from '@/servicios/coach_repositorio'; // Persistencia simulada
 import { borrar_nota_bd, enviar_mensaje_bd, guardar_nota_bd, vinculo_activo_bd } from '@/servicios/mensajes_repositorio'; // Mensajes y notas simulados
-import { eliminar_nota_coach, enviar_mensaje, guardar_nota_coach, guardar_preferencias, lista_clientes, marcar_evento_visto, marcar_todo_visto } from './coach'; // Servicio a probar
-import type { DatosAtleta, PreferenciasCoach, UsuarioAtleta, UsuarioCoach } from '@/tipos/dominio'; // Tipos de dominio
+import { cumplimiento_atleta, eliminar_nota_coach, enviar_mensaje, eventos_coach, guardar_nota_coach, guardar_preferencias, lista_clientes, marcar_evento_visto, marcar_todo_visto, resumen_cartera } from './coach'; // Servicio a probar
+import type { DatosAtleta, PreferenciasCoach, SesionHistorial, Simulacro, UsuarioAtleta, UsuarioCoach } from '@/tipos/dominio'; // Tipos de dominio
 
 // SIMULACIÓN
 // El servicio solo habla con el repositorio; Supabase no se toca en las pruebas
@@ -234,5 +234,46 @@ describe('servicios/coach', () =>
             expect(await eliminar_nota_coach(uuid_atleta, id_nota)).toBe(false);
             expect(atleta_guardado().datos.notas_coach).toHaveLength(1);
         });
+    });
+
+    it('avisa al coach del simulacro de la semana, sus estaciones lentas y su Roxzone lenta', () =>
+    {
+        const hoy_val = new Date(2026, 10, 16); // Lunes 16 de noviembre
+        const base_val: Simulacro = { id: 's1', fecha: '2026-10-20', categoria: 'Open', tiempos_estaciones: [268, 135, 142, 225, 275, 88, 192, 290], splits_carrera: [248, 252, 255, 260, 256, 254, 258, 262], tiempos_roxzone: [30, 28, 30, 30, 30, 29, 31, 30], notas: '' }; // Mejor marca previa
+        const nuevo_val: Simulacro = { ...base_val, id: 's2', fecha: '2026-11-14', tiempos_estaciones: [300, 135, 142, 225, 280, 88, 192, 290], tiempos_roxzone: [40, 38, 36, 40, 39, 37, 41, 40] }; // SkiErg +32 s; Remo +5 s no alcanza
+        const atleta_val = atleta_prueba({ disciplina: 'HYROX', datos: { ...datos_vacios(), simulacros: [base_val, nuevo_val] } }); // Atleta HYROX
+        const eventos_val = eventos_coach([atleta_val], preferencias_prueba(), hoy_val); // Avisos
+
+        expect(eventos_val.map((evento_val) => evento_val.id)).toEqual(expect.arrayContaining([`s:${uuid_atleta}:s2`, `a:${uuid_atleta}:s2:1`, `a:${uuid_atleta}:s2:roxzone`]));
+        expect(eventos_val.find((evento_val) => evento_val.id === `s:${uuid_atleta}:s2`)).toMatchObject({ tipo: 'entreno', texto: 'Ana registró un simulacro Open', href: `/coach/atletas/${uuid_atleta}?pestana=hyrox` });
+        expect(eventos_val.find((evento_val) => evento_val.id === `a:${uuid_atleta}:s2:1`)?.detalle).toBe('5:00 vs. 4:28 (+0:32)');
+        expect(eventos_val.some((evento_val) => evento_val.id === `a:${uuid_atleta}:s2:5`)).toBe(false); // Remo solo 5 s más lento
+        expect(eventos_val.some((evento_val) => evento_val.texto.includes('días sin registrar'))).toBe(false); // Los simulacros cuentan como actividad
+    });
+
+    it('avisa del bloque rápido y del bloque parcial, y respeta las preferencias', () =>
+    {
+        const hoy_val = new Date(2026, 10, 16); // Lunes 16 de noviembre
+        const parcial_val: Simulacro = { id: 'p1', fecha: '2026-11-15', categoria: 'Pro', tiempos_estaciones: [268, 0, 142, 0, 0, 0, 0, 0], splits_carrera: [0, 0, 0, 0, 0, 0, 0, 0], tiempos_roxzone: [0, 0, 0, 0, 0, 0, 0, 0], notas: '' }; // Bloque parcial
+        const bloque_val: SesionHistorial = { fecha: '2026-11-13', tipo: 'HYROX', titulo: 'WOD parcial', duracion_min: 38, tiempo_seg: 2300, pulso: 162, sensaciones: 8, id_bloque: 'b1' }; // Bloque rápido de Hoy
+        const atleta_val = atleta_prueba({ disciplina: 'HYROX', datos: { ...datos_vacios(), simulacros: [parcial_val], historial: [bloque_val] } }); // Atleta HYROX
+
+        const eventos_val = eventos_coach([atleta_val], preferencias_prueba(), hoy_val); // Avisos
+
+        expect(eventos_val.find((evento_val) => evento_val.id === `s:${uuid_atleta}:p1`)).toMatchObject({ texto: 'Ana registró un bloque parcial Pro', detalle: '2/8 estaciones · 6:50' });
+        expect(eventos_val.find((evento_val) => evento_val.id === `b:${uuid_atleta}:b1`)).toMatchObject({ texto: 'Ana registró WOD parcial', detalle: '38:20 · 162 lpm' });
+        expect(eventos_coach([atleta_val], preferencias_prueba({ entrenos: false, alertas: false }), hoy_val)).toEqual([]);
+    });
+
+    it('mide el cumplimiento HYROX contra el objetivo y la última actividad con los simulacros', () =>
+    {
+        const hoy_val = new Date(2026, 10, 16); // Lunes 16 de noviembre
+        const simulacro_val: Simulacro = { id: 's1', fecha: '2026-11-10', categoria: 'Open', tiempos_estaciones: [270, 270, 270, 270, 270, 270, 270, 270], splits_carrera: [270, 270, 270, 270, 270, 270, 270, 270], tiempos_roxzone: [60, 60, 60, 60, 60, 60, 60, 60], notas: '' }; // 1:20:00 en total
+        const atleta_val = atleta_prueba({ disciplina: 'HYROX', datos: { ...datos_vacios(), simulacros: [simulacro_val], metas_hyrox: { Open: 4320 } } }); // Objetivo 1:12:00
+
+        expect(cumplimiento_atleta(atleta_val, hoy_val)).toBe(90); // 4320 / 4800
+        expect(cumplimiento_atleta({ ...atleta_val, datos: { ...atleta_val.datos, metas_hyrox: undefined } }, hoy_val)).toBe(94); // Objetivo por defecto 1:15:00
+        expect(cumplimiento_atleta(atleta_val, new Date(2026, 11, 20))).toBeNull(); // Ya pasaron más de 28 días
+        expect(resumen_cartera([atleta_val], hoy_val)[0].ultima).toBe('2026-11-10');
     });
 });

@@ -511,6 +511,50 @@ export type Database = {
           },
         ]
       }
+      bloques_hyrox: {
+        Row: {
+          actualizado_en: string
+          atleta_id: string
+          creado_en: string
+          fecha: string
+          id: string
+          pulso_medio: number | null
+          sensaciones: number | null
+          tiempo_seg: number
+          titulo: string
+        }
+        Insert: {
+          actualizado_en?: string
+          atleta_id: string
+          creado_en?: string
+          fecha?: string
+          id?: string
+          pulso_medio?: number | null
+          sensaciones?: number | null
+          tiempo_seg: number
+          titulo: string
+        }
+        Update: {
+          actualizado_en?: string
+          atleta_id?: string
+          creado_en?: string
+          fecha?: string
+          id?: string
+          pulso_medio?: number | null
+          sensaciones?: number | null
+          tiempo_seg?: number
+          titulo?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bloques_hyrox_atleta_id_fkey"
+            columns: ["atleta_id"]
+            isOneToOne: false
+            referencedRelation: "perfiles_atleta"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       metas_hyrox: {
         Row: {
           actualizado_en: string
@@ -1527,7 +1571,7 @@ export type Database = {
       solicitar_vinculo: { Args: { codigo: string }; Returns: string }
     }
     Enums: {
-      angulo_foto: "frontal" | "lateral" | "espalda"
+      angulo_foto: "frontal" | "perfil_izquierdo" | "perfil_derecho" | "espalda"
       categoria_hyrox: "open" | "pro" | "doubles" | "relay"
       clase_meta: "km" | "carreras" | "tiempo"
       disciplina: "hipertrofia" | "running" | "hyrox"
@@ -1679,7 +1723,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      angulo_foto: ["frontal", "lateral", "espalda"],
+      angulo_foto: ["frontal", "perfil_izquierdo", "perfil_derecho", "espalda"],
       categoria_hyrox: ["open", "pro", "doubles", "relay"],
       clase_meta: ["km", "carreras", "tiempo"],
       disciplina: ["hipertrofia", "running", "hyrox"],

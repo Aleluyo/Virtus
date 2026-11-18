@@ -80,6 +80,7 @@ export interface SesionHistorial
     notas?: string;
     ejercicios?: EjercicioRegistrado[];
     id_carrera?: string;
+    id_bloque?: string; // Id del bloque HYROX rápido en Supabase
     id_sesion?: string; // Id de la sesión de fuerza en Supabase
     pendiente_nube?: boolean; // Guardada en el dispositivo, aún sin subir a Supabase
 }
@@ -193,6 +194,8 @@ export interface NotaCoach
     id: string;
     fecha: string;
     coach: string;
+    coach_id?: string; // Autor en Supabase
+    creado?: string; // Momento exacto, para ordenar las del mismo día
     ejercicio: string | null;
     texto: string;
 }
@@ -218,7 +221,7 @@ export interface VideoTecnica
     retroalimentacion?: string;
     revisado?: string;
     ruta?: string; // Ruta del video en Supabase Storage
-    escenario?: 'Fuerza' | 'Running';
+    escenario?: 'Fuerza' | 'Running' | 'HYROX'; // HYROX: video de una estación; en la base es un video de fuerza de ese ejercicio
     carrera_id?: string | null; // Carrera vinculada a un video de running
 }
 
@@ -232,14 +235,17 @@ export interface Mensaje
 }
 
 // Perfil y progreso
-export type AnguloFoto = 'Frontal' | 'Lateral' | 'Espalda';
+export type AnguloFoto = 'Frontal' | 'Perfil izquierdo' | 'Perfil derecho' | 'Espalda';
 
+// Foto de avance: en la nube vive en Storage (ruta); las de ejemplo o las viejas de este navegador traen src
 export interface FotoProgreso
 {
     id: string;
     fecha: string;
     angulo: AnguloFoto;
-    src: string;
+    ruta?: string; // <atleta_id>/<id>.jpg en el bucket fotos_progreso
+    src?: string; // Imagen de ejemplo o data URL antigua
+    nota?: string;
 }
 
 export interface RegistroPeso

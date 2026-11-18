@@ -14,28 +14,25 @@ import { guardar_perfil_entrenamiento, useAtletaActivo } from '@/servicios/cuent
 import { cambiar_plan_activo } from '@/servicios/entrenamiento'; // Cambio de plan activo
 import { notificar } from '@/estado/useNotificacion'; // Avisos
 import { useHoy } from '@/servicios/fecha_actual'; // Fecha de referencia
-import { quitar_foto_progreso, registrar_medidas, subir_foto_progreso, validar_archivo_imagen } from '@/servicios/perfil'; // Medidas y fotos
+import { registrar_medidas } from '@/servicios/perfil'; // Peso y estatura
 import { calc_racha, plan_atleta } from '@/lib/calculos_entrenamiento'; // Racha y plan semanal
 import { sesiones_de_disciplina } from '@/lib/disciplina'; // Solo la disciplina del atleta
 import { fecha_de_clave, formatear_fecha, sumar_dias } from '@/lib/fechas'; // Fechas
 import { formatear_numero } from '@/lib/formato'; // Formato de números
 import { disciplinas, niveles, objetivos } from '@/datos/plantillas_rutina'; // Opciones del perfil
-import type { AnguloFoto, Disciplina, ModoRutina, Nivel, Objetivo, Usuario } from '@/tipos/dominio'; // Tipos de dominio
+import type { Disciplina, ModoRutina, Nivel, Objetivo, Usuario } from '@/tipos/dominio'; // Tipos de dominio
 
 // VARIABLES
 const opciones_rutina = [['plantilla', 'Plantilla de VIRTUS'], ['propia', 'Personalizar mi plan']] as const; // Modo de rutinas
-const angulos_foto: AnguloFoto[] = ['Frontal', 'Lateral', 'Espalda']; // Ángulos de las fotos
 
 // COMPONENTE PRINCIPAL
-// Perfil del atleta: métricas, pesajes, fotos de progreso y ajustes (athletePerfil de legacy)
+// Perfil del atleta: métricas, pesajes, acceso a Avance y ajustes (athletePerfil de legacy)
 export default function VistaPerfil()
 {
     const atleta_val = useAtletaActivo(); // Atleta con sesión
     const hoy_val = useHoy(); // Fecha de referencia
     const [medidas_val, set_medidas_val] = useState({ peso: '', estatura: '' }); // Nuevo pesaje
     const [error_medidas, set_error_medidas] = useState({ campo: '', mensaje: '' }); // Error de medidas
-    const [angulo_val, set_angulo_val] = useState<AnguloFoto>('Frontal'); // Ángulo de la foto nueva
-    const [error_foto, set_error_foto] = useState(''); // Error de la foto
     const [perfil_val, set_perfil_val] = useState<{ disciplina: Disciplina; nivel: Nivel; objetivo: Objetivo; rutina: ModoRutina } | null>(null); // Cambios de las píldoras
 
     if (!atleta_val)
@@ -80,33 +77,6 @@ export default function VistaPerfil()
 
         void registrar_medidas(peso_val || null, estatura_val);
         set_medidas_val({ peso: '', estatura: '' });
-    }
-
-    // Valida y sube una foto de progreso
-    async function subir_foto(evento_val: React.ChangeEvent<HTMLInputElement>)
-    {
-        const archivo_val = evento_val.target.files?.[0]; // Foto elegida
-        const mensaje_val = archivo_val ? validar_archivo_imagen(archivo_val) : ''; // Error
-
-        set_error_foto(mensaje_val);
-
-        if (!archivo_val || mensaje_val)
-        {
-            evento_val.target.value = '';
-
-            return;
-        }
-
-        try
-        {
-            await subir_foto_progreso(archivo_val, angulo_val);
-        }
-        catch
-        {
-            set_error_foto('No se pudo leer la imagen.');
-        }
-
-        evento_val.target.value = '';
     }
 
     // Cambios extra del formulario de cuenta: disciplina, nivel, objetivo y rutinas
@@ -185,31 +155,12 @@ export default function VistaPerfil()
                         <ul className="weights">{pesos_val.map((pesaje_val) => <li key={pesaje_val.fecha}><span>{formatear_fecha(pesaje_val.fecha)}</span><span>{formatear_numero(pesaje_val.kg, 1)} kg</span></li>)}</ul>
                     </section>
                 </div>
-                <section className="card">
-                    <p className="card-t">Fotos de progreso</p>
-                    <p className="muted small" style={{ margin: '0 0 14px' }}>Súbelas cada pocas semanas. Tu coach las ve en tu ficha.</p>
-                    <div className="row wrap" style={{ marginBottom: 16 }}>
-                        <span className="select-wrap" style={{ minWidth: 150 }}>
-                            <select className="input" id="ph-angle" aria-label="Ángulo de la foto" style={{ height: 38 }} value={angulo_val} onChange={(evento_val) => set_angulo_val(evento_val.target.value as AnguloFoto)}>
-                                {angulos_foto.map((angulo_item) => <option key={angulo_item}>{angulo_item}</option>)}
-                            </select>
-                        </span>
-                        <label className="btn btn-ghost btn-sm photo-btn">Subir foto<input type="file" accept="image/jpeg,image/png,image/webp" id="ph-input" aria-label="Subir foto de progreso" onChange={subir_foto} /></label>
+                <section className="card row between wrap">
+                    <div>
+                        <p className="card-t" style={{ marginBottom: 6 }}>Fotos de avance</p>
+                        <p className="muted small">Ahora viven en su propia sección, con comparador de antes y después.</p>
                     </div>
-                    <p className="form-msg" id="ph-msg" role="status" aria-live="polite">{error_foto}</p>
-                    {atleta.datos.fotos.length ? (
-                        <div className="photos">
-                            {atleta.datos.fotos.slice().sort((a_val, b_val) => b_val.fecha.localeCompare(a_val.fecha)).map((foto_val) => (
-                                <figure key={foto_val.id}>
-                                    {/* Data URL local o imagen de ejemplo; next/image no aporta nada aquí */}
-                                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                                    <img src={foto_val.src} alt={`Foto ${foto_val.angulo.toLowerCase()}`} />
-                                    <figcaption>{foto_val.angulo} ({formatear_fecha(foto_val.fecha)})</figcaption>
-                                    <button type="button" className="link-btn small del" onClick={() => quitar_foto_progreso(foto_val.id)}>Quitar</button>
-                                </figure>
-                            ))}
-                        </div>
-                    ) : <p className="empty" style={{ padding: 0 }}>Aún no has subido fotos.</p>}
+                    <Boton variante="fantasma" chico href="/atleta/avance">Ir a Avance</Boton>
                 </section>
                 <FormularioCuenta usuario={atleta} mutador_extra={guardar_perfil}>
                     <div className="field"><span className="legend">Disciplina principal</span><GrupoPildoras nombre="disciplina" opciones={disciplinas} valor={elecciones_val.disciplina} al_cambiar={(valor_nuevo) => set_perfil_val({ ...elecciones_val, disciplina: valor_nuevo as Disciplina })} /></div>

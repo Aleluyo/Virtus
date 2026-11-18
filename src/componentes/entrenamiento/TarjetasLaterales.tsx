@@ -3,6 +3,7 @@ import BarrasMini from '@/componentes/graficas/BarrasMini'; // Peso por sesión
 import { estimar_1rm, texto_ultima_vez } from '@/lib/calculos_entrenamiento'; // 1RM y "3 × 10 · 80 kg"
 import { formatear_fecha } from '@/lib/fechas'; // Fecha corta
 import { formatear_kg, formatear_numero, iniciales } from '@/lib/formato'; // Formato de texto
+import { ordenar_notas_coach } from '@/servicios/coach'; // Notas recientes primero
 import type { EjercicioBorrador, UsuarioAtleta } from '@/tipos/dominio'; // Tipos de dominio
 
 // TIPOS
@@ -44,7 +45,7 @@ export default function TarjetasLaterales({ atleta, ejercicio }: PropsTarjetasLa
     const video_val = atleta.datos.videos
         .filter((video_item) => video_item.estado === 'Calificado' && video_item.ejercicio === ejercicio.nombre)
         .sort((a_val, b_val) => b_val.fecha.localeCompare(a_val.fecha))[0]; // Revisión de video más reciente
-    const notas_val = (atleta.datos.notas_coach ?? []).slice().sort((a_val, b_val) => b_val.fecha.localeCompare(a_val.fecha) || b_val.id.localeCompare(a_val.id)); // Indicaciones, recientes primero
+    const notas_val = ordenar_notas_coach(atleta.datos.notas_coach ?? []); // Indicaciones, recientes primero
     const nota_ejercicio = notas_val.find((nota_item) => nota_item.ejercicio === ejercicio.nombre); // Indicación de este ejercicio
     const nota_general = notas_val.find((nota_item) => nota_item.ejercicio === null); // Indicación para todo el entrenamiento
     const comentario_video = video_val?.comentarios[0] ? `[${video_val.comentarios[0][0]}] ${video_val.comentarios[0][1]}` : video_val?.retroalimentacion ?? ''; // Primer comentario del video

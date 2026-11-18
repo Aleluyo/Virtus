@@ -21,7 +21,7 @@ export interface DatosVideoNuevo
     peso: number;
     reps: number;
     nota: string;
-    escenario?: 'Fuerza' | 'Running'; // Por defecto, fuerza
+    escenario?: 'Fuerza' | 'Running' | 'HYROX'; // Por defecto, fuerza. HYROX: ejercicio es el nombre de la estación en el catálogo
     carrera_id?: string | null; // Carrera vinculada (running)
 }
 
@@ -132,6 +132,7 @@ export async function enviar_video(atleta: UsuarioAtleta, archivo_val: File, dat
 {
     const escenario_val = datos_val.escenario ?? 'Fuerza'; // Tipo de video
     const es_running = escenario_val === 'Running'; // Sin ejercicio ni peso
+    const es_hyrox = escenario_val === 'HYROX'; // Estación: peso y repeticiones opcionales
     const es_nube = Boolean(atleta.id); // Atleta con cuenta de Supabase
     const id_video = crear_uuid(); // Id de la revisión y del archivo
     let ruta_val: string | null = null; // Ruta en Storage
@@ -177,8 +178,8 @@ export async function enviar_video(atleta: UsuarioAtleta, archivo_val: File, dat
             carrera_id: es_running ? datos_val.carrera_id ?? null : null,
             escenario: es_running ? 'running' : 'fuerza',
             video_ruta: ruta_val,
-            peso_kg: es_running ? null : datos_val.peso,
-            reps: es_running ? null : datos_val.reps,
+            peso_kg: es_running || (es_hyrox && !(datos_val.peso > 0)) ? null : datos_val.peso,
+            reps: es_running || (es_hyrox && !(datos_val.reps > 0)) ? null : datos_val.reps,
             nota: datos_val.nota || null,
         }); // Fila de la revisión
 
@@ -211,7 +212,7 @@ export async function enviar_video(atleta: UsuarioAtleta, archivo_val: File, dat
         visto: true,
         archivo: archivo_val.name,
         ruta: ruta_val ?? undefined,
-        escenario: es_running ? 'Running' : 'Fuerza',
+        escenario: escenario_val,
         carrera_id: es_running ? datos_val.carrera_id ?? null : null,
     }; // Video visible al instante
 

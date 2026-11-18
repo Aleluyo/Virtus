@@ -5,6 +5,7 @@ import { useState } from 'react'; // Categoría elegida
 import clsx from 'clsx'; // Composición de clases condicionales
 import GraficaHistorial from '@/componentes/graficas/GraficaHistorial'; // Tiempos totales
 import GrupoChips from '@/componentes/ui/GrupoChips'; // Categoría
+import NotasCoach from '@/componentes/coaching/NotasCoach'; // Indicaciones por estación
 import { RejillaKpi } from '@/componentes/ui/Kpi'; // Indicadores
 import KpiDashboard from '@/componentes/running/KpiDashboard'; // Indicador del dashboard
 import { datos_categoria, es_completo, estaciones_hechas, promedio_roxzone, rama_reciente, texto_diferencia, texto_km, tiempo_total, volumen_mes } from '@/lib/calculos_hyrox'; // Lógica de HYROX
@@ -12,12 +13,13 @@ import { formatear_fecha, formatear_fecha_anio } from '@/lib/fechas'; // Fechas
 import { formatear_numero, plural } from '@/lib/formato'; // Formato de texto
 import { formatear_tiempo } from '@/lib/formato_tiempo'; // Tiempos
 import { categorias_hyrox, estaciones_hyrox } from '@/datos/estaciones_hyrox'; // Categorías y estaciones
-import type { CategoriaHyrox, UsuarioAtleta } from '@/tipos/dominio'; // Tipos de dominio
+import type { CategoriaHyrox, UsuarioAtleta, UsuarioCoach } from '@/tipos/dominio'; // Tipos de dominio
 
 // TIPOS
 interface PropsPestanaHyrox
 {
     atleta: UsuarioAtleta;
+    coach: UsuarioCoach;
     hoy: Date;
 }
 
@@ -30,7 +32,7 @@ function nombre_corto(nombre_val: string)
 
 // COMPONENTE PRINCIPAL
 // Pestaña HYROX de la ficha: resumen, evolución, estaciones contra su mejor marca y registros (solo lectura)
-export default function PestanaHyrox({ atleta, hoy }: PropsPestanaHyrox)
+export default function PestanaHyrox({ atleta, coach, hoy }: PropsPestanaHyrox)
 {
     const simulacros_val = atleta.datos.simulacros; // Simulacros y bloques del cliente
     const reciente_val = simulacros_val.slice().sort((a_val, b_val) => b_val.fecha.localeCompare(a_val.fecha))[0]?.categoria ?? null; // Categoría del registro más reciente
@@ -102,6 +104,8 @@ export default function PestanaHyrox({ atleta, hoy }: PropsPestanaHyrox)
                     </ul>
                 ) : <p className="empty">Este cliente aún no ha registrado simulacros.</p>}
             </div>
+
+            <NotasCoach atleta={atleta} coach={coach} ejercicios={estaciones_hyrox.map((estacion_val) => estacion_val.nombre)} etiqueta="Estación" ayuda="Las ve en su panel HYROX y junto a cada estación cuando registra un simulacro. La general aparece en todas." ejemplo="Empuja el trineo con pasos cortos y la cadera baja…" />
         </>
     );
 }

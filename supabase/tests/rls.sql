@@ -234,6 +234,7 @@ select pg_temp.debe_fallar($$insert into public.metas_running (atleta_id, clase,
 insert into public.carreras_programadas (atleta_id, fecha, tipo) values ('aaaaaaaa-0000-0000-0000-000000000001', current_date + 3, 'tempo');
 insert into public.fotos_progreso (atleta_id, angulo, foto_ruta) values ('aaaaaaaa-0000-0000-0000-000000000001', 'frontal', 'aaaaaaaa-0000-0000-0000-000000000001/f1.jpg');
 select pg_temp.debe_fallar($$insert into public.fotos_progreso (atleta_id, angulo, foto_ruta) values ('aaaaaaaa-0000-0000-0000-000000000001', 'frontal', 'bbbbbbbb-0000-0000-0000-000000000002/f1.jpg')$$, 'la foto debe estar en la carpeta propia');
+select pg_temp.debe_fallar($$insert into public.fotos_progreso (atleta_id, angulo, foto_ruta) values ('aaaaaaaa-0000-0000-0000-000000000001', 'frontal', 'aaaaaaaa-0000-0000-0000-000000000001/f9.jpg')$$, 'una sola foto por ángulo y día');
 
 select public.crear_simulacro('a6000000-0000-0000-0000-000000000001', current_date, 'open', 'Primer simulacro', array[268, 135, 142, 225, 275, 88, 192, 290], array[248, 252, 255, 260, 256, 254, 258, 262], array[32, 28, 35, 30, 34, 29, 31, 33]);
 select public.crear_simulacro('a6000000-0000-0000-0000-000000000001', current_date, 'open', 'Primer simulacro', array[268, 135, 142, 225, 275, 88, 192, 290], array[248, 252, 255, 260, 256, 254, 258, 262], array[32, 28, 35, 30, 34, 29, 31, 33]);
@@ -280,7 +281,9 @@ select pg_temp.verifica((select count(*) from public.perfiles_atleta) = 1 and (s
     and (select count(*) from public.ejercicios) = 2 and (select count(*) from public.rutinas) = 2, 'C lee técnica e historial de A');
 select pg_temp.verifica((select count(*) from public.records_personales) = 1 and (select count(*) from public.historial_actividades) = 3, 'C ve las vistas de A');
 select pg_temp.verifica((select count(*) from public.metas_running) + (select count(*) from public.carreras_programadas)
-    + (select count(*) from public.fotos_progreso) + (select count(*) from public.escaneos) = 0, 'C no ve metas, calendario, fotos ni escaneos de A');
+    + (select count(*) from public.escaneos) = 0, 'C no ve metas, calendario ni escaneos de A');
+select pg_temp.verifica((select count(*) from public.fotos_progreso) = 1, 'C ve las fotos de avance de A');
+select pg_temp.verifica(pg_temp.filas($$update public.fotos_progreso set nota = 'x'$$) = 0 and pg_temp.filas($$delete from public.fotos_progreso$$) = 0, 'C no edita ni borra las fotos de A');
 select pg_temp.verifica(pg_temp.filas($$update public.carreras set distancia_km = 5$$) = 1 and pg_temp.filas($$delete from public.series$$) = 0, 'C corrige las carreras de A, pero no edita ni borra su fuerza');
 select pg_temp.debe_fallar($$update public.carreras set atleta_id = 'bbbbbbbb-0000-0000-0000-000000000002'$$, 'C no pasa una carrera de A a otro atleta');
 select pg_temp.verifica((select count(*) from public.borradores_sesion) = 0, 'C no ve el borrador de A');
@@ -320,7 +323,12 @@ update public.revisiones set estado = 'revisada', calificacion = 4, retroaliment
 select pg_temp.verifica((select revisada_en is not null from public.revisiones), 'C califica y se registra revisada_en');
 select pg_temp.debe_fallar($$update public.revisiones set nota = 'x'$$, 'el coach no edita la nota del atleta');
 insert into public.revisiones_comentarios (revision_id, autor_id, segundo, texto) values ('a7000000-0000-0000-0000-000000000001', 'cccccccc-0000-0000-0000-000000000003', 3, 'Rodillas hacia fuera');
-select pg_temp.verifica((select count(*) from storage.objects) = 1 and (select bucket_id from storage.objects) = 'videos_tecnica', 'C ve el video de la revisión, pero no las fotos de A');
+select pg_temp.verifica((select count(*) from storage.objects) = 2, 'C ve el video de la revisión y las fotos de avance de A');
+
+select pg_temp.como('dddddddd-0000-0000-0000-000000000004');
+select pg_temp.verifica((select count(*) from storage.objects) + (select count(*) from public.fotos_progreso) = 0, 'D no ve las fotos de A (ni la fila ni el archivo)');
+
+select pg_temp.como('cccccccc-0000-0000-0000-000000000003');
 
 select pg_temp.como('aaaaaaaa-0000-0000-0000-000000000001');
 select pg_temp.verifica((select count(*) from public.revisiones_comentarios) = 1, 'A lee los comentarios de su coach');

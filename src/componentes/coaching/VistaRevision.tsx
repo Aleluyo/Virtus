@@ -14,6 +14,7 @@ import { href_ficha } from '@/servicios/coach'; // Enlace a la ficha
 import { useUsuarios } from '@/servicios/cuenta'; // Cuentas
 import { calificar_video, useUrlVideo } from '@/servicios/revisiones'; // Revisión y video
 import { texto_ritmo } from '@/lib/calculos_running'; // Ritmo de la carrera
+import { estacion_de_catalogo, mejor_tiempo_estacion } from '@/lib/calculos_hyrox'; // Estación del video y su mejor tiempo
 import { formatear_fecha } from '@/lib/fechas'; // Fechas
 import { formatear_kg, formatear_numero } from '@/lib/formato'; // Formato de números
 import { formatear_tiempo, parsear_tiempo } from '@/lib/formato_tiempo'; // Segundos a m:ss
@@ -132,7 +133,7 @@ function RevisionVideo({ atleta, video }: PropsFormularios)
                         : video.imagen ? <img src={video.imagen} alt={`Fotograma del video de ${atleta.nombre}`} /> : <span className="rv-empty">Video de ejemplo sin archivo</span>}
                 </div>
                 <RejillaKpi columnas={3} style={{ marginTop: 16 }}>
-                    <div className="stat"><span>{es_running ? 'Carrera' : 'Ejercicio'}</span><b style={{ fontSize: 18, lineHeight: 1.2 }}>{video.ejercicio}</b></div>
+                    <div className="stat"><span>{es_running ? 'Carrera' : video.escenario === 'HYROX' ? 'Estación HYROX' : 'Ejercicio'}</span><b style={{ fontSize: 18, lineHeight: 1.2 }}>{video.ejercicio}</b></div>
                     {es_running ? (
                         <>
                             <Kpi etiqueta="Distancia" valor={carrera_val ? formatear_numero(carrera_val.km, 2) : '—'} unidad="km" />
@@ -207,6 +208,19 @@ export default function VistaRevision({ id_revision }: PropsVistaRevision)
 
     const sesiones_val = atleta_val.datos.historial.slice().sort((a_val, b_val) => b_val.fecha.localeCompare(a_val.fecha)).slice(0, 5); // Últimas sesiones
     const record_val = atleta_val.datos.records.find((item_val) => item_val.nombre === video_val.ejercicio); // Mejor marca del ejercicio
+    const estacion_val = video_val.escenario === 'HYROX' ? estacion_de_catalogo(video_val.ejercicio) : undefined; // Estación del video
+    const mejor_estacion = estacion_val ? mejor_tiempo_estacion(atleta_val.datos.simulacros, estacion_val) : null; // Mejor tiempo en esa estación
+    const pestana_ficha = video_val.escenario === 'Running' ? 'running' : estacion_val ? 'hyrox' : 'rutina'; // Pestaña relacionada de la ficha
+    let texto_historial: React.ReactNode = record_val ? <>Mejor marca en {video_val.ejercicio}: <b style={{ color: 'var(--color-texto)' }}>{formatear_kg(record_val.valor)}</b></> : `Sin marca registrada en ${video_val.ejercicio}.`; // Contexto del ejercicio
+
+    if (video_val.escenario === 'Running')
+    {
+        texto_historial = <>Carreras registradas: <b style={{ color: 'var(--color-texto)' }}>{atleta_val.datos.carreras.length}</b></>;
+    }
+    else if (estacion_val)
+    {
+        texto_historial = mejor_estacion != null ? <>Mejor tiempo en {estacion_val.nombre}: <b style={{ color: 'var(--color-texto)' }}>{formatear_tiempo(mejor_estacion)}</b> · {atleta_val.datos.simulacros.length} registros HYROX</> : `Aún no registra ${estacion_val.nombre} en un simulacro.`;
+    }
 
     return (
         <>
@@ -223,13 +237,11 @@ export default function VistaRevision({ id_revision }: PropsVistaRevision)
                         <p className="card-t">Historial de {atleta_val.nombre.split(' ')[0]}</p>
                         <div className="profile-tags" style={{ margin: '0 0 16px' }}><span className="tag neon">{atleta_val.disciplina}</span><span className="tag">{atleta_val.nivel}</span><span className="tag">{atleta_val.objetivo}</span></div>
                         <p className="muted small" style={{ marginBottom: 16 }}>
-                            {video_val.escenario === 'Running'
-                                ? <>Carreras registradas: <b style={{ color: 'var(--color-texto)' }}>{atleta_val.datos.carreras.length}</b></>
-                                : record_val ? <>Mejor marca en {video_val.ejercicio}: <b style={{ color: 'var(--color-texto)' }}>{formatear_kg(record_val.valor)}</b></> : `Sin marca registrada en ${video_val.ejercicio}.`}
+                            {texto_historial}
                         </p>
                         <p className="card-t" style={{ margin: '0 0 4px' }}>Últimas sesiones</p>
                         {sesiones_val.length ? <ul className="list">{sesiones_val.map((sesion_val) => <FilaHistorial key={sesion_val.fecha + sesion_val.titulo} sesion={sesion_val} />)}</ul> : <p className="empty">Sin sesiones.</p>}
-                        <Link className="btn btn-ghost btn-sm" href={href_ficha(atleta_val, video_val.escenario === 'Running' ? 'running' : 'rutina')} style={{ marginTop: 16 }}>Ver ficha completa</Link>
+                        <Link className="btn btn-ghost btn-sm" href={href_ficha(atleta_val, pestana_ficha)} style={{ marginTop: 16 }}>Ver ficha completa</Link>
                     </section>
                 </aside>
             </div>
