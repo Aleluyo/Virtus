@@ -213,7 +213,7 @@ export function eventos_coach(clientes_val: UsuarioAtleta[], preferencias_val: P
 
             if (dias_val >= preferencias_val.inactividad)
             {
-                eventos_val.push({ id: `i:${atleta_val.correo}:${hoy_clave}`, tipo: 'alerta', fecha: hoy_clave, atleta: atleta_val, texto: `${nombre_corto} lleva ${dias_val} días sin registrar`, detalle: 'Sin actividad reciente', href: href_ficha(atleta_val, 'rutina') });
+                eventos_val.push({ id: `i:${atleta_val.correo}:${hoy_clave}`, tipo: 'alerta', fecha: hoy_clave, atleta: atleta_val, texto: `${nombre_corto} lleva ${dias_val} días sin registrar`, detalle: 'Sin actividad reciente', href: href_ficha(atleta_val, atleta_val.disciplina === 'Running' ? 'running' : 'rutina') }); // El atleta de Running abre su pestaña; no tiene "Rutina y Pesos"
             }
         }
 

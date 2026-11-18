@@ -230,8 +230,10 @@ export default function FichaAtleta({ atleta, coach, hoy }: PropsFichaAtleta)
     const parametros_val = useSearchParams(); // Pestaña y sesión
     const pestana_param = parametros_val.get('pestana'); // Pestaña pedida
     const es_hyrox = atleta.disciplina === 'HYROX'; // HYROX como disciplina principal
+    const es_running = atleta.disciplina === 'Running'; // Running como disciplina principal
     const con_hyrox = es_hyrox || atleta.datos.simulacros.length > 0; // O con registros de HYROX
-    const pestanas_val: readonly (readonly [string, string])[] = es_hyrox ? pestanas_hyrox : [pestanas_ficha[0], ...(atleta.disciplina === 'Running' ? [pestana_running] : []), ...(con_hyrox ? [pestana_hyrox] : []), ...pestanas_ficha.slice(1)]; // Running y HYROX suman su pestaña
+    // Running y HYROX suman su pestaña; el atleta de Running no lleva "Rutina y Pesos" de fuerza
+    const pestanas_val: readonly (readonly [string, string])[] = (es_hyrox ? pestanas_hyrox : [pestanas_ficha[0], ...(es_running ? [pestana_running] : []), ...(con_hyrox ? [pestana_hyrox] : []), ...pestanas_ficha.slice(1)]).filter(([clave_val]) => !(es_running && clave_val === 'rutina'));
     const pestana_val = pestanas_val.some(([clave_val]) => clave_val === pestana_param) ? pestana_param : pestanas_val[0][0]; // Pestaña activa
     const mes_val = Math.max(1, Math.floor(dias_entre(fecha_de_clave(atleta.creado), hoy) / 30) + 1); // Mes del plan
 

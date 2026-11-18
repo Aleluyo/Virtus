@@ -1,7 +1,7 @@
 // IMPORTACIONES
 import { describe, expect, it } from 'vitest'; // Pruebas unitarias
 import { cuenta_atleta, inicio_atleta, ruta_permitida, sesiones_de_disciplina } from './disciplina'; // Funciones a probar
-import { navegacion_por_disciplina } from '@/datos/navegacion'; // Menú por disciplina
+import { navegacion_por_disciplina, navegacion_running } from '@/datos/navegacion'; // Menú por disciplina y dashboard Running
 import type { SesionHistorial } from '@/tipos/dominio'; // Sesión del historial
 
 // VARIABLES
@@ -42,5 +42,10 @@ describe('disciplina', () =>
         expect(navegacion_por_disciplina.HYROX.map((seccion_val) => seccion_val.etiqueta)).toEqual(['HYROX', 'Historial', 'Récords', 'Avance', 'Coach', 'Perfil']);
         expect(sesiones_de_disciplina(historial_val, 'Hipertrofia').map((sesion_val) => sesion_val.tipo)).toEqual(['Fuerza']);
         expect(sesiones_de_disciplina(historial_val, 'Running').map((sesion_val) => sesion_val.tipo)).toEqual(['Running']);
+    });
+
+    it('el dashboard de Running lleva a Avance', () =>
+    {
+        expect(navegacion_running.some((seccion_val) => seccion_val.href === '/atleta/avance')).toBe(true);
     });
 });

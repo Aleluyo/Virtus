@@ -236,6 +236,15 @@ describe('servicios/coach', () =>
         });
     });
 
+    it('la inactividad de un atleta de Running abre su pestaña de Running', () =>
+    {
+        const hoy_val = new Date(2026, 10, 16); // Lunes 16 de noviembre
+        const atleta_val = atleta_prueba({ disciplina: 'Running' }); // Sin actividad registrada
+        const evento_val = eventos_coach([atleta_val], preferencias_prueba({ videos: false, entrenos: false, fotos: false }), hoy_val).find((item_val) => item_val.id === `i:${uuid_atleta}:2026-11-16`); // Aviso de inactividad
+
+        expect(evento_val?.href).toBe(`/coach/atletas/${uuid_atleta}?pestana=running`); // Su ficha no tiene "Rutina y Pesos"
+    });
+
     it('avisa al coach del simulacro de la semana, sus estaciones lentas y su Roxzone lenta', () =>
     {
         const hoy_val = new Date(2026, 10, 16); // Lunes 16 de noviembre

@@ -32,6 +32,7 @@ export const navegacion_running: SeccionNavegacion[] = [
     { href: '/atleta/running/bitacora', etiqueta: 'Bitácora' },
     { href: '/atleta/running/objetivos', etiqueta: 'Objetivos' },
     { href: '/atleta/running/analisis', etiqueta: 'Análisis' },
+    { href: '/atleta/avance', etiqueta: 'Avance', separador_antes: true }, // Fotos de progreso y peso (sección de la cuenta)
 ];
 
 // Secciones del dashboard HYROX
