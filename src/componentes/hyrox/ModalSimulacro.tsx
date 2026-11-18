@@ -2,15 +2,15 @@
 
 // IMPORTACIONES
 import { useState } from 'react'; // Campos del formulario
-import clsx from 'clsx'; // Composición de clases condicionales
 import CampoFormulario, { Selector } from '@/componentes/ui/CampoFormulario'; // Campos
 import GrupoPildoras from '@/componentes/ui/GrupoPildoras'; // Simulacro completo o bloque parcial
 import ModalDashboard from '@/componentes/running/ModalDashboard'; // Modal del dashboard
+import { TarjetaCarrera, TarjetaEstacion, segundos_de } from '@/componentes/hyrox/TarjetasRegistro'; // Tarjetas de estación y carrera
 import { notificar } from '@/estado/useNotificacion'; // Avisos
 import { editar_simulacro, guardar_simulacro } from '@/servicios/hyrox'; // Guardado del simulacro
 import { detalle_estacion, es_completo } from '@/lib/calculos_hyrox'; // Completo o parcial y peso de cada estación
 import { clave_fecha } from '@/lib/fechas'; // Fechas
-import { formatear_ritmo, formatear_tiempo, parsear_tiempo, rellenar_2 } from '@/lib/formato_tiempo'; // Tiempos
+import { formatear_ritmo, formatear_tiempo, parsear_tiempo } from '@/lib/formato_tiempo'; // Tiempos
 import { categorias_hyrox, estaciones_hyrox, ramas_hyrox } from '@/datos/estaciones_hyrox'; // Estaciones, categorías y ramas
 import { ultima_nota } from '@/lib/notas_coach'; // Indicación del coach por estación
 import type { CategoriaHyrox, NotaCoach, RamaHyrox, Simulacro } from '@/tipos/dominio'; // Tipos de dominio
@@ -72,6 +72,24 @@ export default function ModalSimulacro({ categoria, rama, ultimo, editando, nota
     function cambiar_lista(set_lista: React.Dispatch<React.SetStateAction<string[]>>, indice_val: number, valor_val: string)
     {
         set_lista((lista_val) => lista_val.map((item_val, posicion_val) => (posicion_val === indice_val ? valor_val : item_val)));
+    }
+
+    // Ritmo medio de los km capturados y Roxzone total; null si no hay ninguno
+    const ritmos_val = splits_val.map(segundos_de).filter((segundos_val): segundos_val is number => segundos_val !== null); // Splits válidos
+    const ritmo_medio = ritmos_val.length ? Math.round(ritmos_val.reduce((suma_val, segundos_val) => suma_val + segundos_val, 0) / ritmos_val.length) : null; // Ritmo medio por km
+    const transiciones_val = roxzone_val.map((texto_val) => parseInt(texto_val)).filter((segundos_val) => Number.isFinite(segundos_val) && segundos_val > 0); // Transiciones válidas
+    const roxzone_total = transiciones_val.length ? transiciones_val.reduce((suma_val, segundos_val) => suma_val + segundos_val, 0) : null; // Roxzone total
+
+    // Aplica el mismo ritmo a los 8 km; sin ritmo los vacía
+    function aplicar_ritmo(segundos_val: number | null)
+    {
+        set_splits_val(ocho_val.map(() => (segundos_val ? formatear_ritmo(segundos_val) : '')));
+    }
+
+    // Reparte el Roxzone total entre las 8 transiciones (el resto, un segundo a las primeras); sin total las vacía
+    function repartir_roxzone(segundos_val: number | null)
+    {
+        set_roxzone_val(ocho_val.map((indice_val) => (segundos_val ? String(Math.floor(segundos_val / 8) + (indice_val < segundos_val % 8 ? 1 : 0)) : '')));
     }
 
     // Cambia entre simulacro completo y bloque parcial. En un registro nuevo el bloque empieza vacío
@@ -146,6 +164,7 @@ export default function ModalSimulacro({ categoria, rama, ultimo, editando, nota
             antetitulo={editando ? 'HYROX · Edición' : 'HYROX · Registro'}
             titulo={editando ? (parcial_val ? 'Editar Bloque' : 'Editar Simulacro') : 'Registrar Bloque / Simulacro'}
             clase_zona="zona-hyrox"
+            ancho_maximo={900}
             al_cerrar={al_cerrar}
             al_enviar={manejar_guardar}
             pie={<><button type="button" className="btn btn-ghost" data-cerrar>Cancelar</button><button type="submit" className="btn btn-primary" disabled={guardando_val}>{guardando_val ? 'Guardando…' : editando ? 'Guardar cambios' : parcial_val ? 'Guardar Bloque' : 'Guardar Simulacro'}</button></>}
@@ -164,48 +183,51 @@ export default function ModalSimulacro({ categoria, rama, ultimo, editando, nota
                 <div role="group" aria-label="Rama" style={{ marginTop: 12 }}><GrupoPildoras nombre="rama" opciones={ramas_hyrox} valor={rama_val} al_cambiar={(valor_nuevo) => set_rama_val(valor_nuevo as RamaHyrox)} /></div>
             </div>
             <div className="modal-sec">
-                <div className="modal-sec-title">{parcial_val ? 'Tiempos por estación (mm:ss) · deja vacías las que no hiciste' : 'Tiempos por estación (mm:ss)'}</div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
+                <div className="modal-sec-title">Carrera y Roxzone</div>
+                <TarjetaCarrera ritmo={ritmo_medio} roxzone={roxzone_total} al_cambiar_ritmo={aplicar_ritmo} al_cambiar_roxzone={repartir_roxzone} />
+            </div>
+            <div className="modal-sec">
+                <div className="modal-sec-title">{parcial_val ? 'Tiempos por estación · deja en 0:00 las que no hiciste' : 'Tiempos por estación'}</div>
+                <div className="reg-lista">
                     {estaciones_hyrox.map((estacion_val, indice_val) => (
-                        <div key={estacion_val.numero} className="st-row">
-                            <span className="st-row-num">{rellenar_2(estacion_val.numero)}</span>
-                            <div style={{ flex: 1 }}><div className="st-row-name">{estacion_val.nombre}</div><div className="st-row-sub">{detalle_estacion(estacion_val, categoria_val, rama_val)}</div>{ultima_nota(notas, estacion_val.nombre) ? <div className="st-row-sub" style={{ color: 'var(--accent-lime)' }}>Coach: {ultima_nota(notas, estacion_val.nombre)!.texto}</div> : null}</div>
-                            <input
-                                className={clsx('st-row-input', invalidas_val[indice_val] && 'is-invalid')}
-                                type="text"
-                                inputMode="decimal"
-                                placeholder={texto_tramo(base_val?.tiempos_estaciones[indice_val], formatear_tiempo) || 'mm:ss'}
-                                value={estaciones_val[indice_val]}
-                                aria-label={estacion_val.nombre}
-                                aria-invalid={invalidas_val[indice_val] || undefined}
-                                onChange={(evento) => cambiar_lista(set_estaciones_val, indice_val, evento.target.value)}
-                            />
-                        </div>
+                        <TarjetaEstacion
+                            key={estacion_val.numero}
+                            numero={estacion_val.numero}
+                            nombre={estacion_val.nombre}
+                            detalle={detalle_estacion(estacion_val, categoria_val, rama_val)}
+                            nota_coach={ultima_nota(notas, estacion_val.nombre)?.texto}
+                            texto={estaciones_val[indice_val]}
+                            invalido={invalidas_val[indice_val]}
+                            al_cambiar={(texto_val) => cambiar_lista(set_estaciones_val, indice_val, texto_val)}
+                        />
                     ))}
                 </div>
             </div>
-            <div className="modal-sec">
-                <div className="modal-sec-title">Splits de carrera (mm:ss por km intercalado)</div>
-                <div className="splits-grid">
-                    {ocho_val.map((indice_val) => (
-                        <div key={indice_val} className="split-field">
-                            <span>km {indice_val + 1}</span>
-                            <input className="split-input" type="text" inputMode="decimal" placeholder={texto_tramo(base_val?.splits_carrera[indice_val], formatear_ritmo) || '4:12'} value={splits_val[indice_val]} aria-label={`Split km ${indice_val + 1}`} onChange={(evento) => cambiar_lista(set_splits_val, indice_val, evento.target.value)} />
-                        </div>
-                    ))}
+            <details className="modal-sec reg-detalle">
+                <summary className="modal-sec-title">Detalle por km y transición</summary>
+                <div className="modal-sec">
+                    <div className="modal-sec-title">Splits de carrera (mm:ss por km intercalado)</div>
+                    <div className="splits-grid">
+                        {ocho_val.map((indice_val) => (
+                            <div key={indice_val} className="split-field">
+                                <span>km {indice_val + 1}</span>
+                                <input className="split-input" type="text" inputMode="decimal" placeholder={texto_tramo(base_val?.splits_carrera[indice_val], formatear_ritmo) || '4:12'} value={splits_val[indice_val]} aria-label={`Split km ${indice_val + 1}`} onChange={(evento) => cambiar_lista(set_splits_val, indice_val, evento.target.value)} />
+                            </div>
+                        ))}
+                    </div>
                 </div>
-            </div>
-            <div className="modal-sec">
-                <div className="modal-sec-title">Roxzone por transición (segundos)</div>
-                <div className="splits-grid">
-                    {ocho_val.map((indice_val) => (
-                        <div key={indice_val} className="split-field">
-                            <span>Tx {indice_val + 1}</span>
-                            <input className="split-input" type="number" inputMode="numeric" min={5} max={180} placeholder={texto_tramo(base_val?.tiempos_roxzone[indice_val], String) || '32'} value={roxzone_val[indice_val]} aria-label={`Roxzone transición ${indice_val + 1}`} onChange={(evento) => cambiar_lista(set_roxzone_val, indice_val, evento.target.value)} />
-                        </div>
-                    ))}
+                <div className="modal-sec">
+                    <div className="modal-sec-title">Roxzone por transición (segundos)</div>
+                    <div className="splits-grid">
+                        {ocho_val.map((indice_val) => (
+                            <div key={indice_val} className="split-field">
+                                <span>Tx {indice_val + 1}</span>
+                                <input className="split-input" type="number" inputMode="numeric" min={5} max={180} placeholder={texto_tramo(base_val?.tiempos_roxzone[indice_val], String) || '32'} value={roxzone_val[indice_val]} aria-label={`Roxzone transición ${indice_val + 1}`} onChange={(evento) => cambiar_lista(set_roxzone_val, indice_val, evento.target.value)} />
+                            </div>
+                        ))}
+                    </div>
                 </div>
-            </div>
+            </details>
             <CampoFormulario etiqueta="Notas" style={{ marginBottom: 4 }}>
                 <textarea className="input" rows={2} style={{ height: 'auto', padding: '10px 14px', resize: 'vertical' }} placeholder="Sensaciones, condiciones, equipo..." value={notas_val} onChange={(evento) => set_notas_val(evento.target.value)} />
             </CampoFormulario>
