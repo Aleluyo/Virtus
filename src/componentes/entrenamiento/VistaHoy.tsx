@@ -72,7 +72,7 @@ function SemanaMini({ atleta, hoy }: { atleta: UsuarioAtleta; hoy: Date })
 
                 return (
                     <div key={indice_val} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, fontSize: 13, color: es_hoy ? 'var(--color-texto)' : 'var(--color-texto-tenue)', fontWeight: es_hoy ? 600 : 400 }}>
-                        <span style={{ width: '100%', maxWidth: 34, aspectRatio: 1, borderRadius: '50%', border: `2px solid ${hecho_val || es_hoy ? 'var(--color-acento)' : 'var(--color-borde)'}`, background: hecho_val ? 'var(--color-acento)' : 'transparent', borderStyle: descanso_val && !hecho_val ? 'dashed' : 'solid' }} />
+                        <span style={{ width: '100%', maxWidth: 34, aspectRatio: 1, borderRadius: '50%', borderWidth: 2, borderColor: hecho_val || es_hoy ? 'var(--color-acento)' : 'var(--color-borde)', background: hecho_val ? 'var(--color-acento)' : 'transparent', borderStyle: descanso_val && !hecho_val ? 'dashed' : 'solid' }} />
                         {letra_val}
                     </div>
                 );

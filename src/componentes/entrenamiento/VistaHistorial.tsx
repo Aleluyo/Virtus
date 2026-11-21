@@ -15,6 +15,13 @@ import { cambio_volumen } from '@/lib/calculos_entrenamiento'; // Volumen contra
 import { clave_fecha, fecha_de_clave, lunes_de } from '@/lib/fechas'; // Semanas
 import type { SesionHistorial } from '@/tipos/dominio'; // Sesión del historial
 
+// FUNCIONES
+// Fecha del lunes en texto: "16 de noviembre"
+function formatear_semana(clave_val: string)
+{
+    return fecha_de_clave(clave_val).toLocaleDateString('es-MX', { day: 'numeric', month: 'long' });
+}
+
 // COMPONENTE PRINCIPAL
 // Sesiones de la disciplina del atleta, de la más reciente a la más antigua (VIEWS.historial de legacy)
 export default function VistaHistorial()
@@ -90,10 +97,4 @@ export default function VistaHistorial()
             ) : <div className="card"><EstadoVacio>Aún no registras sesiones de {atleta_val.disciplina}.</EstadoVacio></div>}
         </>
     );
-}
-
-// "16 de noviembre"
-function formatear_semana(clave_val: string)
-{
-    return fecha_de_clave(clave_val).toLocaleDateString('es-MX', { day: 'numeric', month: 'long' });
 }

@@ -409,6 +409,10 @@
 .zona-app .ex-card h3 { margin:0;font-size:16px;font-weight:600;line-height:1.25 }
 .zona-app .ex-card .btn { margin-top:auto }
 .zona-app .ex-img { aspect-ratio:16/10;border-radius:10px;background:var(--color-fondo);border:1px solid var(--color-borde);display:flex;align-items:center;justify-content:center }
+.zona-app button.ex-img { width:100%;padding:4px;cursor:pointer;color:inherit;font:inherit;transition:border-color .2s var(--ease) }
+.zona-app button.ex-img:hover, .zona-app .ex-img[aria-pressed="true"] { border-color:var(--color-acento) }
+.zona-app button.ex-img:focus-visible { outline:2px solid var(--color-acento);outline-offset:2px }
+.zona-app .ex-img .fig-estacion { height:100%;width:auto;max-width:100% }
 .zona-app .how-h { margin:0 0 20px;font-family:var(--font-titulo);font-variation-settings:"wdth" 125;font-weight:700;font-size:24px;line-height:1.15 }
 .zona-app .how-steps { gap:14px }
 .zona-app .how-grid { display:grid;grid-template-columns:240px minmax(0,1fr);gap:28px;align-items:center }

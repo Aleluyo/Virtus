@@ -16,7 +16,7 @@ export interface PoseFigura
     pierna_b: Extremidad;
 }
 
-export type Musculo = 'muslo' | 'pantorrilla' | 'brazo' | 'antebrazo' | 'torso';
+export type Musculo = 'muslo' | 'pantorrilla' | 'brazo' | 'antebrazo' | 'torso' | 'gluteo' | 'deltoide' | 'pecho' | 'espalda'; // torso = core completo; pecho y espalda son su frente y su parte trasera
 
 export interface Figura
 {

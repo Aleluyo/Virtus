@@ -12,7 +12,7 @@ import { agregar_ejercicio_escaner, useBorradorActual } from '@/servicios/entren
 import { validar_archivo_imagen } from '@/servicios/perfil'; // Validación de imagen
 import { identificar_maquina_con_ia, maquina_del_resultado } from '@/servicios/escaner_ia'; // Identificación con Gemini Flash
 import { maquinas, type Maquina } from '@/datos/maquinas'; // Catálogo y forma de la máquina
-import { figura_de_maquina } from '@/datos/figuras_maquinas'; // Figura de la máquina o de la más parecida
+import { figura_de_ejercicio } from '@/datos/figuras_maquinas'; // Figura animada de cada ejercicio
 
 // TIPOS
 type EstadoEscaneo = 'espera' | 'analizando' | 'desconocida' | 'listo';
@@ -26,10 +26,11 @@ interface Escaneo
     error: string;
     manual: boolean;
     corrigiendo: boolean;
+    ejercicio: number; // Ejercicio cuya técnica se anima
 }
 
 // VARIABLES
-const escaneo_inicial: Escaneo = { estado: 'espera', url: null, maquina: null, confianza: 0, error: '', manual: false, corrigiendo: false }; // Sin foto
+const escaneo_inicial: Escaneo = { estado: 'espera', url: null, maquina: null, confianza: 0, error: '', manual: false, corrigiendo: false, ejercicio: 0 }; // Sin foto
 
 // FUNCIONES
 // Selector para elegir la máquina a mano
@@ -62,8 +63,7 @@ export default function VistaEscaner()
     const atleta = atleta_val; // Atleta no nulo
     const borrador = borrador_val; // Borrador no nulo
     const maquina_val = escaneo_val.maquina; // Máquina detectada (del catálogo o generada por la IA)
-    const figura_val = maquina_val ? figura_de_maquina(maquina_val.nombre) : null; // Del catálogo o, si la generó la IA, la del movimiento más parecido
-    const ejercicio_figura = maquina_val?.ejercicios[0]?.nombre ?? figura_val?.ejercicio ?? ''; // Ejercicio principal de la máquina detectada
+    const figura_val = maquina_val ? figura_de_ejercicio(maquina_val.ejercicios[escaneo_val.ejercicio], maquina_val) : null; // Técnica del ejercicio elegido
     const con_consejos = escaneo_val.estado === 'espera' || escaneo_val.estado === 'desconocida'; // Mostrar consejos
 
     // Valida la foto y analiza la máquina con Gemini Flash
@@ -148,7 +148,7 @@ export default function VistaEscaner()
             return;
         }
 
-        set_escaneo_val({ ...escaneo_val, maquina: maquina_elegida, manual: true, corrigiendo: false, estado: 'listo', error: '' });
+        set_escaneo_val({ ...escaneo_val, maquina: maquina_elegida, manual: true, corrigiendo: false, estado: 'listo', error: '', ejercicio: 0 });
     }
 
     // Panel derecho del encabezado según el estado
@@ -250,7 +250,10 @@ export default function VistaEscaner()
                                 <div className="ex-cards">
                                     {maquina_val.ejercicios.map((ejercicio_val, indice_val) => (
                                         <article key={`${ejercicio_val.nombre}-${indice_val}`} className="ex-card">
-                                            <div className="ex-img" aria-hidden="true"><svg viewBox="0 0 32 32" width="34" height="34" fill="none" stroke="#A3A3A3" strokeWidth="1.6" aria-hidden="true"><path d="M5 12v8M9 9v14M23 9v14M27 12v8M9 16h14" /></svg></div>
+                                            {/* Miniatura fija del ejercicio; al tocarla se anima su técnica en "Cómo usar" */}
+                                            <button type="button" className="ex-img" title="Ver técnica" aria-pressed={indice_val === escaneo_val.ejercicio} aria-label={`Ver técnica: ${ejercicio_val.nombre}`} onClick={() => set_escaneo_val({ ...escaneo_val, ejercicio: indice_val })}>
+                                                <FiguraMaquina datos={figura_de_ejercicio(ejercicio_val, maquina_val)} pose_fija={1} />
+                                            </button>
                                             <h3>{ejercicio_val.nombre}</h3>
                                             <div className="tags"><span className="tag">{ejercicio_val.series} × {ejercicio_val.reps}</span><span className="tag">{ejercicio_val.musculo}</span></div>
                                             <Boton variante="fantasma" chico ancho_completo onClick={() => agregar_ejercicio_escaner(atleta, borrador, ejercicio_val)}>+ Agregar a mi sesión</Boton>
@@ -260,11 +263,11 @@ export default function VistaEscaner()
                             </div>
                             <section className="card">
                                 <h2 className="how-h">Cómo usar {maquina_val.uso}</h2>
-                                <div className={figura_val ? 'how-grid' : undefined}>
+                                <div className="how-grid">
                                     {figura_val ? (
                                         <figure className="how-fig">
-                                            <FiguraMaquina datos={{ ...figura_val, ejercicio: ejercicio_figura }} />
-                                            <figcaption className="muted small">{ejercicio_figura}</figcaption>
+                                            <FiguraMaquina key={figura_val.ejercicio} datos={figura_val} />
+                                            <figcaption className="muted small">{figura_val.ejercicio}</figcaption>
                                         </figure>
                                     ) : null}
                                     <ol className="cues how-steps">{maquina_val.pasos.map((paso_val, indice_val) => <li key={indice_val}><b>{indice_val + 1}</b><span>{paso_val}</span></li>)}</ol>

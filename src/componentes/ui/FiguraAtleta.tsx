@@ -158,6 +158,8 @@ export default function FiguraAtleta({ figura, etiqueta, pose_fija, clase = 'fig
     const brazo = (lector_val: (pose_val: PoseFigura) => Extremidad, lejano_val: boolean) => (
         <Articulacion y={-medidas_figura.torso} angulos={angulos((pose_val) => lector_val(pose_val)[0])} animacion={animacion_val}>
             <Segmento largo={medidas_figura.brazo} grosor={7} activo={musculos_val.includes('brazo')} lejano={lejano_val} />
+            {/* Deltoide: el arranque del brazo, antes del vientre del bíceps o tríceps */}
+            {musculos_val.includes('deltoide') ? <line x1={0} y1={1} x2={0} y2={6} strokeWidth={9} className={`fig-seg fig-lima${lejano_val ? ' fig-lejano' : ''}`} /> : null}
             <Articulacion y={medidas_figura.brazo} angulos={angulos((pose_val) => lector_val(pose_val)[1])} animacion={animacion_val}>
                 <Segmento largo={medidas_figura.antebrazo} grosor={6} activo={musculos_val.includes('antebrazo')} lejano={lejano_val} />
                 {en_mano?.(lejano_val)}
@@ -189,6 +191,10 @@ export default function FiguraAtleta({ figura, etiqueta, pose_fija, clase = 'fig
                 {pierna((pose_val) => pose_val.pierna_a, false)}
                 {torso(<>
                     <g transform="scale(1 -1)"><Segmento desde={2} largo={medidas_figura.torso - 4} grosor={15} activo={musculos_val.includes('torso')} lejano={false} /></g>
+                    {/* En el marco del torso +x es el frente: pecho adelante arriba, espalda atrás y glúteo detrás de la cadera */}
+                    {musculos_val.includes('pecho') ? <line x1={4.5} y1={-40} x2={4.5} y2={-28} strokeWidth={5} className="fig-seg fig-lima" /> : null}
+                    {musculos_val.includes('espalda') ? <line x1={-4.5} y1={-40} x2={-4.5} y2={-18} strokeWidth={5} className="fig-seg fig-lima" /> : null}
+                    {musculos_val.includes('gluteo') ? <line x1={-5} y1={-3} x2={-5} y2={1} strokeWidth={10} className="fig-seg fig-lima" /> : null}
                     <line x1={0} y1={-medidas_figura.torso} x2={1} y2={-medidas_figura.torso - 6} strokeWidth={6} className="fig-seg fig-cuerpo" />
                     <circle cx={2} cy={-medidas_figura.torso - 12} r={medidas_figura.cabeza} className="fig-cabeza" />
                     {en_hombro}
