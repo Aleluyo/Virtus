@@ -1,6 +1,6 @@
 // IMPORTACIONES
 import { describe, expect, it } from 'vitest'; // Pruebas unitarias
-import { crear_datos_atleta, crear_datos_vacios } from './datos_demo'; // Funciones a probar
+import { crear_datos_vacios } from './datos_demo'; // Función a probar
 import type { UsuarioAtleta } from '@/tipos/dominio'; // Perfil de atleta
 
 // VARIABLES
@@ -23,15 +23,6 @@ const perfil_atleta: Omit<UsuarioAtleta, 'datos'> = {
 // COMPONENTE PRINCIPAL
 describe('crear_datos_vacios', () =>
 {
-    // Los datos de ejemplo sí traen historial: es lo que veía una cuenta real antes del cambio
-    it('los datos de ejemplo traen sesiones y última vez inventadas', () =>
-    {
-        const datos_val = crear_datos_atleta(perfil_atleta, new Date('2026-11-03T12:00:00'));
-
-        expect(datos_val.historial.length).toBeGreaterThan(0);
-        expect(Object.keys(datos_val.ultima_vez).length).toBeGreaterThan(0);
-    });
-
     it('una cuenta real empieza sin sesiones, sin última vez y solo con sus pesajes', () =>
     {
         const pesos_val = [{ fecha: '2026-11-03', kg: 70 }]; // Pesaje del registro

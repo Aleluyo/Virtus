@@ -319,7 +319,6 @@ export function marcar_todo_visto(ids_eventos: string[]): Promise<boolean>
 }
 
 // Guarda las preferencias de notificación en Supabase y luego en el dispositivo.
-// ponytail: "fotos" no tiene columna en perfiles_coach, así que solo se guarda en este navegador.
 export async function guardar_preferencias(preferencias_val: PreferenciasCoach): Promise<boolean>
 {
     const coach_val = coach_activo(); // Coach con sesión

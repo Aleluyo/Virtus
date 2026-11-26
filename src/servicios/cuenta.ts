@@ -8,10 +8,12 @@ import { disciplinas, especialidades, niveles, objetivos, splits_virtus } from '
 import { crear_datos_vacios } from '@/servicios/datos_demo'; // Datos de una cuenta nueva
 import { obtener_supabase } from '@/servicios/supabase'; // Cliente de Supabase
 import { borrar_archivos_fotos_bd, rutas_carpeta_fotos_bd } from '@/servicios/fotos_repositorio'; // Fotos de avance en Storage
-import { olvidar_importado } from '@/servicios/sincronizacion_comun'; // Marcas de datos locales ya subidos
+import { olvidar_importado, ya_importado } from '@/servicios/sincronizacion_comun'; // Marcas de datos locales ya subidos
 import { a_valor_bd, desde_valor_bd, validar_contrasena, valor_de_opcion } from '@/lib/cuenta'; // Reglas y enums de la cuenta
 import { clave_fecha } from '@/lib/fechas'; // Fechas
+import { crear_uuid } from '@/lib/numeros'; // Nombre único de la foto de perfil
 import type { AuthError, User } from '@supabase/supabase-js'; // Error y usuario de Supabase Auth
+import type { ClaveImportado } from '@/servicios/sincronizacion_comun'; // Módulos con importación de datos locales
 import type { Enums } from '@/tipos/supabase'; // Enums generados de la base de datos
 import type { Disciplina, Especialidad, ModoRutina, Nivel, Objetivo, Rol, Usuario, UsuarioAtleta, UsuarioCoach } from '@/tipos/dominio'; // Tipos de dominio
 
@@ -72,6 +74,7 @@ interface FilaPerfil
     nombre: string;
     rol: Rol;
     creado_en: string;
+    avatar_ruta: string | null;
     perfiles_atleta: {
         nivel: string | null;
         objetivo: string | null;
@@ -85,6 +88,9 @@ interface FilaPerfil
 // VARIABLES
 // Mensaje cuando no hay conexión o Supabase no responde
 const error_conexion: ErrorCampo = { campo: '', mensaje: 'No se pudo conectar. Revisa tu conexión e intenta de nuevo.' };
+
+// Bucket público de fotos de perfil: <user_id>/<uuid>.jpg
+const bucket_avatares = 'avatares';
 
 // FUNCIONES
 // ¿Ya cargó el store desde localStorage?
@@ -251,12 +257,59 @@ export async function completar_perfil(usuario_auth: User)
     }
 }
 
+// URL pública de una foto de perfil guardada en Storage
+function url_avatar(ruta_val: string)
+{
+    return obtener_supabase().storage.from(bucket_avatares).getPublicUrl(ruta_val).data.publicUrl;
+}
+
+// Borra las fotos de perfil del usuario menos la que se conserva (best-effort: un archivo huérfano no rompe nada)
+async function borrar_avatares(usuario_id: string, conservar_val?: string)
+{
+    const almacen_val = obtener_supabase().storage.from(bucket_avatares); // Bucket de avatares
+    const { data } = await almacen_val.list(usuario_id); // Archivos de su carpeta
+    const rutas_val = (data ?? []).map((archivo_val) => `${usuario_id}/${archivo_val.name}`).filter((ruta_val) => ruta_val !== conservar_val); // Las que sobran
+
+    if (rutas_val.length > 0)
+    {
+        await almacen_val.remove(rutas_val);
+    }
+}
+
+// Sube la foto de perfil (data URL JPEG), guarda su ruta en perfiles y borra la anterior.
+// Devuelve la URL pública, o null si falló (la foto anterior sigue intacta).
+async function subir_avatar(usuario_id: string, data_url: string): Promise<string | null>
+{
+    const supabase = obtener_supabase(); // Cliente
+    const ruta_val = `${usuario_id}/${crear_uuid()}.jpg`; // Nombre nuevo: la URL cambia y el navegador no muestra la foto vieja en caché
+    const imagen_val = await (await fetch(data_url)).blob(); // El data URL ya viene recortado a 256 px
+    const { error: error_subida } = await supabase.storage.from(bucket_avatares).upload(ruta_val, imagen_val, { contentType: 'image/jpeg', upsert: false });
+
+    if (error_subida)
+    {
+        return null;
+    }
+
+    const { error: error_perfil } = await supabase.from('perfiles').update({ avatar_ruta: ruta_val }).eq('id', usuario_id); // Solo su perfil (RLS)
+
+    if (error_perfil)
+    {
+        await supabase.storage.from(bucket_avatares).remove([ruta_val]);
+
+        return null;
+    }
+
+    await borrar_avatares(usuario_id, ruta_val);
+
+    return url_avatar(ruta_val);
+}
+
 // Lee el perfil de Supabase y lo convierte al usuario que usa la app
 async function cargar_usuario(usuario_auth: User): Promise<Usuario>
 {
     const { data: fila_val, error: error_val } = await obtener_supabase()
         .from('perfiles')
-        .select('nombre, rol, creado_en, perfiles_atleta(nivel, objetivo, estatura_cm, perfiles_disciplinas(disciplina, es_principal), registros_peso(peso_kg, fecha)), perfiles_coach(especialidad)')
+        .select('nombre, rol, creado_en, avatar_ruta, perfiles_atleta(nivel, objetivo, estatura_cm, perfiles_disciplinas(disciplina, es_principal), registros_peso(peso_kg, fecha)), perfiles_coach(especialidad)')
         .eq('id', usuario_auth.id)
         .single<FilaPerfil>(); // Perfil con sus subtipos
 
@@ -266,7 +319,7 @@ async function cargar_usuario(usuario_auth: User): Promise<Usuario>
     }
 
     const meta_val = usuario_auth.user_metadata as MetadatosRegistro; // Datos que no viven en tablas (modo de rutina)
-    const base_val = { id: usuario_auth.id, nombre: fila_val.nombre, correo: usuario_auth.email ?? '', hash: null, foto: null, creado: clave_fecha(new Date(fila_val.creado_en)) }; // Campos comunes
+    const base_val = { id: usuario_auth.id, nombre: fila_val.nombre, correo: usuario_auth.email ?? '', hash: null, foto: fila_val.avatar_ruta ? url_avatar(fila_val.avatar_ruta) : null, creado: clave_fecha(new Date(fila_val.creado_en)) }; // Campos comunes
 
     // Coach
     if (fila_val.rol === 'coach')
@@ -301,9 +354,9 @@ function abrir_sesion(usuario_val: Usuario)
     useCuenta.setState({ correo_activo: usuario_val.correo });
 }
 
-// Perfil de Supabase sobre la copia del navegador: disciplina, nivel, objetivo, modo de plan, medidas y nombre mandan
+// Perfil de Supabase sobre la copia del navegador: disciplina, nivel, objetivo, modo de plan, medidas, nombre y foto mandan
 // desde la nube (una copia vieja, por ejemplo de una cuenta anterior con el mismo correo, mostraría otro módulo);
-// del navegador solo se conservan la foto y los datos de entrenamiento.
+// del navegador se conservan los datos de entrenamiento y la foto solo si la nube aún no tiene una.
 function combinar_perfil(local_val: Usuario | undefined, remoto_val: Usuario): Usuario
 {
     if (!local_val || local_val.rol !== remoto_val.rol)
@@ -311,7 +364,7 @@ function combinar_perfil(local_val: Usuario | undefined, remoto_val: Usuario): U
         return remoto_val;
     }
 
-    const base_val = { ...local_val, ...remoto_val, hash: null, foto: local_val.foto ?? remoto_val.foto }; // Perfil remoto con la foto local
+    const base_val = { ...local_val, ...remoto_val, hash: null, foto: remoto_val.foto ?? local_val.foto }; // Perfil remoto; la foto local solo si la nube no tiene
 
     // Los pesajes vienen de registros_peso; el resto de los datos de entrenamiento los sincroniza cada módulo
     return remoto_val.rol === 'atleta' ? { ...base_val, datos: { ...(local_val as UsuarioAtleta).datos, pesos: remoto_val.datos.pesos } } as UsuarioAtleta : base_val as Usuario;
@@ -334,7 +387,13 @@ async function entrar_con_sesion(usuario_auth: User): Promise<Usuario>
     const remoto_val = await cargar_usuario(usuario_auth); // Perfil de Supabase
     // Nombre, id, modo de plan (plantilla o personalizado), disciplina, nivel y medidas mandan desde Supabase:
     // una copia vieja del navegador (por ejemplo, de una cuenta anterior con el mismo correo) no debe imponerlos
-    const usuario_val = combinar_perfil(useCuenta.getState().usuarios[remoto_val.correo], remoto_val); // Perfil de la nube con los datos del navegador
+    let usuario_val = combinar_perfil(useCuenta.getState().usuarios[remoto_val.correo], remoto_val); // Perfil de la nube con los datos del navegador
+
+    // Foto elegida cuando solo se guardaba en el navegador: se sube una vez para no perderla al cerrar sesión
+    if (!remoto_val.foto && usuario_val.foto?.startsWith('data:'))
+    {
+        usuario_val = { ...usuario_val, foto: await subir_avatar(usuario_auth.id, usuario_val.foto).catch(() => null) ?? usuario_val.foto };
+    }
 
     useCuenta.setState((estado) => ({ usuarios: { ...estado.usuarios, [usuario_val.correo]: usuario_val } }));
     abrir_sesion(usuario_val);
@@ -449,10 +508,39 @@ export async function verificar_sesion()
     }
 }
 
-// Cierra la sesión en la app y en Supabase, y olvida el borrador temporal
+// ¿Tiene algo que solo existe en este navegador? (sesiones o fotos sin subir, datos de antes de Supabase sin importar)
+// Las copias que el coach bajó de sus atletas nunca tienen pendientes: salen de la nube.
+function tiene_pendientes(usuario_val: Usuario)
+{
+    if (usuario_val.foto?.startsWith('data:'))
+    {
+        return true;
+    }
+
+    if (usuario_val.rol !== 'atleta' || usuario_val.cargado_coach)
+    {
+        return false;
+    }
+
+    const datos_val = usuario_val.datos; // Datos del atleta
+    const sin_importar = (clave_val: ClaveImportado, hay_datos: boolean) => hay_datos && !ya_importado(clave_val, usuario_val.correo); // Datos locales que su módulo aún no subió
+
+    return datos_val.historial.some((sesion_val) => sesion_val.pendiente_nube)
+        || datos_val.fotos.some((foto_val) => !foto_val.ruta && Boolean(foto_val.src?.startsWith('data:')))
+        || sin_importar('virtus.fuerza.importado', datos_val.historial.length > 0 || datos_val.rutinas.length > 0)
+        || sin_importar('virtus.running.importado', datos_val.carreras.length > 0 || datos_val.plan_carreras.length > 0)
+        || sin_importar('virtus.hyrox.importado', datos_val.simulacros.length > 0);
+}
+
+// Cierra la sesión en la app y en Supabase, y olvida el borrador temporal.
+// Los datos viven en Supabase: la copia del navegador se borra para que otra persona en este equipo no la vea,
+// salvo las cuentas con algo pendiente de subir, que se conservan hasta que vuelvan a entrar.
 export async function cerrar_sesion()
 {
-    useCuenta.setState({ correo_activo: null });
+    useCuenta.setState((estado) => ({
+        correo_activo: null,
+        usuarios: Object.fromEntries(Object.entries(estado.usuarios).filter(([, usuario_val]) => tiene_pendientes(usuario_val))),
+    }));
     useSesionEntrenamiento.setState({ temporal: null, abiertos: null, enfocado: 0 });
 
     try
@@ -492,10 +580,11 @@ export async function eliminar_cuenta(contrasena_val: string): Promise<ErrorCamp
             return { campo: 'confirmar', mensaje: 'La contraseña no es correcta.' };
         }
 
-        // La cascada borra las filas, pero no los archivos de Storage: las fotos de avance se quitan antes (best-effort)
+        // La cascada borra las filas, pero no los archivos de Storage: fotos de avance y de perfil se quitan antes (best-effort)
         if (datos_clave?.user?.id)
         {
             await borrar_archivos_fotos_bd(await rutas_carpeta_fotos_bd(datos_clave.user.id));
+            await borrar_avatares(datos_clave.user.id);
         }
 
         // Borra el usuario de Supabase Auth; la cascada borra perfil y datos
@@ -732,13 +821,24 @@ export function imagen_a_data_url(archivo_val: File, modo_val: 'cuadrada' | 'anc
     });
 }
 
-// Cambia la foto de perfil (recorte cuadrado de 256 px)
-export async function actualizar_foto_perfil(archivo_val: File)
+// Cambia la foto de perfil (recorte cuadrado de 256 px) y la guarda en Supabase.
+// Lanza si la imagen no se puede leer; devuelve false si no se pudo subir (la foto anterior se queda).
+export async function actualizar_foto_perfil(archivo_val: File): Promise<boolean>
 {
     const foto_val = await imagen_a_data_url(archivo_val, 'cuadrada', 256, 0.82); // Foto procesada
+    const { usuarios, correo_activo } = useCuenta.getState(); // Cuenta con sesión
+    const usuario_id = correo_activo ? usuarios[correo_activo]?.id : undefined; // Dueño de la foto
+    const url_val = usuario_id ? await subir_avatar(usuario_id, foto_val).catch(() => null) : null; // URL pública
+
+    if (!url_val)
+    {
+        return false;
+    }
 
     modificar_activo((copia_val) =>
     {
-        copia_val.foto = foto_val;
+        copia_val.foto = url_val;
     });
+
+    return true;
 }

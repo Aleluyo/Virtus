@@ -269,5 +269,3 @@ export const niveles: readonly Nivel[] = ['Principiante', 'Intermedio', 'Avanzad
 export const objetivos = ['Volumen', 'Definición', 'Resistencia'] as const;
 export const especialidades = ['Fuerza', 'Running', 'HYROX'] as const;
 
-// Notas posibles en los ejercicios de los datos de demostración
-export const notas_demo = ['Cansancio', 'Molestia en el hombro', 'Dormí poco', 'Poco tiempo', 'Calor en el gimnasio'];

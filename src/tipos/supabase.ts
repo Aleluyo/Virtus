@@ -718,6 +718,7 @@ export type Database = {
           id: string
           notif_alertas: boolean
           notif_entrenos: boolean
+          notif_fotos: boolean
           notif_videos: boolean
         }
         Insert: {
@@ -728,6 +729,7 @@ export type Database = {
           id: string
           notif_alertas?: boolean
           notif_entrenos?: boolean
+          notif_fotos?: boolean
           notif_videos?: boolean
         }
         Update: {
@@ -738,6 +740,7 @@ export type Database = {
           id?: string
           notif_alertas?: boolean
           notif_entrenos?: boolean
+          notif_fotos?: boolean
           notif_videos?: boolean
         }
         Relationships: [

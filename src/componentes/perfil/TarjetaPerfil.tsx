@@ -18,7 +18,7 @@ interface PropsTarjetaPerfil
 // Foto, nombre, correo y etiquetas del perfil, con el botón para cambiar la foto
 export default function TarjetaPerfil({ nombre, correo, foto, etiquetas }: PropsTarjetaPerfil)
 {
-    // Recorta la foto y la guarda
+    // Recorta la foto y la guarda en Supabase
     async function cambiar_foto(evento_val: React.ChangeEvent<HTMLInputElement>)
     {
         const archivo_val = evento_val.target.files?.[0]; // Imagen elegida
@@ -30,8 +30,14 @@ export default function TarjetaPerfil({ nombre, correo, foto, etiquetas }: Props
 
         try
         {
-            await actualizar_foto_perfil(archivo_val);
-            notificar('Foto actualizada');
+            if (await actualizar_foto_perfil(archivo_val))
+            {
+                notificar('Foto actualizada');
+            }
+            else
+            {
+                notificar('No se pudo guardar la foto. Revisa tu conexión e inténtalo de nuevo.', 'aviso');
+            }
         }
         catch
         {
@@ -42,7 +48,7 @@ export default function TarjetaPerfil({ nombre, correo, foto, etiquetas }: Props
     return (
         <section className="card">
             <div className="profile">
-                {/* La foto es un data URL local; next/image no aporta nada aquí */}
+                {/* Foto de 256 px ya recortada (URL de Supabase Storage o data URL antiguo); next/image no aporta nada aquí */}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <div className="avatar-lg">{foto ? <img src={foto} alt="" /> : iniciales(nombre)}</div>
                 <div style={{ flex: 1, minWidth: 200 }}>

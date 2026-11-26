@@ -253,12 +253,12 @@ async function consultar_modelo(clave_api: string, modelo: string, mime_type: st
     return analisis_val;
 }
 
-// Prueba los modelos en orden; si Flash-Lite duda (confianza < 0.6) pide segunda opinión al siguiente
-async function consultar_gemini(clave_api: string, mime_type: string, base64: string): Promise<{ analisis: AnalisisGemini | null; error_mensaje?: string }>
+// Prueba los modelos en orden; si Flash-Lite duda (confianza < 0.6) pide segunda opinión al siguiente.
+// null si ninguno respondió: el detalle de Google (códigos, cuota, JSON) no se manda al navegador.
+async function consultar_gemini(clave_api: string, mime_type: string, base64: string): Promise<AnalisisGemini | null>
 {
     const modelos_unicos = Array.from(new Set([modelo_activo_cacheado ?? modelos_gemini[0], ...modelos_gemini])); // El que funcionó la última vez va primero
 
-    let ultimo_error = '';
     let respuesta_dudosa: AnalisisGemini | null = null; // Respuesta de Flash-Lite con poca confianza, por si falla la segunda opinión
 
     for (const modelo of modelos_unicos)
@@ -279,20 +279,15 @@ async function consultar_gemini(clave_api: string, mime_type: string, base64: st
                 continue;
             }
 
-            return { analisis: analisis_val };
+            return analisis_val;
         }
-        catch (err: unknown)
+        catch
         {
-            ultimo_error = err instanceof Error ? err.message : String(err);
+            // Este modelo falló o tardó más de 8 s: se prueba el siguiente
         }
     }
 
-    if (respuesta_dudosa)
-    {
-        return { analisis: respuesta_dudosa };
-    }
-
-    return { analisis: null, error_mensaje: ultimo_error };
+    return respuesta_dudosa;
 }
 
 // COMPONENTE PRINCIPAL
@@ -369,14 +364,14 @@ export async function POST(peticion_val: NextRequest)
         const base64 = Buffer.from(buffer).toString('base64');
         const mime_type = archivo_val.type; // Ya validado contra tipos_permitidos
 
-        const { analisis: analisis_val, error_mensaje } = await consultar_gemini(clave_api, mime_type, base64);
+        const analisis_val = await consultar_gemini(clave_api, mime_type, base64);
 
         if (!analisis_val)
         {
             return NextResponse.json({
                 reconocida: false,
                 confianza: 0,
-                error: error_mensaje || 'No se pudo obtener respuesta del modelo de visión.',
+                error: 'No se pudo analizar la foto. Intenta de nuevo en unos segundos.',
             });
         }
 

@@ -45,7 +45,7 @@ export default function GuardiaSesion({ rol, children }: PropsGuardiaSesion)
         // Sin la cuenta en este navegador también se cierra la de Supabase: con su cookie, proxy devolvería /acceso al área y se haría un ciclo
         if (!usuario_val)
         {
-            cerrar_sesion().then(() => router.replace('/acceso'));
+            cerrar_sesion().then(() => router.replace('/acceso?siguiente=' + encodeURIComponent(window.location.pathname + window.location.search)));
 
             return;
         }

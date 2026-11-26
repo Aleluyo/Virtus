@@ -21,6 +21,7 @@ export interface PreferenciasCoachBd
     videos: boolean;
     entrenos: boolean;
     alertas: boolean;
+    fotos: boolean;
     inactividad: number;
 }
 
@@ -155,23 +156,24 @@ export async function cargar_rutinas_bd(atleta_ids: string[]): Promise<Map<strin
 // Preferencias de notificación del coach; null si falla la lectura
 export async function cargar_preferencias_bd(coach_id: string): Promise<PreferenciasCoachBd | null>
 {
-    const { data, error } = await obtener_supabase().from('perfiles_coach').select('notif_videos, notif_entrenos, notif_alertas, dias_inactividad').eq('id', coach_id).single(); // Fila del coach
+    const { data, error } = await obtener_supabase().from('perfiles_coach').select('notif_videos, notif_entrenos, notif_alertas, notif_fotos, dias_inactividad').eq('id', coach_id).single(); // Fila del coach
 
     if (error)
     {
         return null;
     }
 
-    return { videos: data.notif_videos, entrenos: data.notif_entrenos, alertas: data.notif_alertas, inactividad: data.dias_inactividad };
+    return { videos: data.notif_videos, entrenos: data.notif_entrenos, alertas: data.notif_alertas, fotos: data.notif_fotos, inactividad: data.dias_inactividad };
 }
 
 // Guarda las preferencias de notificación del coach
-export async function guardar_preferencias_bd(coach_id: string, preferencias_val: Pick<PreferenciasCoach, 'videos' | 'entrenos' | 'alertas' | 'inactividad'>): Promise<boolean>
+export async function guardar_preferencias_bd(coach_id: string, preferencias_val: PreferenciasCoach): Promise<boolean>
 {
     const { error } = await obtener_supabase().from('perfiles_coach').update({
         notif_videos: preferencias_val.videos,
         notif_entrenos: preferencias_val.entrenos,
         notif_alertas: preferencias_val.alertas,
+        notif_fotos: preferencias_val.fotos,
         dias_inactividad: Math.max(1, Math.min(60, Math.round(preferencias_val.inactividad))),
     }).eq('id', coach_id); // Solo el coach con sesión
 

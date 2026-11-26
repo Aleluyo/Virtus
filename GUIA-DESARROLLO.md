@@ -117,7 +117,7 @@ ESLint hace cumplir lo anterior. Usa `@stylistic/eslint-plugin` con `brace-style
 
 ## Arquitectura (resumen)
 
-- `src/servicios/` es la **única** capa que lee o escribe datos de dominio (hoy Zustand con `persist`, mañana Supabase). Pantallas y componentes nunca leen `localStorage` ni el store directamente para datos de dominio.
+- `src/servicios/` es la **única** capa que lee o escribe datos de dominio (Supabase, con copia local en Zustand `persist`). Pantallas y componentes nunca leen `localStorage` ni el store directamente para datos de dominio.
 - `src/lib/`: cálculos puros con pruebas Vitest junto al archivo (`calculos_running.test.ts`).
 - `src/datos/`: listas fijas (módulos de la landing, estaciones HYROX, logros, plantillas de rutina).
 - Inventario y mapeo legacy → Next: `docs/inventario-migracion.md`.

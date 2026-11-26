@@ -2,12 +2,10 @@
 
 // IMPORTACIONES
 import { useEffect, useState } from 'react'; // Estado del vínculo y recargas
-import { notificar } from '@/estado/useNotificacion'; // Avisos
-import { sincronizar_coach } from '@/servicios/coach_sincronizacion'; // Recargar atletas tras aceptar
 import { obtener_supabase } from '@/servicios/supabase'; // Cliente de Supabase
-import { avisos_vinculo, cargar_coach_bd, cargar_vinculo_atleta_bd, finalizar_vinculo_bd, responder_vinculo_bd, solicitar_vinculo_bd } from '@/servicios/vinculos_repositorio'; // Supabase
+import { cargar_coach_bd, cargar_vinculo_atleta_bd } from '@/servicios/vinculos_repositorio'; // Supabase
 import type { CoachPublicoBd, VinculoBd } from '@/servicios/vinculos_repositorio'; // Filas del vínculo
-import type { SolicitudVinculo, UsuarioAtleta } from '@/tipos/dominio'; // Tipos de dominio
+import type { UsuarioAtleta } from '@/tipos/dominio'; // Tipos de dominio
 
 // TIPOS
 export type EstadoVinculo = 'pendiente' | 'activa' | 'rechazada' | 'finalizada';
@@ -20,15 +18,6 @@ export interface VinculoVista
     iniciado_por_mi: boolean;
     otro_id: string;
     otro_nombre: string;
-}
-
-// Estado del vínculo que ve el atleta en su sección Coach
-export interface EstadoVinculoAtleta
-{
-    cargando: boolean;
-    error: boolean;
-    vinculo: VinculoBd | null;
-    coach: CoachPublicoBd | null;
 }
 
 // VARIABLES
@@ -141,52 +130,24 @@ export function useEstadoVinculoAtleta(atleta: UsuarioAtleta | null)
     };
 }
 
-// Envía una solicitud de vínculo
-export async function solicitar_vinculo(codigo_val: string): Promise<string | null>;
-export async function solicitar_vinculo(atleta: UsuarioAtleta, codigo_val: string): Promise<boolean>;
-export async function solicitar_vinculo(arg1: string | UsuarioAtleta, arg2?: string): Promise<string | null | boolean>
+// Envía una solicitud de vínculo con el código de la otra persona; devuelve el error o null
+export async function solicitar_vinculo(codigo_val: string): Promise<string | null>
 {
-    if (typeof arg1 === 'string')
+    const codigo_limpio = codigo_val.trim().toUpperCase(); // Como lo guarda la BD
+
+    if (codigo_limpio.length !== 8)
     {
-        const codigo_limpio = arg1.trim().toUpperCase(); // Como lo guarda la BD
-
-        if (codigo_limpio.length !== 8)
-        {
-            return 'El código tiene 8 caracteres.';
-        }
-
-        const { error } = await obtener_supabase().rpc('solicitar_vinculo', { codigo: codigo_limpio }); // La BD valida todo
-
-        if (error)
-        {
-            return errores_solicitud[error.code] ?? 'No se pudo enviar la solicitud. Inténtalo de nuevo.';
-        }
-
-        return null;
+        return 'El código tiene 8 caracteres.';
     }
 
-    const atleta = arg1;
-    const codigo_val = arg2 ?? '';
+    const { error } = await obtener_supabase().rpc('solicitar_vinculo', { codigo: codigo_limpio }); // La BD valida todo
 
-    if (!atleta.id)
+    if (error)
     {
-        notificar('Inicia sesión para vincularte con tu coach.', 'aviso');
-
-        return false;
+        return errores_solicitud[error.code] ?? 'No se pudo enviar la solicitud. Inténtalo de nuevo.';
     }
 
-    if (!codigo_val.trim())
-    {
-        notificar('Escribe el código de tu coach.', 'aviso');
-
-        return false;
-    }
-
-    const resultado_val = await solicitar_vinculo_bd(codigo_val); // La base valida el código
-
-    notificar(resultado_val.mensaje, resultado_val.ok ? 'ok' : 'aviso');
-
-    return resultado_val.ok;
+    return null;
 }
 
 // Acepta, rechaza, cancela o termina un vínculo (el trigger de la BD valida quién puede hacer cada cambio)
@@ -200,51 +161,4 @@ export async function cambiar_estado_vinculo(id_vinculo: string, estado_val: Est
     }
 
     return null;
-}
-
-// El atleta cancela su solicitud pendiente o termina el vínculo activo
-export async function terminar_vinculo(vinculo_val: VinculoBd, mensaje_val: string): Promise<boolean>
-{
-    if (!(await finalizar_vinculo_bd(vinculo_val.id)))
-    {
-        notificar(avisos_vinculo.cambio, 'aviso');
-
-        return false;
-    }
-
-    notificar(mensaje_val);
-
-    return true;
-}
-
-// El coach acepta o rechaza una solicitud de vínculo
-export async function responder_solicitud(solicitud_val: SolicitudVinculo, aceptar_val: boolean): Promise<boolean>
-{
-    if (!(await responder_vinculo_bd(solicitud_val.id, aceptar_val)))
-    {
-        notificar(avisos_vinculo.cambio, 'aviso');
-
-        return false;
-    }
-
-    notificar(aceptar_val ? `${solicitud_val.atleta.nombre.split(' ')[0]} ya es tu cliente` : 'Solicitud rechazada');
-    await sincronizar_coach(); // Carga al atleta nuevo o quita la solicitud
-
-    return true;
-}
-
-// El coach termina el vínculo con un atleta
-export async function terminar_vinculo_coach(vinculo_id: string, nombre_val: string): Promise<boolean>
-{
-    if (!(await finalizar_vinculo_bd(vinculo_id)))
-    {
-        notificar(avisos_vinculo.cambio, 'aviso');
-
-        return false;
-    }
-
-    notificar(`Vínculo con ${nombre_val.split(' ')[0]} finalizado`);
-    await sincronizar_coach(); // Deja de ver sus datos
-
-    return true;
 }

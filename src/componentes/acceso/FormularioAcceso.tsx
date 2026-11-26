@@ -15,7 +15,7 @@ import Pestanas from '@/componentes/ui/Pestanas'; // Iniciar sesión / Crear cue
 import { notificar } from '@/estado/useNotificacion'; // Avisos
 import { iniciar_sesion, registrar_atleta, registrar_coach } from '@/servicios/cuenta'; // Cuentas en Supabase
 import type { ResultadoAcceso } from '@/servicios/cuenta'; // Resultado del login o registro
-import { validar_contrasena, validar_correo } from '@/lib/cuenta'; // Reglas de correo y contraseña
+import { inicio_rol, validar_contrasena, validar_correo, validar_siguiente } from '@/lib/cuenta'; // Reglas de correo, contraseña y redirección
 import { disciplinas, especialidades, niveles, objetivos } from '@/datos/plantillas_rutina'; // Opciones del onboarding
 import type { Disciplina, Especialidad, ModoRutina, Nivel, Objetivo } from '@/tipos/dominio'; // Tipos del perfil
 
@@ -126,10 +126,10 @@ export default function FormularioAcceso()
         router.replace(modo_nuevo === 'registro' ? '/acceso?modo=registro' : '/acceso', { scroll: false });
     }
 
-    // Abre la sesión y lleva a su área
+    // Abre la sesión y lleva a la página que pidió antes del login (?siguiente=, solo dentro de su rol) o a su área
     function entrar(rol_val: 'atleta' | 'coach')
     {
-        router.replace(rol_val === 'coach' ? '/coach/bandeja' : '/atleta/hoy');
+        router.replace(validar_siguiente(parametros_val.get('siguiente'), rol_val) ?? inicio_rol[rol_val]);
     }
 
     // Inicio de sesión

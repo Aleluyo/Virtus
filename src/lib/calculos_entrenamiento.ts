@@ -312,20 +312,6 @@ export function ejercicios_para(titulo_val: string, disciplina_val: Disciplina, 
     }));
 }
 
-// "Última vez" inicial de un atleta nuevo: sus plantillas de Upper y Lower (lastSeed de legacy)
-export function ultima_vez_inicial(disciplina_val: Disciplina, nivel_val: Nivel)
-{
-    const resultado_val: Record<string, UltimaVez> = {}; // Ejercicio → última vez
-
-    // Cada ejercicio de las dos plantillas
-    for (const ejercicio_val of [...ejercicios_para('Upper Body', disciplina_val, nivel_val), ...ejercicios_para('Lower Body', disciplina_val, nivel_val)])
-    {
-        resultado_val[ejercicio_val.nombre] = { series: ejercicio_val.series, reps: ejercicio_val.reps, peso: ejercicio_val.peso };
-    }
-
-    return resultado_val;
-}
-
 // Series con repeticiones capturadas
 export function series_hechas(ejercicio_val: EjercicioBorrador)
 {

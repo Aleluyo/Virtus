@@ -90,7 +90,7 @@ describe('servicios/coach_sincronizacion', () =>
         vi.mocked(cargar_sesiones_bd).mockResolvedValue(new Map());
         vi.mocked(cargar_carreras_bd).mockResolvedValue(new Map());
         vi.mocked(cargar_rutinas_bd).mockResolvedValue(new Map());
-        vi.mocked(cargar_preferencias_bd).mockResolvedValue({ videos: true, entrenos: true, alertas: true, inactividad: 5 });
+        vi.mocked(cargar_preferencias_bd).mockResolvedValue({ videos: true, entrenos: true, alertas: true, fotos: true, inactividad: 5 });
         vi.mocked(cargar_avisos_bd).mockResolvedValue([]);
         vi.mocked(cargar_solicitudes_vinculo_bd).mockResolvedValue([]);
         vi.mocked(cargar_codigo_vinculo_bd).mockResolvedValue('ABC123');
@@ -119,7 +119,7 @@ describe('servicios/coach_sincronizacion', () =>
         vi.mocked(cargar_carreras_bd).mockResolvedValue(new Map([[uuid_atleta, [carrera_val]]]));
         vi.mocked(cargar_rutinas_bd).mockResolvedValue(new Map([[uuid_atleta, { rutinas: [rutina_val], plan: plan_val }]]));
         vi.mocked(cargar_revisiones_bd).mockResolvedValue(new Map([[uuid_atleta, [video_val]]]));
-        vi.mocked(cargar_preferencias_bd).mockResolvedValue({ videos: false, entrenos: true, alertas: false, inactividad: 9 });
+        vi.mocked(cargar_preferencias_bd).mockResolvedValue({ videos: false, entrenos: true, alertas: false, fotos: false, inactividad: 9 });
         vi.mocked(cargar_avisos_bd).mockResolvedValue(['v:ana:1']);
 
         expect(await sincronizar_coach()).toBe(true);
@@ -135,7 +135,7 @@ describe('servicios/coach_sincronizacion', () =>
         expect(atleta_val.datos.records).toEqual([expect.objectContaining({ nombre: 'Sentadilla', valor: 100, reps: 5 })]);
         expect(atleta_val.datos.ultima_vez['Sentadilla']).toEqual({ series: 3, reps: 5, peso: 100, fecha: '2026-10-01' });
         expect(coach_val.id).toBe(uuid_coach);
-        expect(coach_val.preferencias).toEqual({ videos: false, entrenos: true, alertas: false, inactividad: 9, fotos: true });
+        expect(coach_val.preferencias).toEqual({ videos: false, entrenos: true, alertas: false, fotos: false, inactividad: 9 });
         expect(coach_val.notificaciones_vistas).toEqual(['v:ana:1']);
         expect(coach_val.codigo_vinculo).toBe('ABC123');
         expect(coach_val.solicitudes_vinculo).toEqual([]);

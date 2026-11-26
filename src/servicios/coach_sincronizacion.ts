@@ -103,7 +103,7 @@ function aplicar_coach(correo_val: string, coach_id: string, preferencias_val: P
 
         if (preferencias_val)
         {
-            copia_val.preferencias = { ...preferencias_val, fotos: copia_val.preferencias?.fotos ?? true };
+            copia_val.preferencias = preferencias_val;
         }
 
         if (avisos_val)

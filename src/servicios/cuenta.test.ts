@@ -1,11 +1,12 @@
 // IMPORTACIONES
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'; // Pruebas unitarias y simulaciones
-import { completar_perfil, eliminar_cuenta, guardar_ajustes_cuenta, iniciar_sesion, registrar_coach, verificar_sesion } from './cuenta'; // Funciones a probar
+import { cerrar_sesion, completar_perfil, eliminar_cuenta, guardar_ajustes_cuenta, iniciar_sesion, registrar_coach, verificar_sesion } from './cuenta'; // Funciones a probar
+import { crear_datos_vacios } from './datos_demo'; // Datos vacíos de un atleta
 import { useCuenta } from '@/estado/useCuenta'; // Cuentas y sesión del navegador
 import { useSesionEntrenamiento } from '@/estado/useSesionEntrenamiento'; // Borradores de fuerza
 import { useNotificacion } from '@/estado/useNotificacion'; // Avisos
 import type { User } from '@supabase/supabase-js'; // Usuario de Supabase Auth
-import type { Borrador, DatosAtleta, UsuarioAtleta } from '@/tipos/dominio'; // Tipos de dominio
+import type { Borrador, Carrera, DatosAtleta, SesionHistorial, UsuarioAtleta } from '@/tipos/dominio'; // Tipos de dominio
 
 // TIPOS
 // Escritura que registra el cliente falso, con el filtro .eq() que la acota
@@ -113,6 +114,14 @@ function crear_usuario(meta_val: Record<string, unknown>)
 function atleta_local(): UsuarioAtleta
 {
     return { id: 'u1', nombre: 'Ana', correo: correo_val, hash: null, foto: null, creado: '2026-01-01', rol: 'atleta', disciplina: 'Hipertrofia', nivel: 'Intermedio', objetivo: 'Volumen', rutina: 'plantilla', peso: 70, estatura: 170, datos: {} as DatosAtleta };
+}
+
+// Atleta con datos completos (vacíos), como queda tras sincronizar
+function atleta_con_datos(correo_atleta: string, cambios_val: Partial<DatosAtleta> = {}, extra_val: Partial<UsuarioAtleta> = {}): UsuarioAtleta
+{
+    const perfil_val = { ...atleta_local(), correo: correo_atleta, ...extra_val }; // Perfil base
+
+    return { ...perfil_val, datos: { ...crear_datos_vacios(perfil_val, []), ...cambios_val } };
 }
 
 // localStorage simulado
@@ -361,6 +370,35 @@ describe('servicios/cuenta', () =>
             estado_mock.auth.signInWithPassword.mockRejectedValue(new Error('red'));
 
             expect(await iniciar_sesion(correo_val, 'Virtus2026')).toEqual({ estado: 'error', error: { campo: '', mensaje: 'No se pudo conectar. Revisa tu conexión e intenta de nuevo.' } });
+        });
+    });
+
+    describe('cerrar_sesion', () =>
+    {
+        it('borra la copia del navegador de las cuentas que ya están en la nube', async () =>
+        {
+            useCuenta.setState({ usuarios: { [correo_val]: atleta_con_datos(correo_val), 'beto@correo.com': atleta_con_datos('beto@correo.com', { carreras: [{} as Carrera] }, { cargado_coach: true }) } });
+
+            await cerrar_sesion();
+
+            expect(useCuenta.getState().usuarios).toEqual({});
+            expect(useCuenta.getState().correo_activo).toBeNull();
+            expect(estado_mock.auth.signOut).toHaveBeenCalled();
+        });
+
+        it('conserva la cuenta con una sesión sin subir, datos sin importar o una foto de perfil local', async () =>
+        {
+            const pendiente_val = atleta_con_datos(correo_val, { historial: [{ pendiente_nube: true } as SesionHistorial] }); // Sesión que falló al subir
+            const sin_importar = atleta_con_datos('carla@correo.com', { carreras: [{} as Carrera] }); // Carreras de antes de Supabase
+            const importado_val = atleta_con_datos('dani@correo.com', { carreras: [{} as Carrera] }); // Ya subió sus carreras
+            const con_foto = atleta_con_datos('eva@correo.com', {}, { foto: 'data:image/jpeg;base64,AAA' }); // Foto que no se pudo subir
+
+            almacen_val.set('virtus.running.importado', JSON.stringify({ 'dani@correo.com': true }));
+            useCuenta.setState({ usuarios: { [correo_val]: pendiente_val, 'carla@correo.com': sin_importar, 'dani@correo.com': importado_val, 'eva@correo.com': con_foto } });
+
+            await cerrar_sesion();
+
+            expect(Object.keys(useCuenta.getState().usuarios).sort()).toEqual([correo_val, 'carla@correo.com', 'eva@correo.com']);
         });
     });
 

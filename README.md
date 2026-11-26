@@ -12,11 +12,13 @@ Se usa solo en escritorio (ancho mínimo de 1024 px) y tiene tres roles: visitan
 | React | 19.3 | Interfaz |
 | TypeScript | 5 | Tipos de dominio y componentes |
 | Tailwind CSS (`@theme`, sin `tailwind.config.js`) | 4 | Tokens de color, tipografía y movimiento |
-| Zustand (`persist`) | 5 | Cuentas, sesión y datos en `localStorage` |
+| Supabase (Auth, PostgreSQL con RLS, Storage) | — | Cuentas, datos de entrenamiento, videos y fotos |
+| Zustand (`persist`) | 5 | Sesión y copia local de los datos en `localStorage` (se borra al cerrar sesión) |
+| Gemini (Flash-Lite y Flash) | — | Escáner de máquinas en `/api/escaner` |
 | Vitest | 5 | Pruebas de los cálculos de `src/lib/` |
 | ESLint + `@stylistic/eslint-plugin` | 9 | Guía de estilo (llaves Allman, 4 espacios, punto y coma) |
 
-El login y el registro usan Supabase Auth; el resto de los datos todavía vive en el navegador. La siguiente etapa los mueve a Supabase cambiando solo `src/servicios/`.
+Todo vive en Supabase: cuentas (Auth), datos de entrenamiento (PostgreSQL con RLS) y archivos (Storage: videos de técnica, fotos de avance y fotos de perfil). El navegador guarda una copia para pintar al instante; al cerrar sesión se borra, salvo lo que aún no se pudo subir. El escáner manda la foto a `/api/escaner`, que consulta a Gemini desde el servidor.
 
 ## Cómo correrlo
 
@@ -24,7 +26,7 @@ Requiere **Node 22** o superior.
 
 ```bash
 npm install
-cp .env.example .env.local   # opcional: ninguna variable es obligatoria para desarrollo
+cp .env.example .env.local   # llena las variables de Supabase; GEMINI_API_KEY para el escáner
 npm run dev                  # http://localhost:3000
 ```
 
@@ -79,9 +81,11 @@ Están documentadas en [`.env.example`](.env.example). Hoy el código solo usa:
 
 - `NEXT_PUBLIC_APP_ENV`: con `preview` muestra el aviso "Entorno de pruebas".
 - `NEXT_PUBLIC_SITE_URL`: base de las URLs de Open Graph.
-- `NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_ANON_KEY`: login y registro. La clave anónima es pública; los datos los protege la RLS.
+- `NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_ANON_KEY`: cuentas, datos y archivos. La clave anónima es pública; los datos los protege la RLS.
+- `GEMINI_API_KEY`: escáner de máquinas. Solo la lee el servidor.
+- `SUPABASE_SERVICE_ROLE_KEY` y `SEMILLA_CONTRASENA`: solo para `npm run semilla`.
 
-La clave de servicio de Supabase y las del servicio de IA quedan listas para la siguiente etapa. Las secretas no llevan el prefijo `NEXT_PUBLIC_`, así que nunca llegan al navegador.
+Las secretas no llevan el prefijo `NEXT_PUBLIC_`, así que nunca llegan al navegador.
 
 ## CI y despliegue
 
