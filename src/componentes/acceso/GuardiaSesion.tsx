@@ -1,7 +1,7 @@
 'use client';
 
 // IMPORTACIONES
-import { useEffect, useState } from 'react'; // Redirecciones, sincronía entre pestañas y sesión verificada
+import { useEffect, useRef, useState } from 'react'; // Redirecciones, sincronía entre pestañas y sesión verificada
 import { useRouter } from 'next/navigation'; // Navegación del cliente
 import { useCuenta } from '@/estado/useCuenta'; // Store de cuentas
 import { cerrar_sesion, useCuentaHidratada, useUsuarioActivo, verificar_sesion } from '@/servicios/cuenta'; // Sesión activa
@@ -33,8 +33,10 @@ export default function GuardiaSesion({ rol, children }: PropsGuardiaSesion)
     const [verificada_val, set_verificada_val] = useState(false); // Supabase confirmó la sesión
     const permitido_val = hidratado_val && verificada_val && usuario_val?.rol === rol; // Puede ver esta área
     const correo_activo = usuario_val?.correo; // Cambia solo al entrar o salir
+    const hubo_sesion = useRef(false); // Hubo usuario en esta visita: si desaparece, salió (cerrar sesión, borrar cuenta o sesión vencida)
 
-    // Redirige cuando ya se sabe quién es
+    // Redirige cuando ya se sabe quién es. Es la única que manda a /acceso: si además lo hiciera quien cierra la sesión,
+    // las dos navegaciones compiten y Safari corta una ("Failed to fetch RSC payload")
     useEffect(() =>
     {
         if (!hidratado_val)
@@ -45,10 +47,15 @@ export default function GuardiaSesion({ rol, children }: PropsGuardiaSesion)
         // Sin la cuenta en este navegador también se cierra la de Supabase: con su cookie, proxy devolvería /acceso al área y se haría un ciclo
         if (!usuario_val)
         {
-            cerrar_sesion().then(() => router.replace('/acceso?siguiente=' + encodeURIComponent(window.location.pathname + window.location.search)));
+            // ?siguiente= solo si llegó sin sesión a una página privada; quien sale a propósito vuelve al acceso limpio
+            const destino_val = hubo_sesion.current ? '/acceso' : '/acceso?siguiente=' + encodeURIComponent(window.location.pathname + window.location.search); // Página de acceso
+
+            cerrar_sesion().then(() => router.replace(destino_val));
 
             return;
         }
+
+        hubo_sesion.current = true;
 
         if (usuario_val.rol !== rol)
         {
@@ -81,8 +88,7 @@ export default function GuardiaSesion({ rol, children }: PropsGuardiaSesion)
                 return;
             }
 
-            await cerrar_sesion();
-            router.replace('/acceso');
+            await cerrar_sesion(); // Al quedar sin usuario, el efecto de arriba manda a /acceso
         });
 
         return () =>

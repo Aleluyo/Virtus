@@ -22,6 +22,7 @@ const configuracion_next: NextConfig = {
         // Las áreas con sesión se pintan en el cliente desde localStorage; solo se validan los segmentos que declaren `instant`
         instantInsights: { validationLevel: 'manual-warning' },
     },
+    allowedDevOrigins: ['192.168.*.*'], // next dev bloquea otros orígenes; así la app se prueba desde la red local (IP del Mac o el celular)
     agentRules: false, // Evita que next dev genere AGENTS.md; las reglas viven en GUIA-DESARROLLO.md
     images: {
         formats: ['image/avif', 'image/webp'], // Formatos modernos para next/image

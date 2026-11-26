@@ -2,7 +2,6 @@
 
 // IMPORTACIONES
 import { useState } from 'react'; // Campos del formulario
-import { useRouter } from 'next/navigation'; // Salida a /acceso
 import clsx from 'clsx'; // Composición de clases condicionales
 import Boton from '@/componentes/ui/Boton'; // Botones de la marca
 import CampoFormulario from '@/componentes/ui/CampoFormulario'; // Campos
@@ -22,7 +21,6 @@ interface PropsFormularioCuenta
 // Ajustes de cuenta: nombre, campos extra, cambio de contraseña, cerrar sesión y eliminar cuenta (settings-form de legacy)
 export default function FormularioCuenta({ usuario, mutador_extra, children }: PropsFormularioCuenta)
 {
-    const router = useRouter(); // Navegación
     const [nombre_val, set_nombre_val] = useState(usuario.nombre); // Nombre
     const [actual_val, set_actual_val] = useState(''); // Contraseña actual
     const [nueva_val, set_nueva_val] = useState(''); // Contraseña nueva
@@ -50,11 +48,10 @@ export default function FormularioCuenta({ usuario, mutador_extra, children }: P
         notificar('Cambios guardados');
     }
 
-    // Cierra la sesión (también en Supabase) y vuelve al acceso
+    // Cierra la sesión (también en Supabase); GuardiaSesion ve que ya no hay usuario y manda a /acceso
     async function salir()
     {
         await cerrar_sesion();
-        router.replace('/acceso');
     }
 
     // Elimina la cuenta en Supabase tras confirmar con la contraseña
@@ -77,8 +74,7 @@ export default function FormularioCuenta({ usuario, mutador_extra, children }: P
             return;
         }
 
-        notificar('Tu cuenta y tus datos se eliminaron');
-        router.replace('/acceso');
+        notificar('Tu cuenta y tus datos se eliminaron'); // GuardiaSesion manda a /acceso al quedar sin usuario
     }
 
     // Cierra el panel sin borrar
